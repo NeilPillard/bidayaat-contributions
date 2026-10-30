@@ -168,7 +168,7 @@ const guideCopy={
 };
 let guideSteps=[],guideIndex=0,guideTarget=null;
 function guideDescription(el,kind){
- const title=el.querySelector('h1,h2,h3,.quick-card b,.setting-group summary')?.textContent?.trim()||el.textContent.trim().replace(/\s+/g,' ').slice(0,70);
+ const title=el.querySelector('h1,h2,h3,.heading-row b,.quick-card b,.setting-group summary')?.textContent?.trim()||el.textContent.trim().replace(/\s+/g,' ').slice(0,70);
  const text=selector=>el.querySelector(selector)?.textContent?.trim()||'';
  if(kind==='nav'){
   const label=el.textContent.trim().replace(/^[^\p{L}\p{N}]+/u,'');
