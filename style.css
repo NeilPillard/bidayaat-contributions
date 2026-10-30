@@ -701,6 +701,7 @@ html,body{background:#f2f8e9;color:#19352c}
 .capital-home .home-nav .btn.primary{background:#23845b;color:#fff}
 .capital-home .mobile-menu{color:#19352c}
 .capital-home .home-hero-panel{background:#f2f8e9;color:#19352c}
+.capital-home .home-hero{background:#f2f8e9}
 .capital-home .home-hero-panel:before{background:radial-gradient(circle,#dcefd8 0,#dcefd866 42%,transparent 70%)}
 .capital-home .home-hero-panel:after{background:radial-gradient(circle,#d5ef7540,transparent 68%)}
 .capital-home .home-hero-copy .eyebrow{color:#347553}
