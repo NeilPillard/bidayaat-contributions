@@ -181,7 +181,7 @@ function guideDescription(el,kind){
  if(el.dataset.guide==='extra')return ['Return to Bidayaat','Leave the classroom dashboard and return to the public landing page.'];
  if(kind==='intro')return ['Welcome to your dashboard',`This guided tour points out the ${activeRole==='student'?'student learning':'teacher classroom'} tools. Click the highlighted area or Next to move through the steps; Help restarts the tour.`];
  if(el.matches('.page-head'))return [text('h1')||'This page',text('.subhead')||'Use the controls on this page to manage this part of your classroom.'];
- if(el.matches('.metric')){const label=text('small')||'Classroom snapshot',value=text('strong'),detail=text('span');return [label,`${value?`${value}. `:''}${detail||'This figure summarizes the current classroom.'} Use it as a quick status check.`]}
+ if(el.matches('.metric')){const label=text('small')||'Classroom snapshot',value=text('strong'),detail=text('span'),meaning={'LEARNERS':'The number of students on this classroom roster. Use it to check class size and participation context.','VIRTUAL CAPITAL':'Combined practice money across student accounts. These balances are virtual and are not real funds.','PORTFOLIO VALUE':'Combined illustrative value of student holdings, based on the available practice quotes.','MISSIONS':'Learning goals currently assigned to this classroom. Open Missions to create or update them.','AVAILABLE CASH':'Virtual balance the student can use for practice trades.','GAME COINS':'Classroom reward points the student has earned.','VIRTUAL NET WORTH':'Practice cash plus the current illustrative value of the student portfolio.'}[label.toUpperCase()];return [label,`${value?`${value}. `:''}${meaning||detail||'This figure summarizes the current classroom.'}`]}
  if(el.matches('.quick-card'))return [text('b')||'Dashboard shortcut',`${text('small')||'Open this dashboard section.'} Select this card to go directly to that area.`];
  if(el.matches('.market-banner'))return ['Classroom context','This banner identifies the Qatar Market Lab and clarifies that the market scenarios and practice data are illustrative. Student balances are virtual.'];
  if(el.matches('.content-grid > .card')){
@@ -198,7 +198,7 @@ function guideDescription(el,kind){
  }
  if(el.matches('.tab-row'))return ['Views',`Choose a tab to change which records are shown: ${[...el.querySelectorAll('button')].map(x=>x.textContent.trim()).filter(Boolean).join(', ')}.`];
  if(el.matches('.toolbar'))return ['Page controls',`Use the controls here to adjust or act on this page: ${[...el.querySelectorAll('button')].map(x=>x.textContent.trim()).filter(Boolean).join(', ')||el.textContent.trim()}.`];
- if(el.matches('.table-wrap')){const columns=[...el.querySelectorAll('th')].map(x=>x.textContent.trim());return ['Classroom records',`${text('caption')||'This table'} lists ${columns.length?columns.join(', '):'the records for this section'}. Scan a row for details or use its row actions where available.`]}
+ if(el.matches('.table-wrap')){const columns=[...el.querySelectorAll('th')].map(x=>x.textContent.trim());const page=document.querySelector('.page-head h1')?.textContent.trim()||'this section';return ['Classroom records',`The ${page.toLowerCase()} table shows ${columns.length?columns.join(', '):'the records for this section'}. Compare rows to review the class, then use a row action if one is available.`]}
  if(el.matches('.list-card'))return [title||'Activity records',`${text('p')||'Review the saved records and recent activity in this section.'} Entries here provide the classroom history for this feature.`];
  if(el.matches('.arena-hero'))return [text('h2')||'Market scenario',`${text('p')||'Review the current fictional market event.'} The round is shared with the class; students can record a decision and discuss the result.`];
  if(el.matches('.product'))return [text('h3')||'Store item',`${text('p')?`${text('p')}. `:''}Costs ${text('b')||'the listed amount'}; ${text('small')||'check availability before requesting it'}. Use the item button to request or manage it.`];
@@ -230,13 +230,13 @@ function positionDashboardGuide(){
  const pw=panel.offsetWidth,ph=panel.offsetHeight,gap=14,edge=12,cx=(r.left+r.right)/2,cy=(r.top+r.bottom)/2;
  const clamp=(v,min,max)=>Math.max(min,Math.min(v,max));
  const candidates=[
-  {left:r.right+gap,top:clamp(cy-ph/2,edge,h-ph-edge),fits:r.right+gap+pw<=w-edge},
-  {left:r.left-gap-pw,top:clamp(cy-ph/2,edge,h-ph-edge),fits:r.left-gap-pw>=edge},
-  {left:clamp(cx-pw/2,edge,w-pw-edge),top:r.bottom+gap,fits:r.bottom+gap+ph<=h-edge},
-  {left:clamp(cx-pw/2,edge,w-pw-edge),top:r.top-gap-ph,fits:r.top-gap-ph>=edge}
+  {left:r.right+gap,top:clamp(cy-ph/2,edge,h-ph-edge),fits:r.right+gap+pw<=w-edge,placement:'right'},
+  {left:r.left-gap-pw,top:clamp(cy-ph/2,edge,h-ph-edge),fits:r.left-gap-pw>=edge,placement:'left'},
+  {left:clamp(cx-pw/2,edge,w-pw-edge),top:r.bottom+gap,fits:r.bottom+gap+ph<=h-edge,placement:'bottom'},
+  {left:clamp(cx-pw/2,edge,w-pw-edge),top:r.top-gap-ph,fits:r.top-gap-ph>=edge,placement:'top'}
  ];
- const pos=candidates.find(x=>x.fits)||{left:clamp(cx-pw/2,edge,w-pw-edge),top:clamp(cy-ph/2,edge,h-ph-edge)};
- panel.style.left=`${pos.left}px`;panel.style.top=`${pos.top}px`;
+ const pos=candidates.find(x=>x.fits)||{left:clamp(cx-pw/2,edge,w-pw-edge),top:clamp(cy-ph/2,edge,h-ph-edge),placement:'center'};
+ panel.dataset.placement=pos.placement;panel.style.left=`${pos.left}px`;panel.style.top=`${pos.top}px`;
 }
 function showDashboardGuide(){
  if(guideClickHandler&&guideTarget)guideTarget.removeEventListener('click',guideClickHandler,true);

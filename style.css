@@ -648,6 +648,12 @@
 .guide-mask{position:fixed;z-index:1000;background:#19352c96;pointer-events:auto}
 .guide-focus{position:relative!important;outline:3px solid #d5ef75!important;outline-offset:4px!important;box-shadow:0 0 0 6px #d5ef7555!important}
 .dashboard-guide{position:fixed;z-index:1002;width:min(380px,calc(100vw - 24px));max-height:min(430px,calc(100vh - 24px));overflow:auto;padding:20px 21px 17px;border:1px solid #19352c1c;border-radius:20px;background:#fffdfb;color:#19352c;box-shadow:0 16px 55px #19352c45;font-family:"DM Sans",sans-serif}
+.dashboard-guide:before{content:"";position:absolute;width:12px;height:12px;background:#fffdfb;transform:rotate(45deg)}
+.dashboard-guide[data-placement="right"]:before{left:-6px;top:calc(50% - 6px)}
+.dashboard-guide[data-placement="left"]:before{right:-6px;top:calc(50% - 6px)}
+.dashboard-guide[data-placement="bottom"]:before{top:-6px;left:calc(50% - 6px)}
+.dashboard-guide[data-placement="top"]:before{bottom:-6px;left:calc(50% - 6px)}
+.dashboard-guide[data-placement="center"]:before{display:none}
 .dashboard-guide .guide-progress{font-size:10px;font-weight:800;letter-spacing:.1em;color:#347553}
 .dashboard-guide h2{margin:9px 0 8px;font-size:20px;line-height:1.2;letter-spacing:-.04em}
 .dashboard-guide p{margin:0;color:#52665a;font-size:14px;line-height:1.55}
