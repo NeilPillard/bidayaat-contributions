@@ -1,29 +1,43 @@
-# Bidayaat — Qatar Investment Game
+# Bidayaat
 
-Open the app with:
+Bidayaat is a responsive financial learning website for schools and universities. Learners practice with fictional market cases, choose a path, and read an explanation of the outcome. The site has no live prices, real money, grades, or answer scores.
+
+## Run locally
 
 ```sh
-python3 serve.py
+npm install
+npm run dev
 ```
 
-Then visit [http://localhost:4173](http://localhost:4173). The app uses the Bidayat Supabase project. Teacher changes are saved through the classroom snapshot RPC. Student reads use a classroom-scoped projection.
+Open [http://localhost:4173](http://localhost:4173). The opening learner challenge and educator preview work without an account. Learners verify their email to unlock case studies and save progress to their account.
 
-## Qatar market learning prototype
+## Build for Cloudflare Pages
 
-The app includes a Qatar Exchange practice market, student portfolios, QAR virtual cash, private stress scenarios, shared classroom arena choices, optional missions, a learning-first leaderboard, teacher-reviewed coin rewards, Shariah methodology notes, and an institution overview. The teacher can refresh an on-demand Twelve Data batch snapshot for six Qatar symbols; only quotes returned by the account are displayed as live, and trades are enabled only for those symbols. Before refresh, sample prices are not presented as live. Company identities and symbols are based on Qatar Exchange materials; market scenarios and news are fictional. See the [QSE listed-company directory](https://www.qe.com.qa/en/listed-companies).
+```sh
+npm run build
+```
 
-Students start with QAR 10,000 in virtual capital on newly seeded classes. Game coins are separate from QAR and have no cash value. Shariah results are intentionally left unclassified until a methodology and source are approved. The market explanation is static learning content; an AI model and live news feed are not connected. The institution page is a single-class overview; multi-school accounts and competition administration are not implemented.
+Next.js exports the static site to `out/`, which is configured as the Cloudflare Pages build output directory.
 
-## Student market and game actions
+## Supabase-backed accounts
 
-The connected Supabase project has the student game action migrations applied, including class-scoped market quotes, validated virtual-QAR trades, saved stress replays, and trade/earnings history. Migration `20261019224000_twelve_data_market_quotes.sql` adds provider-backed quote availability, market dates, and class-scoped Twelve Data quote history. It also makes leaderboards and stress replays ignore unavailable quote prices and rejects trades unless the saved company quote came from Twelve Data. Existing sample rows remain unavailable until the teacher refreshes quotes.
+`public/supabase-config.js` points the browser at the Bidayat Supabase project and uses its publishable key. The learning platform migration creates profiles, institutions and invites, the case library, and learner progress. It backfills profiles for existing registered Auth users. Accounts use one institution at a time. A school sees its roster and completion counts, and each learner can see their own choices.
 
-Student trade and mission changes are committed through Supabase RPCs. Market trade history and normalized holdings stay in sync with the classroom game snapshot. Teacher updates continue to use the classroom snapshot RPC, which preserves student-owned game fields while merging teacher changes.
+To apply pending migrations to a linked project, inspect the changes first:
 
-## Sign-up and sign-in
+```sh
+supabase db push --linked --dry-run
+supabase db push --linked
+```
 
-Teachers and students can create accounts with any email address and an eight-character-minimum password, sign in, and request a password reset. New teachers get a classroom on first sign-up. Students sign up or sign in and then join with the code their teacher gives them. The student membership RPC still enforces the classroom link and the existing student-scoped projection.
+The database checks in `supabase/tests/bidayaat_learning_platform.sql` use temporary fixtures inside a transaction that rolls back. Run them with `supabase db query --linked --file supabase/tests/bidayaat_learning_platform.sql`.
 
-The app upgrades an active anonymous classroom owner by linking an email identity to the existing Supabase user before setting a password, preserving that classroom membership. Local Supabase Auth is configured for email redirects at `http://localhost:4173/auth/callback` and manual identity linking. For the hosted project, allow the local and production app URLs under Authentication → URL Configuration, including `/auth/callback`, enable email/password sign-ups and manual linking, and configure a production SMTP sender. The hosted Supabase dashboard settings are separate from `supabase/config.toml`. Email confirmation must be enabled for the verification and recovery links to work as intended.
+Learners who start from the public demo enroll independently after email confirmation. Keep public signup email delivery configured in Supabase Auth and include the local and production site URLs in its redirect allowlist. A trusted Supabase administrator assigns the `content_admin` role through Auth `app_metadata`. Keep service-role keys out of browser code and this repository.
 
-Supabase Auth owns passwords; the app never stores them in classroom data. Clearing browser storage can still lose access to an anonymous classroom until its owner has verified and linked an email. The classroom itself is still stored as a JSON snapshot per teacher account, and teacher/student membership requires invite codes. Twelve Data access uses a server-side API key; never put it in `src.js` or any browser bundle. For local development, copy `.env.example` to `.env` and set `TWELVE_DATA_API_KEY`. The local quote route reads that file and caches batch responses for 15 minutes. The Cloudflare Pages deployment is [bidayaat.pages.dev](https://bidayaat.pages.dev); `TWELVE_DATA_API_KEY` is configured as a production secret, and the Pages Function serves quotes from Twelve Data. Successful snapshots store provider and market date in the class snapshot and normalized current-quote table; a class-scoped history table records each successful refresh for later lookup. Search filters the saved QSE company list; the history is snapshot-level, not a tick archive. The active Basic 8 account returned a QAR quote for IQCD; QNBK, ORDS, QIBK, QGTS, and CBQK returned plan entitlement errors and remain non-tradeable until the provider plan supports them. Shariah methodology, AI services, reward fulfillment, and multi-institution access remain unconnected. See [BACKEND_ROADMAP.md](BACKEND_ROADMAP.md) for the broader backend work.
+## Content administration
+
+Open [`/admin/`](http://localhost:4173/admin/) to sign in to the case-study CMS. The local demo account is `admin@bidayaat.local` with password `BidayaatDemo!2026`. It is enabled only on `localhost` and `127.0.0.1`; its case edits are saved separately in this browser and never reach Supabase or student accounts.
+
+For shared content, sign in with a unique Supabase Auth email and password whose trusted `app_metadata.role` is `content_admin`. There is no public admin sign-up or browser-side role assignment. Assign the role from a trusted Supabase administrator workflow. The `bidayaat_case_studies` table and its row-level security policies must be applied before shared case editing will work.
+
+Select **Upload case study** to open the case form. Enter the overview, fictional companies and chart values, learning facts, student choices, and outcome explanations, then save as a draft. Review and publish a case to make it available to students; learner case lists read published rows only.
