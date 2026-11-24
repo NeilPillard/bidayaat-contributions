@@ -38,6 +38,6 @@ Learners who start from the public demo enroll independently after email confirm
 
 Open [`/admin/`](http://localhost:4173/admin/) to sign in to the case-study CMS. The local demo account is `admin@bidayaat.local` with password `BidayaatDemo!2026`. It is enabled only on `localhost` and `127.0.0.1`; its case edits are saved separately in this browser and never reach Supabase or student accounts.
 
-For shared content, sign in with a unique Supabase Auth email and password whose trusted `app_metadata.role` is `content_admin`. There is no public admin sign-up or browser-side role assignment. Assign the role from a trusted Supabase administrator workflow. The `bidayaat_case_studies` table and its row-level security policies must be applied before shared case editing will work.
+For shared content, sign in with a Supabase Auth account whose trusted `app_metadata.role` is `content_admin`. The admin panel accepts either an email sign-in link or the account password. There is no public admin sign-up or browser-side role assignment. Assign the role from a trusted Supabase administrator workflow. The `bidayaat_case_studies` table and its row-level security policies must be applied before shared case editing will work.
 
 Select **Upload case study** to open the case form. Enter the overview, fictional companies and chart values, learning facts, student choices, and outcome explanations, then save as a draft. Review and publish a case to make it available to students; learner case lists read published rows only.

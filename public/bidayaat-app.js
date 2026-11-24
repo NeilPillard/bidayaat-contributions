@@ -308,7 +308,7 @@ function educatorView() {
 }
 function adminAccessView() {
   const localDemo=isLocalHost(),signedAs=state.session?.user?.email;
-  app.innerHTML=`<header class="topbar admin-topbar">${brand()}<a class="nav-link" href="/">Back to Bidayaat</a></header><main class="admin-gate"><section class="admin-gate-card"><div class="admin-gate-mark" aria-hidden="true">B</div><p class="eyebrow">Bidayaat content team</p><h1>Admin sign in</h1><p>Use the unique email and password for an approved Bidayaat content-admin account.</p>${signedAs&&!state.canEditContent?`<div class="form-error" role="status">${esc(signedAs)} is signed in but does not have content-admin access. Sign in with an approved admin account.</div>`:''}${state.authError?`<div class="form-error" role="alert">${esc(state.authError)}</div>`:''}<form data-form="admin" class="admin-login-form"><div class="field"><label for="admin-email">Admin email</label><input id="admin-email" name="email" type="email" autocomplete="username" required maxlength="254" placeholder="name@company.com"></div><div class="field"><label for="admin-password">Password</label><input id="admin-password" name="password" type="password" autocomplete="current-password" required minlength="8" placeholder="Enter your password"></div><button class="btn btn-primary btn-block" type="submit">Sign in to the CMS</button></form>${localDemo?`<aside class="admin-demo-note"><b>Local demo credentials</b><span>Email: <code>${ADMIN_DEMO_EMAIL}</code></span><span>Password: <code>${ADMIN_DEMO_PASSWORD}</code></span><small>Demo cases stay in this browser and are not shared with students or Supabase.</small></aside>`:`<p class="admin-access-note">Admin access is assigned by a Bidayaat system administrator. There is no public admin sign-up.</p>`}</section></main>`;
+  app.innerHTML=`<header class="topbar admin-topbar">${brand()}<a class="nav-link" href="/">Back to Bidayaat</a></header><main class="admin-gate"><section class="admin-gate-card"><div class="admin-gate-mark" aria-hidden="true">B</div><p class="eyebrow">Bidayaat content team</p><h1>Admin sign in</h1><p>Use an approved Bidayaat content-admin email. Request a sign-in link or enter your password.</p>${signedAs&&!state.canEditContent?`<div class="form-error" role="status">${esc(signedAs)} is signed in but does not have content-admin access. Sign in with an approved admin account.</div>`:''}${state.authError?`<div class="form-error" role="alert">${esc(state.authError)}</div>`:''}${state.authNotice?`<div class="form-success" role="status">${esc(state.authNotice)}</div>`:''}<form data-form="admin" class="admin-login-form"><div class="field"><label for="admin-email">Admin email</label><input id="admin-email" name="email" type="email" autocomplete="username" required maxlength="254" placeholder="name@company.com"></div><div class="field"><label for="admin-password">Password</label><input id="admin-password" name="password" type="password" autocomplete="current-password" required minlength="8" placeholder="Enter your password"></div><button class="btn btn-primary btn-block" type="submit">Sign in with password</button><button class="btn btn-outline btn-block" type="submit" value="email-link" formnovalidate>Email me a sign-in link</button></form>${localDemo?`<aside class="admin-demo-note"><b>Local demo credentials</b><span>Email: <code>${ADMIN_DEMO_EMAIL}</code></span><span>Password: <code>${ADMIN_DEMO_PASSWORD}</code></span><small>Demo cases stay in this browser and are not shared with students or Supabase.</small></aside>`:`<p class="admin-access-note">Admin access is assigned by a Bidayaat system administrator. There is no public admin sign-up.</p>`}</section></main>`;
 }
 function caseInput(label,name,value='',options={}) {
   const {type='text',required=true,maxLength,min,max,step,placeholder=''}=options;
@@ -659,7 +659,7 @@ async function signOut() {
   show(isAdminPath()?'admin':'landing', {replace: true});
 }
 async function submitAdminLogin(form) {
-  state.authError='';
+  state.authError='';state.authNotice='';
   const values=new FormData(form),email=String(values.get('email')||'').trim(),password=String(values.get('password')||'');
   if(email.toLowerCase()===ADMIN_DEMO_EMAIL){
     if(isLocalHost()&&password===ADMIN_DEMO_PASSWORD){
@@ -744,9 +744,9 @@ async function submitDemoSignup(form) {
   }
 }
 
-async function sendSignInLink(form) {
-  const field = $('#email', form);
-  const submit = $('button[type="submit"]', form);
+async function sendSignInLink(form, submit = $('button[type="submit"]', form)) {
+  const admin = form.dataset.form === 'admin';
+  const field = form.elements.namedItem('email');
   if (!field?.reportValidity() || submit.disabled) return;
   submit.disabled = true;
   const destination = state.screen === 'email-link' && emailReturn === 'reveal' ? 'reveal' : 'path';
@@ -758,7 +758,7 @@ async function sendSignInLink(form) {
     if (!supabase) throw new Error('Email sign-in is unavailable right now. Please try again.');
     const {error} = await supabase.auth.signInWithOtp({
       email,
-      options: {shouldCreateUser: false, emailRedirectTo: `${location.origin}/?view=email-link&item=${destination}`},
+      options: {shouldCreateUser: false, emailRedirectTo: new URL(admin ? '/admin/' : `/?view=email-link&item=${destination}`, location.origin).href},
     });
     if (error) throw error;
     state.authNotice = 'If that account exists, check your inbox for a sign-in link.';
@@ -768,11 +768,10 @@ async function sendSignInLink(form) {
     submit.disabled = false;
   }
   if (state.screen === 'auth') refreshAuth('#email');
-  if (state.screen === 'email-link') {
+  if (admin || state.screen === 'email-link') {
     render();
-    $('#email').value = email;
+    $(admin ? '#admin-email' : '#email').value = email;
   }
-
 }
 
 async function joinInstitution(form) {
@@ -954,7 +953,10 @@ app.addEventListener('submit',event=>{
     return show('hook');
   }
   if(form.dataset.form==='demo-signup')return submitDemoSignup(form);
-  if(form.dataset.form==='admin')return submitAdminLogin(form);
+  if(form.dataset.form==='admin'){
+    if(event.submitter?.value==='email-link')return sendSignInLink(form, event.submitter);
+    return submitAdminLogin(form);
+  }
   if(form.dataset.form==='auth')return submitAuth(form);
   if(form.dataset.form==='email-link')return sendSignInLink(form);
   if(form.dataset.form==='join')return joinInstitution(form);
