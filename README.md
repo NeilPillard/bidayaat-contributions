@@ -32,7 +32,7 @@ supabase db push --linked
 
 The database checks in `supabase/tests/bidayaat_learning_platform.sql` use temporary fixtures inside a transaction that rolls back. Run them with `supabase db query --linked --file supabase/tests/bidayaat_learning_platform.sql`.
 
-Learners who start from the public demo enroll independently after entering their emailed verification code. Supabase verifies the codes and sends them through Resend SMTP in production. The confirmation and magic-link email templates must both contain `{{ .Token }}`. Their shared local template is `supabase/templates/email-code.html`. For a hosted project, apply the template under both Confirm sign up and Magic Link in the Supabase Auth email templates. A trusted Supabase administrator assigns the `content_admin` role through Auth `app_metadata`. Keep service-role keys out of browser code and this repository.
+Learners who start from the public demo enroll independently after entering their emailed verification code. Supabase verifies the codes and sends them through Resend SMTP in production. Production allows up to 30 auth emails per hour with a one-minute cooldown per address. The confirmation and magic-link email templates must both contain `{{ .Token }}`. Their shared local template is `supabase/templates/email-code.html`. For a hosted project, apply the template under both Confirm sign up and Magic Link in the Supabase Auth email templates. A trusted Supabase administrator assigns the `content_admin` role through Auth `app_metadata`. Keep service-role keys out of browser code and this repository.
 
 ## Content administration
 
