@@ -32,12 +32,12 @@ supabase db push --linked
 
 The database checks in `supabase/tests/bidayaat_learning_platform.sql` use temporary fixtures inside a transaction that rolls back. Run them with `supabase db query --linked --file supabase/tests/bidayaat_learning_platform.sql`.
 
-Learners who start from the public demo enroll independently after email confirmation. Keep public signup email delivery configured in Supabase Auth and include the local and production site URLs in its redirect allowlist. A trusted Supabase administrator assigns the `content_admin` role through Auth `app_metadata`. Keep service-role keys out of browser code and this repository.
+Learners who start from the public demo enroll independently after entering their emailed verification code. Supabase verifies the codes and sends them through Resend SMTP in production. The confirmation and magic-link email templates must both contain `{{ .Token }}`. Their shared local template is `supabase/templates/email-code.html`. For a hosted project, apply the template under both Confirm sign up and Magic Link in the Supabase Auth email templates. A trusted Supabase administrator assigns the `content_admin` role through Auth `app_metadata`. Keep service-role keys out of browser code and this repository.
 
 ## Content administration
 
 Open [`/admin/`](http://localhost:4173/admin/) to sign in to the case-study CMS. The local demo account is `admin@bidayaat.local` with password `BidayaatDemo!2026`. It is enabled only on `localhost` and `127.0.0.1`; its case edits are saved separately in this browser and never reach Supabase or student accounts.
 
-For shared content, sign in with a Supabase Auth account whose trusted `app_metadata.role` is `content_admin`. The admin panel accepts either an email sign-in link or the account password. There is no public admin sign-up or browser-side role assignment. Assign the role from a trusted Supabase administrator workflow. The `bidayaat_case_studies` table and its row-level security policies must be applied before shared case editing will work.
+For shared content, sign in with a Supabase Auth account whose trusted `app_metadata.role` is `content_admin`. The admin panel accepts an emailed one-time code or an existing account password. There is no public admin sign-up or browser-side role assignment. Assign the role from a trusted Supabase administrator workflow. The `bidayaat_case_studies` table and its row-level security policies must be applied before shared case editing will work.
 
 Select **Upload case study** to open the case form. Enter the overview, fictional companies and chart values, learning facts, student choices, and outcome explanations, then save as a draft. Review and publish a case to make it available to students; learner case lists read published rows only.

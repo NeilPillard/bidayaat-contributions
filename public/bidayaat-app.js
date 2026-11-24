@@ -30,6 +30,7 @@ const supabaseReady = import('https://esm.sh/@supabase/supabase-js@2').then(({cr
 const state = {screen:'landing',authMode:'signup',passwordSignIn:false,user:null,session:null,profile:null,membership:null,institution:null,role:null,canEditContent:false,cases:structuredClone(seedCases),progress:[],learner:{},surprise:null,surpriseRound:[],selectedChoice:'',activeCase:null,authError:'',authNotice:'',demo:false,toastTimer:0,codes:[],roster:[],editorCase:null,editorOpen:false};
 let cloudLoading=false, cloudLoadedUserId='';
 let emailReturn = '';
+let emailCode = null;
 
 function demoStore() { try { return JSON.parse(localStorage.getItem(STORAGE) || 'null'); } catch { return null; } }
 function adminDemoStore() { try { return JSON.parse(localStorage.getItem(ADMIN_DEMO_STORAGE) || 'null'); } catch { return null; } }
@@ -136,7 +137,7 @@ function landing() {
 }
 function authView() {
   const signup = state.authMode === 'signup';
-  const emailOnly = !signup && !state.passwordSignIn;
+  const emailOnly = signup || !state.passwordSignIn;
   const role = $('#role-choice')?.value || 'student';
   const staffMode = $('#staff-mode')?.value || 'create';
   const staffFields = role === 'staff'
@@ -145,19 +146,18 @@ function authView() {
   const signupFields = signup
     ? `<div class="field"><label for="display-name">Your name</label><input id="display-name" name="display_name" autocomplete="name" maxlength="100" required placeholder="Enter your name"></div><div class="role-options"><button type="button" class="role-choice" data-action="choose-role" data-value="student" aria-pressed="${role === 'student'}"><strong>I'm a learner</strong>Join your school with a code</button><button type="button" class="role-choice" data-action="choose-role" data-value="staff" aria-pressed="${role === 'staff'}"><strong>I work at a school</strong>Set up or join an institution</button></div><input id="role-choice" type="hidden" name="account_role" value="${esc(role)}">${staffFields}`
     : '';
-  const message = signup ? 'Start with a name, email, and password. Your school connects you to your learning group.'
-    : emailOnly ? 'Use the email you signed up with. We’ll send you a secure sign-in link.'
+  const message = signup ? 'Enter your name and email. We’ll send a verification code to finish creating your account.'
+    : emailOnly ? 'Use the email you signed up with. We’ll email you a one-time sign-in code.'
     : 'Sign in with the email and password for your account.';
-  const submitLabel = signup ? 'Create account' : emailOnly ? 'Email me a sign-in link' : 'Sign in';
-  const passwordMode = signup ? 'new-password' : 'current-password';
-  const passwordField = emailOnly ? '' : `<div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="${passwordMode}" minlength="8" required placeholder="At least 8 characters"></div>`;
+  const submitLabel = emailOnly ? 'Email me a code' : 'Sign in';
+  const passwordField = emailOnly ? '' : `<div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" minlength="8" required placeholder="At least 8 characters"></div>`;
   const options = signup ? 'A parent, educator, or school should share the correct invite code with you.'
     : emailOnly ? '<button type="button" data-action="login-method" data-value="password">Use a password instead</button>'
-    : '<button type="button" data-action="login-method" data-value="email">Use an email link instead</button><br><button type="button" data-action="forgot">Forgot password?</button>';
-  shell(`<div class="auth-shell"><aside class="auth-side"><div><div class="eyebrow">Learn by deciding</div><h1>Practice first.<br>Understand why.</h1><p>Your guided cases are built around choices and consequences. They use virtual money and fictional market events.</p></div><div class="fine">For schools and universities</div></aside><section class="auth-panel" aria-labelledby="auth-title"><div class="form-card"><div class="segmented"><button type="button" data-action="auth-mode" data-value="signup" aria-pressed="${signup}">Create account</button><button type="button" data-action="auth-mode" data-value="login" aria-pressed="${!signup}">Sign in</button></div><h2 id="auth-title">${signup ? 'Create your account' : 'Welcome back'}</h2><p>${message}</p>${state.authError ? `<div class="form-error" role="alert">${esc(state.authError)}</div>` : ''}${state.authNotice ? `<div class="form-success" role="status">${esc(state.authNotice)}</div>` : ''}<form data-form="auth">${signupFields}<div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="email" required placeholder="you@example.com"></div>${passwordField}<button class="btn btn-primary btn-block" type="submit">${submitLabel}</button></form><div class="form-note">${options}</div><div class="form-note"><button data-action="demo-student">Try the student preview</button> · <button data-action="educator-preview">View educator preview</button></div></div></section></div>`);
+    : '<button type="button" data-action="login-method" data-value="email">Use an email code instead</button>';
+  shell(`<div class="auth-shell"><aside class="auth-side"><div><div class="eyebrow">Learn by deciding</div><h1>Practice first.<br>Understand why.</h1><p>Your guided cases are built around choices and consequences. They use virtual money and fictional market events.</p></div><div class="fine">For schools and universities</div></aside><section class="auth-panel" aria-labelledby="auth-title"><div class="form-card"><div class="segmented"><button type="button" data-action="auth-mode" data-value="signup" aria-pressed="${signup}">Create account</button><button type="button" data-action="auth-mode" data-value="login" aria-pressed="${!signup}">Sign in</button></div><h2 id="auth-title">${signup ? 'Create your account' : 'Welcome back'}</h2><p>${message}</p>${state.authError ? `<div class="form-error" role="alert">${esc(state.authError)}</div>` : ''}${state.authNotice ? `<div class="form-success" role="status">${esc(state.authNotice)}</div>` : ''}<form data-form="auth">${signupFields}<div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="email" required placeholder="you@example.com"></div>${passwordField}<p class="form-error hidden" role="alert" data-code-error></p><button class="btn btn-primary btn-block" type="submit">${submitLabel}</button></form><div class="form-note">${options}</div><div class="form-note"><button data-action="demo-student">Try the student preview</button> · <button data-action="educator-preview">View educator preview</button></div></div></section></div>`);
 }
 function refreshAuth(control) {
-  const fields = ['#display-name', '#email', '#password'];
+  const fields = ['#display-name', '#email', '#password', '#admin-email'];
   const values = fields.map(selector => $(selector)?.value);
   render();
   fields.forEach((selector, index) => {
@@ -166,19 +166,18 @@ function refreshAuth(control) {
   });
   $(control)?.focus({preventScroll:true});
 }
-function emailLinkView() {
-  shell(`<section class="level-shell"><div class="container"><div class="level-box">
-    <h1>Continue with email</h1>
-    <p>We couldn’t sign you in with that link. You can request a new one below.</p>
-    <form class="demo-name-form" data-form="email-link">
-      <div class="field"><label for="email">Email address</label>
-        <input id="email" name="email" type="email" autocomplete="email" required>
-      </div>
-      ${state.authError ? `<p class="form-error" role="alert">${esc(state.authError)}</p>` : ''}
-      ${state.authNotice ? `<p class="form-success" role="status">${esc(state.authNotice)}</p>` : ''}
-      <button class="btn btn-primary btn-block" type="submit">Email me a new link</button>
-    </form>
-  </div></div></section>`);
+function emailCodeForm() {
+  return `<form class="demo-name-form" data-form="email-code">
+    <p>Enter the one-time code sent to <strong>${esc(emailCode.email)}</strong>.</p>
+    <div class="field"><label for="email-code">Email verification code</label>
+      <input id="email-code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required>
+    </div>
+    <p class="form-error hidden" role="alert" data-code-error></p>
+    <p class="form-success hidden" role="status" data-code-notice></p>
+    <button class="btn btn-primary btn-block" type="submit">Verify code</button>
+    <button class="btn btn-outline btn-block" type="submit" value="resend" formnovalidate>Send a new code</button>
+    <button class="btn btn-outline btn-block" type="button" data-action="edit-code-email">Change email</button>
+  </form>`;
 }
 
 function demoNameView() {
@@ -262,9 +261,8 @@ function demoSignupView() {
       <div class="field"><label for="demo-signup-email">Email address</label>
         <input id="demo-signup-email" name="email" type="email" autocomplete="email" required>
       </div>
-      <div class="form-error hidden" role="alert" data-signup-error></div>
-      <div class="form-success hidden" role="status" data-signup-notice></div>
-      <button class="btn btn-primary btn-block" type="submit">Email me a sign-up link</button>
+      <p class="form-error hidden" role="alert" data-code-error></p>
+      <button class="btn btn-primary btn-block" type="submit">Email me a code</button>
     </form>
   </div></div></section>`);
 }
@@ -307,8 +305,29 @@ function educatorView() {
   shell(`<section class="staff-shell"><div class="container"><div class="staff-head"><div><div class="eyebrow">${esc(state.institution?.name||'School workspace')}</div><h1>Learning at a glance</h1><p>See who has started and completed cases. Student decisions are not graded or ranked.</p></div><div class="topbar-end">${state.canEditContent||preview?`<button class="btn btn-outline btn-small" data-action="content">Manage case studies</button>`:''}<button class="btn btn-primary btn-small" data-action="rotate-codes">${preview?'Preview invite codes':'Refresh invite codes'}</button></div></div><div class="staff-layout"><section class="panel"><div class="stat-row"><div class="stat"><small>Students</small><b>${studentCount}</b></div><div class="stat"><small>Students with completions</small><b>${members.filter(m=>m.completed>0).length}</b></div><div class="stat"><small>Cases completed</small><b>${completed}</b></div></div><div class="panel-head"><h2>Student participation</h2><span class="pill">No grades or answer scores</span></div><div style="overflow-x:auto"><table class="learner-table"><thead><tr><th>Student</th><th>Path</th><th>Cases completed</th></tr></thead><tbody>${members.filter(m=>m.role==='student').map(m=>`<tr><td class="learner-name">${esc(m.display_name)}</td><td>${esc(m.level||'Not started')}</td><td>${m.completed||0}</td></tr>`).join('')||`<tr><td colspan="3" class="muted">No students have joined yet.</td></tr>`}</tbody></table></div></section><aside class="panel"><div class="panel-head"><h2>Invite your community</h2></div><p class="fine">Share the learner code with students. Staff can join with the educator code.</p><div class="code-box"><small>Student invite code</small><strong>${esc(codeFor('student')||'••••••••')}</strong><div class="code-actions"><button class="btn btn-small btn-outline" data-action="copy-code" data-value="student" ${codeFor('student')?'':'disabled'}>Copy code</button></div></div><div class="code-box"><small>Educator invite code</small><strong>${esc(codeFor('educator')||'••••••••')}</strong><div class="code-actions"><button class="btn btn-small btn-outline" data-action="copy-code" data-value="educator" ${codeFor('educator')?'':'disabled'}>Copy code</button></div></div><p class="fine">Invite codes add members to this institution only. Do not post them publicly.</p>${preview?'<button class="btn btn-outline btn-small" data-action="demo-student">Review the learner preview</button>':''}</aside></div></div></section>`);
 }
 function adminAccessView() {
-  const localDemo=isLocalHost(),signedAs=state.session?.user?.email;
-  app.innerHTML=`<header class="topbar admin-topbar">${brand()}<a class="nav-link" href="/">Back to Bidayaat</a></header><main class="admin-gate"><section class="admin-gate-card"><div class="admin-gate-mark" aria-hidden="true">B</div><p class="eyebrow">Bidayaat content team</p><h1>Admin sign in</h1><p>Use an approved Bidayaat content-admin email. Request a sign-in link or enter your password.</p>${signedAs&&!state.canEditContent?`<div class="form-error" role="status">${esc(signedAs)} is signed in but does not have content-admin access. Sign in with an approved admin account.</div>`:''}${state.authError?`<div class="form-error" role="alert">${esc(state.authError)}</div>`:''}${state.authNotice?`<div class="form-success" role="status">${esc(state.authNotice)}</div>`:''}<form data-form="admin" class="admin-login-form"><div class="field"><label for="admin-email">Admin email</label><input id="admin-email" name="email" type="email" autocomplete="username" required maxlength="254" placeholder="name@company.com"></div><div class="field"><label for="admin-password">Password</label><input id="admin-password" name="password" type="password" autocomplete="current-password" required minlength="8" placeholder="Enter your password"></div><button class="btn btn-primary btn-block" type="submit">Sign in with password</button><button class="btn btn-outline btn-block" type="submit" value="email-link" formnovalidate>Email me a sign-in link</button></form>${localDemo?`<aside class="admin-demo-note"><b>Local demo credentials</b><span>Email: <code>${ADMIN_DEMO_EMAIL}</code></span><span>Password: <code>${ADMIN_DEMO_PASSWORD}</code></span><small>Demo cases stay in this browser and are not shared with students or Supabase.</small></aside>`:`<p class="admin-access-note">Admin access is assigned by a Bidayaat system administrator. There is no public admin sign-up.</p>`}</section></main>`;
+  const localDemo = isLocalHost();
+  const signedAs = state.session?.user?.email;
+  const password = state.passwordSignIn;
+  const signInForm = `<form data-form="admin" class="admin-login-form">
+    <div class="field"><label for="admin-email">Admin email</label>
+      <input id="admin-email" name="email" type="email" autocomplete="username" required maxlength="254" placeholder="name@company.com">
+    </div>
+    ${password ? `<div class="field"><label for="admin-password">Password</label>
+      <input id="admin-password" name="password" type="password" autocomplete="current-password" required minlength="8">
+    </div>` : ''}
+    <p class="form-error hidden" role="alert" data-code-error></p>
+    <button class="btn btn-primary btn-block" type="submit">${password ? 'Sign in with password' : 'Email me a code'}</button>
+    <button class="btn btn-outline btn-block" type="button" data-action="login-method" data-value="${password ? 'email' : 'password'}">${password ? 'Use an email code instead' : 'Use a password instead'}</button>
+  </form>`;
+  app.innerHTML = `<header class="topbar admin-topbar">${brand()}<a class="nav-link" href="/">Back to Bidayaat</a></header>
+    <main class="admin-gate"><section class="admin-gate-card">
+      <div class="admin-gate-mark" aria-hidden="true">B</div>
+      <p class="eyebrow">Bidayaat content team</p><h1>Admin sign in</h1>
+      ${signedAs && !state.canEditContent ? `<div class="form-error" role="status">${esc(signedAs)} is signed in but does not have content-admin access.</div>` : ''}
+      ${state.authError ? `<div class="form-error" role="alert">${esc(state.authError)}</div>` : ''}
+      ${emailCode?.screen === 'admin' ? emailCodeForm() : signInForm}
+      ${localDemo ? `<aside class="admin-demo-note"><b>Local demo credentials</b><span>Email: <code>${ADMIN_DEMO_EMAIL}</code></span><span>Password: <code>${ADMIN_DEMO_PASSWORD}</code></span><small>Choose “Use a password instead” to enter the local demo. Demo cases stay in this browser.</small></aside>` : ''}
+    </section></main>`;
 }
 function caseInput(label,name,value='',options={}) {
   const {type='text',required=true,maxLength,min,max,step,placeholder=''}=options;
@@ -362,8 +381,8 @@ function joinView() {
 function render() {
   if(state.screen==='landing') return landing();
   if(state.screen==='admin') return adminAccessView();
+  if(emailCode?.screen === state.screen) return shell(`<section class="level-shell"><div class="container"><div class="level-box"><h1>Check your email</h1>${emailCodeForm()}</div></div></section>`);
   if(state.screen==='auth') return authView();
-  if(state.screen==='email-link') return emailLinkView();
   if(state.screen==='demo-name') return demoNameView();
   if(state.screen==='demo-signup') return demoSignupView();
   if(state.screen==='hook') return hookView();
@@ -388,7 +407,7 @@ function workspace() {
 function screenRoute() {
   const screen = state.screen;
   const view = screen === 'auth' ? state.authMode : screen;
-  const item = screen === 'case' ? state.activeCase?.slug : screen === 'content' ? state.editorCase?.slug : screen === 'email-link' ? emailReturn : '';
+  const item = screen === 'case' ? state.activeCase?.slug : screen === 'content' ? state.editorCase?.slug : '';
   const preview = state.demo && !['landing', 'auth', 'demo-name'].includes(screen)
     ? (state.role === 'student' ? 'student' : state.role === 'content_admin' ? '' : 'educator') : '';
   return {view, item: item || '', preview};
@@ -406,6 +425,7 @@ function paintScreen({focus = true} = {}) {
 }
 
 function show(screen, {replace = false} = {}) {
+  emailCode = null;
   if (state.session && isGuestRoute({view:screen === 'auth' ? state.authMode : screen})) {
     screen = workspace();
     replace = true;
@@ -434,13 +454,17 @@ async function restoreLocation(initial = false) {
   const destination = emailReturnDestination(url) || (initial ? emailReturn : '');
   if (destination) {
     if (state.session) return finishEmailReturn();
-    emailReturn = destination;
-    return show('email-link', {replace:true});
+    emailReturn = '';
+    state.authMode = 'login';
+    state.passwordSignIn = false;
+    state.authError = 'That email link is no longer valid. Request a new sign-in code.';
+    return show('auth', {replace:true});
   }
   const route = readRoute(url);
   if (state.session && isGuestRoute(route)) return show(workspace(), {replace:true});
   const current = screenRoute();
   if (!initial && route.view === current.view && route.item === current.item && route.preview === current.preview) return;
+  emailCode = null;
   if (route.view === 'demo-name') {
     state.screen = 'demo-name';
     return paintScreen({focus: !initial});
@@ -672,105 +696,146 @@ async function submitAdminLogin(form) {
   if(!supabase){state.authError='Supabase sign in is not configured. On this computer, use the local demo credentials below.';return render()}
   try{
     const {data,error}=await supabase.auth.signInWithPassword({email,password});if(error)throw error;
-    if(data.user?.app_metadata?.role!=='content_admin'){await supabase.auth.signOut();state.session=null;state.user=null;throw new Error('This account is not approved for content-admin access. Ask a Bidayaat system administrator to grant the content_admin role.');}
-    await loadAdminWorkspace(data.session);
-    state.importPreview=null;return show('content',{replace:true});
+    await finishAdminSignIn(data.session);
   }catch(error){state.authError=error.message||'Sign in failed. Check the email and password, then try again.';render()}
 }
-async function submitAuth(form) {
-  if (state.authMode === 'login' && !state.passwordSignIn) return sendSignInLink(form);
-  state.authError='';state.authNotice='';
-  if(!supabase){state.authError='Sign in is not available right now. You can use the student preview.';render();return}
-  const fd=new FormData(form), email=String(fd.get('email')||'').trim(), password=String(fd.get('password')||''), mode=state.authMode;
-  try {
-    if(mode==='login'){
-      const {data,error}=await supabase.auth.signInWithPassword({email,password});if(error)throw error;
-      state.session=data.session;await loadCloud();return;
-    }
-    const displayName=String(fd.get('display_name')||'').trim(), accountRole=fd.get('account_role'), staffMode=fd.get('staff_mode');
-    if(!displayName)throw new Error('Enter your name to continue.');
-    const intent=accountRole==='staff'?(staffMode==='join'?{kind:'join-institution',code:String(fd.get('join_code')||'').trim().toUpperCase()}:{kind:'create-institution',name:String(fd.get('institution_name')||'').trim()}):{kind:'join-institution',code:String(fd.get('join_code')||'').trim().toUpperCase()};
-    if(intent.kind==='create-institution'&&intent.name.length<2)throw new Error('Enter your school or university name.');
-    if(intent.kind==='join-institution'&&!intent.code)throw new Error('Enter your institution invite code.');
-    sessionStorage.setItem(PENDING,JSON.stringify({...intent,email:email.toLowerCase()}));
-    const {data,error}=await supabase.auth.signUp({email,password,options:{data:{display_name:displayName},emailRedirectTo:`${location.origin}/`}});
-    if(error){sessionStorage.removeItem(PENDING);throw error}
-    state.profile={display_name:displayName};state.user=data.user;state.session=data.session;
-    if(data.session){await loadCloud();return}
-    state.authNotice='Check your email to confirm your account. When you return in this browser, we’ll finish connecting your institution.';
-    render();
-  } catch(error) { state.authError=error.message||'Your account could not be updated.';render(); }
-}
-async function submitDemoSignup(form) {
-  const errorMessage = $('[data-signup-error]', form);
-  const notice = $('[data-signup-notice]', form);
-  const button = $('button[type="submit"]', form);
-  const data = new FormData(form);
-  const name = String(data.get('name')).trim();
-  const email = String(data.get('email')).trim().toLowerCase();
-  errorMessage.classList.add('hidden');
-  notice.classList.add('hidden');
-  if (!name || !email) {
-    errorMessage.textContent = 'Enter your name and email address.';
-    errorMessage.classList.remove('hidden');
-    return;
+async function finishAdminSignIn(session) {
+  if (session?.user?.app_metadata?.role !== 'content_admin') {
+    await supabase.auth.signOut({scope:'local'});
+    state.session = null;
+    state.user = null;
+    throw new Error('This account is not approved for content-admin access.');
   }
-  button.disabled = true;
+  await loadAdminWorkspace(session);
+  state.importPreview = null;
+  show('content', {replace:true});
+}
+
+async function submitAuth(form) {
+  if (state.authMode === 'signup' || !state.passwordSignIn) return requestEmailCode(form);
+  const {email, password} = Object.fromEntries(new FormData(form));
+  state.authError = '';
   try {
-    await supabaseReady;
-    if (!supabase) throw new Error('Sign-up is unavailable right now. Please try again.');
-    const {familiarity, hook_choice} = state.learner;
-    const onboarding = {familiarity, hook_choice};
-    const {error} = await supabase.auth.signInWithOtp({
-      email,
-      options: {
-        emailRedirectTo: `${location.origin}/?view=email-link&item=path`,
-        data: {display_name: name, bidayaat_onboarding: onboarding},
-      },
-    });
+    if (!supabase) throw new Error('Sign-in is unavailable right now. Please try again.');
+    const {data,error} = await supabase.auth.signInWithPassword({email:email.trim(),password});
     if (error) throw error;
-    localStorage.setItem(DEMO_SIGNUP, JSON.stringify({...onboarding, email, expires: Date.now() + 86400000}));
-    if (state.demo && state.role === 'student') {
-      state.profile.display_name = name;
-      saveDemo();
-    }
-    notice.textContent = 'Check your inbox. Open the email link to unlock the market surprises and your case studies.';
-    notice.classList.remove('hidden');
-  } catch (error) {
-    errorMessage.textContent = error.message || 'The sign-up link could not be sent. Please try again.';
-    errorMessage.classList.remove('hidden');
-  } finally {
-    button.disabled = false;
+    state.session = data.session;
+    await loadCloud();
+  } catch(error) {
+    state.authError = error.message || 'Could not sign in.';
+    refreshAuth('#email');
   }
 }
 
-async function sendSignInLink(form, submit = $('button[type="submit"]', form)) {
-  const admin = form.dataset.form === 'admin';
-  const field = form.elements.namedItem('email');
-  if (!field?.reportValidity() || submit.disabled) return;
-  submit.disabled = true;
-  const destination = state.screen === 'email-link' && emailReturn === 'reveal' ? 'reveal' : 'path';
-  const email = field.value.trim();
-  state.authError = '';
-  state.authNotice = '';
-  try {
-    await supabaseReady;
-    if (!supabase) throw new Error('Email sign-in is unavailable right now. Please try again.');
-    const {error} = await supabase.auth.signInWithOtp({
-      email,
-      options: {shouldCreateUser: false, emailRedirectTo: new URL(admin ? '/admin/' : `/?view=email-link&item=${destination}`, location.origin).href},
-    });
-    if (error) throw error;
-    state.authNotice = 'If that account exists, check your inbox for a sign-in link.';
-  } catch (error) {
-    state.authError = error.message || 'The sign-in link could not be sent.';
-  } finally {
-    submit.disabled = false;
+function institutionSignup(fields) {
+  const name = fields.display_name.trim();
+  if (!name) throw new Error('Enter your name to continue.');
+  if (fields.account_role === 'staff' && fields.staff_mode === 'create') {
+    const institution = fields.institution_name.trim();
+    if (institution.length < 2) throw new Error('Enter your school or university name.');
+    return {name, intent:{kind:'create-institution',name:institution}};
   }
-  if (state.screen === 'auth') refreshAuth('#email');
-  if (admin || state.screen === 'email-link') {
+  const code = fields.join_code.trim().toUpperCase();
+  if (!code) throw new Error('Enter your institution invite code.');
+  return {name, intent:{kind:'join-institution',code}};
+}
+
+async function deliverEmailCode({email, options}) {
+  await supabaseReady;
+  if (!supabase) throw new Error('Email sign-in is unavailable right now. Please try again.');
+  const {error} = await supabase.auth.signInWithOtp({email, options});
+  if (error) throw error;
+}
+
+async function requestEmailCode(form) {
+  const field = form.elements.namedItem('email');
+  if (!field.reportValidity()) return;
+  const buttons = [...form.querySelectorAll('button[type="submit"]')];
+  if (buttons.some(button => button.disabled)) return;
+  const feedback = $('[data-code-error]', form);
+  feedback.classList.add('hidden');
+  buttons.forEach(button => {button.disabled = true;});
+  const email = field.value.trim().toLowerCase();
+  const challenge = {email, form, screen:state.screen, options:{shouldCreateUser:false}};
+  try {
+    if (form.dataset.form === 'demo-signup') {
+      const name = form.elements.namedItem('name').value.trim();
+      if (!name) throw new Error('Enter your name to continue.');
+      const {familiarity, hook_choice} = state.learner;
+      challenge.onboarding = {familiarity, hook_choice};
+      challenge.options = {shouldCreateUser:true, data:{display_name:name,bidayaat_onboarding:challenge.onboarding}};
+    } else if (form.dataset.form === 'auth' && state.authMode === 'signup') {
+      const {name, intent} = institutionSignup(Object.fromEntries(new FormData(form)));
+      challenge.intent = intent;
+      challenge.options = {shouldCreateUser:true, data:{display_name:name}};
+    }
+    await deliverEmailCode(challenge);
+    if (!form.isConnected) return;
+    emailCode = challenge;
+    state.authError = '';
+    state.authNotice = '';
     render();
-    $(admin ? '#admin-email' : '#email').value = email;
+    $('#email-code').focus();
+  } catch (error) {
+    feedback.textContent = error.message || 'Could not send a verification code.';
+    feedback.classList.remove('hidden');
+  } finally {
+    buttons.forEach(button => {button.disabled = false;});
+  }
+}
+
+async function submitEmailCode(form, resend) {
+  const challenge = emailCode;
+  const buttons = [...form.querySelectorAll('button')];
+  if (!challenge || buttons.some(button => button.disabled)) return;
+  const field = form.elements.namedItem('code');
+  const {email, screen, intent, onboarding, options} = challenge;
+  const feedback = $('[data-code-error]', form);
+  const notice = $('[data-code-notice]', form);
+  feedback.classList.add('hidden');
+  notice.classList.add('hidden');
+  buttons.forEach(button => {button.disabled = true;});
+  try {
+    if (resend) {
+      await deliverEmailCode(challenge);
+      field.value = '';
+      notice.textContent = 'A new code was sent. Use the most recent email.';
+      notice.classList.remove('hidden');
+      field.focus();
+      return;
+    }
+    const {data,error} = await supabase.auth.verifyOtp({email,token:field.value.trim(),type:'email'});
+    if (error) throw error;
+    if (!data.session?.user) throw new Error('Could not start a signed-in session.');
+    emailCode = null;
+    if (screen === 'admin') {
+      await finishAdminSignIn(data.session);
+      return;
+    }
+    if (intent) sessionStorage.setItem(PENDING, JSON.stringify({...intent,email}));
+    if (onboarding) {
+      localStorage.setItem(DEMO_SIGNUP, JSON.stringify({...onboarding,email,expires:Date.now()+86400000}));
+      if (state.demo && state.profile) {
+        state.profile.display_name = options.data.display_name;
+        saveDemo();
+      }
+    }
+    state.session = data.session;
+    await loadCloud();
+  } catch (error) {
+    const message = error.code === 'otp_expired'
+      ? 'That code is invalid or has expired. Try again or request a new code.'
+      : error.message || 'Could not verify your email.';
+    if (emailCode) {
+      feedback.textContent = message;
+      feedback.classList.remove('hidden');
+    } else {
+      state.authError = message;
+      if (state.session && screen !== 'admin') show('join', {replace:true});
+      else render();
+    }
+  } finally {
+    buttons.forEach(button => {button.disabled = false;});
   }
 }
 
@@ -875,8 +940,17 @@ app.addEventListener('click',async event=>{
     if(action==='login'){state.authMode='login';state.passwordSignIn=false;state.authError='';state.authNotice='';return show('auth')}
     if(action==='auth-mode'){state.authMode=value;state.passwordSignIn=false;state.authError='';state.authNotice='';return show('auth')}
     if(action==='choose-role'){const input=$('#role-choice');if(input)input.value=value;state.authError='';return refreshAuth('[data-action="choose-role"][aria-pressed="true"]')}
-    if(action==='login-method'){state.passwordSignIn=value==='password';state.authError='';state.authNotice='';return refreshAuth('#email')}
-    if(action==='forgot'){state.authError='';state.authNotice='';const email=$('#email')?.value.trim();if(!email){state.authError='Enter your email address first.';return render()}if(!supabase){state.authError='Password reset is not available right now.';return render()}const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:`${location.origin}/`});if(error)throw error;state.authNotice='If that account exists, a reset link has been sent.';return render()}
+    if(action==='login-method'){state.passwordSignIn=value==='password';state.authError='';state.authNotice='';return refreshAuth(isAdminPath()?'#admin-email':'#email')}
+    if(action==='edit-code-email' && emailCode){
+      const {form, email} = emailCode;
+      emailCode = null;
+      render();
+      $(`form[data-form="${form.dataset.form}"]`).replaceWith(form);
+      const field = form.elements.namedItem('email');
+      field.value = email;
+      field.focus();
+      return;
+    }
     if(action==='demo-student')return show('demo-name');
     if(action==='educator-preview'){if(!state.session)loadDemo('institution_admin');return show(workspace())}
     if(action==='join'){return show('join')}
@@ -952,13 +1026,10 @@ app.addEventListener('submit',event=>{
     loadDemo('student', name);
     return show('hook');
   }
-  if(form.dataset.form==='demo-signup')return submitDemoSignup(form);
-  if(form.dataset.form==='admin'){
-    if(event.submitter?.value==='email-link')return sendSignInLink(form, event.submitter);
-    return submitAdminLogin(form);
-  }
+  if(form.dataset.form==='demo-signup')return requestEmailCode(form);
+  if(form.dataset.form==='admin')return state.passwordSignIn ? submitAdminLogin(form) : requestEmailCode(form);
   if(form.dataset.form==='auth')return submitAuth(form);
-  if(form.dataset.form==='email-link')return sendSignInLink(form);
+  if(form.dataset.form==='email-code')return submitEmailCode(form, event.submitter?.value==='resend');
   if(form.dataset.form==='join')return joinInstitution(form);
   if(form.dataset.form==='case'){try{return makeRichCase(form)}catch(error){toast(error.message||'Check the case details and try again.')}}
 });
