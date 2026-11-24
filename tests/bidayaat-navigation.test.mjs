@@ -16,6 +16,12 @@ test('unknown views and preview roles do not become application routes', () => {
   assert.deepEqual(readRoute(url), {view: 'landing', item: '', preview: ''});
 });
 
+test('legacy account-creation links open sign-in instead', () => {
+  const route = readRoute(new URL('https://bidayaat.example/?view=signup'));
+  assert.equal(route.view, 'login');
+  assert.equal(isGuestRoute(route), true);
+});
+
 test('demo onboarding is a public history entry before any student preview exists', () => {
   const url = routeURL('https://bidayaat.example/?view=path&preview=student', {view: 'demo-name'});
   assert.equal(url.href, 'https://bidayaat.example/?view=demo-name');
@@ -31,7 +37,7 @@ test('email returns preserve a safe destination and clean up authentication para
 });
 
 test('guest routes include every demo stage without intercepting signed-in case links', () => {
-  for (const location of ['/', '/?view=login', '/?view=signup', '/?view=demo-name', '/?view=demo-signup', '/?view=hook', '/?view=case&preview=student']) {
+  for (const location of ['/', '/?view=login', '/?view=demo-name', '/?view=demo-signup', '/?view=hook', '/?view=case&preview=student']) {
     assert.equal(isGuestRoute(readRoute(new URL(location, 'https://bidayaat.example'))), true);
   }
   for (const location of ['/?view=path', '/?view=case&item=one-company', '/?view=reveal', '/?view=educator']) {

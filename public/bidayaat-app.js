@@ -27,7 +27,7 @@ const supabaseReady = import('https://esm.sh/@supabase/supabase-js@2').then(({cr
   console.warn('Supabase client unavailable; student and educator previews remain available.', error);
 });
 
-const state = {screen:'landing',authMode:'signup',passwordSignIn:false,user:null,session:null,profile:null,membership:null,institution:null,role:null,canEditContent:false,cases:structuredClone(seedCases),progress:[],learner:{},surprise:null,surpriseRound:[],selectedChoice:'',activeCase:null,authError:'',authNotice:'',demo:false,toastTimer:0,codes:[],roster:[],editorCase:null,editorOpen:false};
+const state = {screen:'landing',authMode:'login',passwordSignIn:false,user:null,session:null,profile:null,membership:null,institution:null,role:null,canEditContent:false,cases:structuredClone(seedCases),progress:[],learner:{},surprise:null,surpriseRound:[],selectedChoice:'',activeCase:null,authError:'',authNotice:'',demo:false,toastTimer:0,codes:[],roster:[],editorCase:null,editorOpen:false};
 let cloudLoading=false, cloudLoadedUserId='';
 let emailReturn = '';
 let emailCode = null;
@@ -57,7 +57,6 @@ function header() {
   const signed = state.session || state.demo;
   const name = state.profile?.display_name || 'Learner';
   const links = [];
-  if (state.screen === 'landing') links.push('<a class="nav-link" href="#how-it-works">How it works</a>', '<a class="nav-link" href="#for-schools">For schools</a>');
   if (signed && state.role === 'student') links.push('<button class="nav-link" data-action="path">Learning path</button>');
   if (state.session && state.role === 'student' && state.learner.hook_choice) {
     links.push('<button class="nav-link" data-action="market-surprises">Market surprises</button>');
@@ -69,7 +68,7 @@ function header() {
     ${brand()}
     ${links.length ? `<nav class="topnav" aria-label="Main navigation">${links.join('')}</nav>` : ''}
     <div class="topbar-end">${signed
-      ? `<div class="user-chip"><span class="user-dot" aria-hidden="true">${esc(([...name.trim()][0] || 'B').toUpperCase())}</span><span>${esc(name)}</span></div><button class="btn btn-small btn-quiet" data-action="signout">Sign out</button>`
+      ? `${state.session ? `<div class="user-chip"><span class="user-dot" aria-hidden="true">${esc(([...name.trim()][0] || 'B').toUpperCase())}</span><span>${esc(name)}</span></div>` : ''}<button class="btn btn-small btn-quiet" data-action="signout">Sign out</button>`
       : '<button class="btn btn-small btn-quiet" data-action="login">Sign in</button><button class="btn btn-small btn-primary" data-action="demo-student">Explore the demo</button>'}</div>
   </header>`;
 }
@@ -79,85 +78,38 @@ function landing() {
   app.innerHTML = `${header()}<main class="landing">
     <section class="landing-hero" id="top">
       <div class="container">
-        <h1>Make the decision.<br>See what follows.</h1>
-        <p>A safe place for students to explore markets, try a choice, and understand how the story changes.</p>
-        <button class="btn btn-citrus" data-action="demo-student">Explore the demo</button>
-      </div>
-    </section>
-    <section class="container market-preview" aria-labelledby="market-preview-title">
-      <div class="market-preview-heading">
-        <div><p>Fictional market case</p><h2 id="market-preview-title">${esc(example.title)}</h2></div>
-        <span>Starting balance <strong>${esc(example.content.data[0][1])}</strong></span>
-      </div>
-      ${createMarketChart(example.content.companies)}
-      <div class="market-preview-foot">
-        <p>A shipping delay affects the materials sector. How would you spread your practice investment?</p>
-        <button class="btn btn-outline" data-action="demo-student">Open the learning demo</button>
-      </div>
-    </section>
-    <section class="container landing-section" id="how-it-works" aria-labelledby="learning-title">
-      <div class="landing-section-heading">
-        <h2 id="learning-title">Learn by making<br>the decision.</h2>
-        <p>Read a fictional financial situation, make a choice, and think through what changed. You’ll use virtual money and receive feedback without grades.</p>
-      </div>
-      <ol class="learning-steps">
-        <li><span aria-hidden="true">1</span><h3>Read the situation</h3><p>Start with a fictional company, a market event, and the information available.</p></li>
-        <li><span aria-hidden="true">2</span><h3>Choose what to do</h3><p>Pick a path based on the evidence you have and the risks you’re comfortable taking.</p></li>
-        <li><span aria-hidden="true">3</span><h3>Explore what changed</h3><p>See the outcome, compare another path, and learn from the trade-offs.</p></li>
-      </ol>
-    </section>
-    <section class="landing-schools" id="for-schools" aria-labelledby="schools-title">
-      <div class="container landing-section-heading">
-        <div>
-          <h2 id="schools-title">Make progress visible.</h2>
-          <p>Educators can see participation and case completion across their institution. Student decisions stay theirs to explore.</p>
-          <button class="btn btn-primary" data-action="educator-preview">View the educator preview</button>
+        <div class="landing-hero-copy">
+          <h1>Make the decision.<br>See what follows.</h1>
+          <p>A safe place for students to explore markets, try a choice, and understand how the story changes.</p>
+          <button class="btn btn-citrus" data-action="demo-student">Explore the demo</button>
         </div>
-        <dl class="school-details">
-          <div><dt>Give students a place to practise</dt><dd>Each learner works through cases at their own starting level.</dd></div>
-          <div><dt>See who has taken part</dt><dd>Follow case completion from the educator workspace.</dd></div>
-          <div><dt>Bring your class in</dt><dd>Share an institution invite code with your students.</dd></div>
-        </dl>
+        <section class="market-preview" aria-labelledby="market-preview-title">
+          <div class="market-preview-heading">
+            <div><p>Fictional market case</p><h2 id="market-preview-title">${esc(example.title)}</h2></div>
+            <span>Starting balance <strong>${esc(example.content.data[0][1])}</strong></span>
+          </div>
+          ${createMarketChart(example.content.companies)}
+          <div class="market-preview-foot">
+            <p>A shipping delay affects the materials sector. How would you spread your practice investment?</p>
+            <button class="btn btn-outline" data-action="demo-student">Open the learning demo</button>
+          </div>
+        </section>
       </div>
     </section>
-    <section class="landing-end" aria-labelledby="start-title">
-      <div class="container">
-        <h2 id="start-title">Curiosity is a good<br>place to begin.</h2>
-        <button class="btn btn-citrus" data-action="demo-student">Explore the demo</button>
-      </div>
-    </section>
-    <footer class="landing-footer">
-      <div class="container">
-        ${brand()}
-        <nav aria-label="Footer navigation"><a href="#how-it-works">How it works</a><a href="#for-schools">For schools</a><a href="/admin/">Admin</a></nav>
-        <p>Fictional cases and virtual money.<br>Made in Qatar.</p>
-      </div>
-    </footer>
   </main>`;
 }
 function authView() {
-  const signup = state.authMode === 'signup';
-  const emailOnly = signup || !state.passwordSignIn;
-  const role = $('#role-choice')?.value || 'student';
-  const staffMode = $('#staff-mode')?.value || 'create';
-  const staffFields = role === 'staff'
-    ? `<div class="field"><label for="staff-mode">Institution access</label><select id="staff-mode" name="staff_mode"><option value="create" ${staffMode === 'create' ? 'selected' : ''}>Create a new institution</option><option value="join" ${staffMode === 'join' ? 'selected' : ''}>Join an existing institution</option></select></div>${staffMode === 'create' ? '<div class="field"><label for="institution-name">School or university</label><input id="institution-name" name="institution_name" maxlength="120" required placeholder="Institution name"></div>' : '<div class="field"><label for="join-code">Educator invite code</label><input id="join-code" name="join_code" maxlength="32" required placeholder="Enter the code from your admin"></div>'}`
-    : '<div class="field"><label for="join-code">School invite code</label><input id="join-code" name="join_code" maxlength="32" required placeholder="Enter the code from your educator"></div>';
-  const signupFields = signup
-    ? `<div class="field"><label for="display-name">Your name</label><input id="display-name" name="display_name" autocomplete="name" maxlength="100" required placeholder="Enter your name"></div><div class="role-options"><button type="button" class="role-choice" data-action="choose-role" data-value="student" aria-pressed="${role === 'student'}"><strong>I'm a learner</strong>Join your school with a code</button><button type="button" class="role-choice" data-action="choose-role" data-value="staff" aria-pressed="${role === 'staff'}"><strong>I work at a school</strong>Set up or join an institution</button></div><input id="role-choice" type="hidden" name="account_role" value="${esc(role)}">${staffFields}`
-    : '';
-  const message = signup ? 'Enter your name and email. We’ll send a verification code to finish creating your account.'
-    : emailOnly ? 'Use the email you signed up with. We’ll email you a one-time sign-in code.'
+  const emailOnly = !state.passwordSignIn;
+  const message = emailOnly ? 'Use the email you signed up with. We’ll email you a one-time sign-in code.'
     : 'Sign in with the email and password for your account.';
   const submitLabel = emailOnly ? 'Email me a code' : 'Sign in';
   const passwordField = emailOnly ? '' : `<div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" minlength="8" required placeholder="At least 8 characters"></div>`;
-  const options = signup ? 'A parent, educator, or school should share the correct invite code with you.'
-    : emailOnly ? '<button type="button" data-action="login-method" data-value="password">Use a password instead</button>'
+  const options = emailOnly ? '<button type="button" data-action="login-method" data-value="password">Use a password instead</button>'
     : '<button type="button" data-action="login-method" data-value="email">Use an email code instead</button>';
-  shell(`<div class="auth-shell"><aside class="auth-side"><div><div class="eyebrow">Learn by deciding</div><h1>Practice first.<br>Understand why.</h1><p>Your guided cases are built around choices and consequences. They use virtual money and fictional market events.</p></div><div class="fine">For schools and universities</div></aside><section class="auth-panel" aria-labelledby="auth-title"><div class="form-card"><div class="segmented"><button type="button" data-action="auth-mode" data-value="signup" aria-pressed="${signup}">Create account</button><button type="button" data-action="auth-mode" data-value="login" aria-pressed="${!signup}">Sign in</button></div><h2 id="auth-title">${signup ? 'Create your account' : 'Welcome back'}</h2><p>${message}</p>${state.authError ? `<div class="form-error" role="alert">${esc(state.authError)}</div>` : ''}${state.authNotice ? `<div class="form-success" role="status">${esc(state.authNotice)}</div>` : ''}<form data-form="auth">${signupFields}<div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="email" required placeholder="you@example.com"></div>${passwordField}<p class="form-error hidden" role="alert" data-code-error></p><button class="btn btn-primary btn-block" type="submit">${submitLabel}</button></form><div class="form-note">${options}</div><div class="form-note"><button data-action="demo-student">Try the student preview</button> · <button data-action="educator-preview">View educator preview</button></div></div></section></div>`);
+  shell(`<div class="auth-shell"><aside class="auth-side"><div><div class="eyebrow">Learn by deciding</div><h1>Practice first.<br>Understand why.</h1><p>Your guided cases are built around choices and consequences. They use virtual money and fictional market events.</p></div><div class="fine">For schools and universities</div></aside><section class="auth-panel" aria-labelledby="auth-title"><div class="form-card"><h2 id="auth-title">Welcome back</h2><p>${message}</p>${state.authError ? `<div class="form-error" role="alert">${esc(state.authError)}</div>` : ''}${state.authNotice ? `<div class="form-success" role="status">${esc(state.authNotice)}</div>` : ''}<form data-form="auth"><div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="email" required placeholder="you@example.com"></div>${passwordField}<p class="form-error hidden" role="alert" data-code-error></p><button class="btn btn-primary btn-block" type="submit">${submitLabel}</button></form><div class="form-note">${options}</div><div class="form-note"><button data-action="demo-student">Try the student preview</button> · <button data-action="educator-preview">View educator preview</button></div></div></section></div>`);
 }
 function refreshAuth(control) {
-  const fields = ['#display-name', '#email', '#password', '#admin-email'];
+  const fields = ['#email', '#password', '#admin-email'];
   const values = fields.map(selector => $(selector)?.value);
   render();
   fields.forEach((selector, index) => {
@@ -413,8 +365,9 @@ function screenRoute() {
   return {view, item: item || '', preview};
 }
 
-function paintScreen({focus = true} = {}) {
+function paintScreen({focus = true, transition = false} = {}) {
   render();
+  if (transition) $('main')?.classList.add('screen-enter');
   if (focus) {
     const heading = $(state.screen === 'auth' ? '#auth-title' : 'main h1');
     if (heading) {
@@ -434,7 +387,7 @@ function show(screen, {replace = false} = {}) {
   state.screen = screen;
   const url = routeURL(location.href, screenRoute());
   if (url.href !== location.href) history[replace ? 'replaceState' : 'pushState'](null, '', url);
-  paintScreen();
+  paintScreen({transition:true});
   window.scrollTo(0, 0);
 }
 
@@ -448,7 +401,7 @@ function finishEmailReturn() {
 async function restoreLocation(initial = false) {
   if (isAdminPath()) {
     if ((state.demo && state.role === 'content_admin') || (state.session && state.canEditContent)) return show('content', {replace: true});
-    state.screen='admin';state.authError='';return paintScreen({focus:!initial});
+    state.screen='admin';state.authError='';return paintScreen({focus:!initial,transition:!initial});
   }
   const url = new URL(location.href);
   const destination = emailReturnDestination(url) || (initial ? emailReturn : '');
@@ -462,12 +415,13 @@ async function restoreLocation(initial = false) {
   }
   const route = readRoute(url);
   if (state.session && isGuestRoute(route)) return show(workspace(), {replace:true});
+  if (url.searchParams.get('view') === 'signup') return show('auth', {replace:true});
   const current = screenRoute();
   if (!initial && route.view === current.view && route.item === current.item && route.preview === current.preview) return;
   emailCode = null;
   if (route.view === 'demo-name') {
     state.screen = 'demo-name';
-    return paintScreen({focus: !initial});
+    return paintScreen({focus: !initial,transition:!initial});
   }
   if (route.preview) {
     const saved = demoStore();
@@ -475,7 +429,7 @@ async function restoreLocation(initial = false) {
     if (!saved) return show('landing', {replace: true});
     const role = route.preview === 'student' ? 'student' : 'institution_admin';
     if (!state.demo || state.role !== role) loadDemo(role);
-  } else if (state.demo && !['landing', 'login', 'signup', 'demo-signup'].includes(route.view)) {
+  } else if (state.demo && !['landing', 'login', 'demo-signup'].includes(route.view)) {
     state.demo = false;
     state.role = null;
     await supabaseReady;
@@ -487,14 +441,14 @@ async function restoreLocation(initial = false) {
   if (view === 'demo-signup' || (state.demo && state.role === 'student' && ['path', 'case'].includes(view))) {
     if (view === 'demo-signup' && state.demo && workspace() === 'demo-signup') {
       state.screen = view;
-      return paintScreen({focus: !initial});
+      return paintScreen({focus: !initial,transition:!initial});
     }
     return show(state.demo || state.session ? workspace() : 'demo-name', {replace: true});
   }
   const signed = state.demo || state.session;
   const canTeach = state.role === 'educator' || state.role === 'institution_admin';
   const needsStudent = ['hook', 'reveal', 'level', 'path', 'case'].includes(view);
-  if (!['landing', 'login', 'signup'].includes(view) && !signed) {
+  if (!['landing', 'login'].includes(view) && !signed) {
     state.authMode = 'login';
     return show('auth', {replace: true});
   }
@@ -515,8 +469,8 @@ async function restoreLocation(initial = false) {
     if (!state.learner.hook_choice) return show('hook', {replace: true});
     if (!state.demo && !state.surpriseRound.length) state.surpriseRound = nextSurpriseRound([]);
   }
-  if (view === 'login' || view === 'signup') {
-    state.authMode = view;
+  if (view === 'login') {
+    state.authMode = 'login';
     state.passwordSignIn = false;
     state.authError = '';
     state.authNotice = '';
@@ -524,7 +478,7 @@ async function restoreLocation(initial = false) {
   } else {
     state.screen = view;
   }
-  paintScreen({focus: !initial});
+  paintScreen({focus: !initial,transition:!initial});
   if (view === 'landing' && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
 }
 
@@ -712,7 +666,7 @@ async function finishAdminSignIn(session) {
 }
 
 async function submitAuth(form) {
-  if (state.authMode === 'signup' || !state.passwordSignIn) return requestEmailCode(form);
+  if (!state.passwordSignIn) return requestEmailCode(form);
   const {email, password} = Object.fromEntries(new FormData(form));
   state.authError = '';
   try {
@@ -725,19 +679,6 @@ async function submitAuth(form) {
     state.authError = error.message || 'Could not sign in.';
     refreshAuth('#email');
   }
-}
-
-function institutionSignup(fields) {
-  const name = fields.display_name.trim();
-  if (!name) throw new Error('Enter your name to continue.');
-  if (fields.account_role === 'staff' && fields.staff_mode === 'create') {
-    const institution = fields.institution_name.trim();
-    if (institution.length < 2) throw new Error('Enter your school or university name.');
-    return {name, intent:{kind:'create-institution',name:institution}};
-  }
-  const code = fields.join_code.trim().toUpperCase();
-  if (!code) throw new Error('Enter your institution invite code.');
-  return {name, intent:{kind:'join-institution',code}};
 }
 
 async function deliverEmailCode({email, options}) {
@@ -764,10 +705,6 @@ async function requestEmailCode(form) {
       const {familiarity, hook_choice} = state.learner;
       challenge.onboarding = {familiarity, hook_choice};
       challenge.options = {shouldCreateUser:true, data:{display_name:name,bidayaat_onboarding:challenge.onboarding}};
-    } else if (form.dataset.form === 'auth' && state.authMode === 'signup') {
-      const {name, intent} = institutionSignup(Object.fromEntries(new FormData(form)));
-      challenge.intent = intent;
-      challenge.options = {shouldCreateUser:true, data:{display_name:name}};
     }
     await deliverEmailCode(challenge);
     if (!form.isConnected) return;
@@ -936,9 +873,7 @@ app.addEventListener('click',async event=>{
   const button=event.target.closest('[data-action]');if(!button)return;const action=button.dataset.action,value=button.dataset.value;
   try{
     if(action==='home'){event.preventDefault();return show('landing')}
-    if(action==='signup'){state.authMode='signup';state.authError='';state.authNotice='';return show('auth')}
     if(action==='login'){state.authMode='login';state.passwordSignIn=false;state.authError='';state.authNotice='';return show('auth')}
-    if(action==='auth-mode'){state.authMode=value;state.passwordSignIn=false;state.authError='';state.authNotice='';return show('auth')}
     if(action==='choose-role'){const input=$('#role-choice');if(input)input.value=value;state.authError='';return refreshAuth('[data-action="choose-role"][aria-pressed="true"]')}
     if(action==='login-method'){state.passwordSignIn=value==='password';state.authError='';state.authNotice='';return refreshAuth(isAdminPath()?'#admin-email':'#email')}
     if(action==='edit-code-email' && emailCode){
@@ -1039,9 +974,6 @@ app.addEventListener('input',event=>{
     const value=Number(event.target.value),level=levelFor(value);const label=$('#slider-value');if(label)label.textContent=value;
     document.querySelectorAll('.level-band').forEach(el=>el.classList.toggle('active',el.dataset.level===level));
   }
-});
-app.addEventListener('change',event=>{
-  if(event.target.id==='staff-mode')refreshAuth('#staff-mode');
 });
 
 window.addEventListener('popstate', () => {
