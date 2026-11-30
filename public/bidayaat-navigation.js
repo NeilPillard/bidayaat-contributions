@@ -1,6 +1,6 @@
-const views = new Set(['login', 'signup', 'email-link', 'admin', 'demo-name', 'demo-signup', 'hook', 'reveal', 'level', 'path', 'case', 'join', 'educator', 'content']);
+const views = new Set(['login', 'email-link', 'admin', 'demo-name', 'demo-signup', 'hook', 'reveal', 'level', 'path', 'case', 'join', 'educator', 'content']);
 
-const guestViews = new Set(['landing', 'login', 'signup', 'demo-name', 'demo-signup', 'hook']);
+const guestViews = new Set(['landing', 'login', 'demo-name', 'demo-signup', 'hook']);
 
 export function isGuestRoute({view, preview}) {
   return Boolean(preview) || guestViews.has(view);
@@ -10,7 +10,7 @@ export function readRoute(url) {
   const view = url.searchParams.get('view');
   const preview = url.searchParams.get('preview');
   return {
-    view: views.has(view) ? view : 'landing',
+    view: view === 'signup' ? 'login' : views.has(view) ? view : 'landing',
     item: url.searchParams.get('item') || '',
     preview: preview === 'student' || preview === 'educator' ? preview : '',
   };
