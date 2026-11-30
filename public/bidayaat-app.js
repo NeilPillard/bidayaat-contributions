@@ -57,14 +57,15 @@ function header() {
   const signed = state.session || state.demo;
   const name = state.profile?.display_name || 'Learner';
   const links = [];
-  if (signed && state.role === 'student') links.push('<button class="nav-link" data-action="path">Learning path</button>');
+  const active = state.screen === 'case' ? 'path' : state.screen;
+  if (signed && state.role === 'student') links.push(`<button class="nav-link" data-action="path" ${active === 'path' ? 'aria-current="page"' : ''}>Learning path</button>`);
   if (state.session && state.role === 'student' && state.learner.hook_choice) {
-    links.push('<button class="nav-link" data-action="market-surprises">Market surprises</button>');
+    links.push(`<button class="nav-link" data-action="market-surprises" ${active === 'reveal' ? 'aria-current="page"' : ''}>Market surprises</button>`);
   }
-  if (signed && ['educator', 'institution_admin'].includes(state.role)) links.push('<button class="nav-link" data-action="educator">Institution</button>');
-  if (signed && state.canEditContent) links.push('<button class="nav-link" data-action="content">Case library</button>');
-  if (signed && !state.role) links.push('<button class="nav-link" data-action="join">Join institution</button>');
-  return `<header class="topbar ${state.screen === 'landing' ? 'landing-nav' : ''}">
+  if (signed && ['educator', 'institution_admin'].includes(state.role)) links.push(`<button class="nav-link" data-action="educator" ${active === 'educator' ? 'aria-current="page"' : ''}>Institution</button>`);
+  if (signed && state.canEditContent) links.push(`<button class="nav-link" data-action="content" ${active === 'content' ? 'aria-current="page"' : ''}>Case library</button>`);
+  if (signed && !state.role) links.push(`<button class="nav-link" data-action="join" ${active === 'join' ? 'aria-current="page"' : ''}>Join institution</button>`);
+  return `<header class="topbar ${state.screen === 'landing' ? 'landing-nav' : 'workspace-nav'}">
     ${brand()}
     ${links.length ? `<nav class="topnav" aria-label="Main navigation">${links.join('')}</nav>` : ''}
     <div class="topbar-end">${signed
@@ -72,7 +73,7 @@ function header() {
       : '<button class="btn btn-small btn-quiet" data-action="login">Sign in</button><button class="btn btn-small btn-primary" data-action="demo-student">Explore the demo</button>'}</div>
   </header>`;
 }
-function shell(content, className='page-wrap') { app.innerHTML = `${header()}<main class="${className}">${content}</main>`; }
+function shell(content, className='page-wrap') { app.innerHTML = `${header()}<main class="workspace ${className}">${content}</main>`; }
 function landing() {
   const example = seedCases[0];
   app.innerHTML = `${header()}<main class="landing">
@@ -106,7 +107,7 @@ function authView() {
   const passwordField = emailOnly ? '' : `<div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" minlength="8" required placeholder="At least 8 characters"></div>`;
   const options = emailOnly ? '<button type="button" data-action="login-method" data-value="password">Use a password instead</button>'
     : '<button type="button" data-action="login-method" data-value="email">Use an email code instead</button>';
-  shell(`<div class="auth-shell"><aside class="auth-side"><div><div class="eyebrow">Learn by deciding</div><h1>Practice first.<br>Understand why.</h1><p>Your guided cases are built around choices and consequences. They use virtual money and fictional market events.</p></div><div class="fine">For schools and universities</div></aside><section class="auth-panel" aria-labelledby="auth-title"><div class="form-card"><h2 id="auth-title">Welcome back</h2><p>${message}</p>${state.authError ? `<div class="form-error" role="alert">${esc(state.authError)}</div>` : ''}${state.authNotice ? `<div class="form-success" role="status">${esc(state.authNotice)}</div>` : ''}<form data-form="auth"><div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="email" required placeholder="you@example.com"></div>${passwordField}<p class="form-error hidden" role="alert" data-code-error></p><button class="btn btn-primary btn-block" type="submit">${submitLabel}</button></form><div class="form-note">${options}</div><div class="form-note"><button data-action="demo-student">Try the student preview</button> · <button data-action="educator-preview">View educator preview</button></div></div></section></div>`);
+  shell(`<div class="auth-shell"><aside class="auth-side"><div><div class="eyebrow">Learn by deciding</div><h1>Practice first.<br>Understand why.</h1><p>Your guided cases are built around choices and consequences. They use virtual money and fictional market events.</p></div><div class="fine">For schools and universities</div></aside><section class="auth-panel" aria-labelledby="auth-title"><div class="form-card"><h2 id="auth-title">Welcome back</h2><p>${message}</p>${state.authError ? `<div class="form-error" role="alert">${esc(state.authError)}</div>` : ''}${state.authNotice ? `<div class="form-success" role="status">${esc(state.authNotice)}</div>` : ''}<form data-form="auth"><div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="email" required placeholder="you@example.com"></div>${passwordField}<p class="form-error hidden" role="alert" data-code-error></p><button class="btn btn-primary btn-block" type="submit">${submitLabel}</button></form><div class="form-note">${options}</div><div class="form-note preview-links"><button type="button" data-action="demo-student">Try the student preview</button><button type="button" data-action="educator-preview">View educator preview</button></div></div></section></div>`);
 }
 function refreshAuth(control) {
   const fields = ['#email', '#password', '#admin-email'];
@@ -119,7 +120,7 @@ function refreshAuth(control) {
   $(control)?.focus({preventScroll:true});
 }
 function emailCodeForm() {
-  return `<form class="demo-name-form" data-form="email-code">
+  return `<form class="demo-name-form email-code-form" data-form="email-code">
     <p>Enter the one-time code sent to <strong>${esc(emailCode.email)}</strong>.</p>
     <div class="field"><label for="email-code">Email verification code</label>
       <input id="email-code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required>
@@ -127,14 +128,16 @@ function emailCodeForm() {
     <p class="form-error hidden" role="alert" data-code-error></p>
     <p class="form-success hidden" role="status" data-code-notice></p>
     <button class="btn btn-primary btn-block" type="submit">Verify code</button>
-    <button class="btn btn-outline btn-block" type="submit" value="resend" formnovalidate>Send a new code</button>
-    <button class="btn btn-outline btn-block" type="button" data-action="edit-code-email">Change email</button>
+    <div class="form-alternatives">
+      <button class="btn btn-quiet" type="submit" value="resend" formnovalidate>Send a new code</button>
+      <button class="btn btn-quiet" type="button" data-action="edit-code-email">Change email</button>
+    </div>
   </form>`;
 }
 
 function demoNameView() {
   shell(`<section class="level-shell"><div class="container">
-    <div class="level-box">
+    <div class="level-box form-stage">
       <h1>What’s your name?</h1>
       <p>We’ll use your name throughout the demo.</p>
       <form class="demo-name-form" data-form="demo-name">
@@ -159,13 +162,13 @@ function hookView() {
     <div class="hook-heading"><div class="eyebrow">Fictional market challenge</div><h1>Hey, ${esc(name)}. You have $100.</h1>
       <p>${previousChoice ? 'Revisit your surprise or pick a different company’s graph.' : 'Choose a company by selecting its graph to see what happens to your $100.'}</p>
     </div>
-    <div class="hook-card"><div class="hook-choices">
+    <div class="hook-choices">
       ${options.map(option => `<button type="button" class="hook-option" data-action="hook-choice" data-value="${option.id}">
         <span class="hook-option-head"><b>${option.name}</b><span class="company-tag">Sample price ${option.price}</span></span>
         <svg class="hook-graph" viewBox="0 0 180 50" aria-hidden="true"><path d="M5 15H175 M5 30H175 M5 45H175" stroke="var(--line)" fill="none"/>${chartPath(option.trend,180,50,option.id==='a'?'var(--leaf)':'var(--ink)')}</svg>
         <span class="hook-graph-action">${previousChoice === option.id ? 'Revisit your surprise' : 'Choose ' + option.name}</span>
       </button>`).join('')}
-    </div></div>
+    </div>
   </div></section>`);
 }
 function revealView() {
@@ -178,11 +181,13 @@ function revealView() {
   const event = marketSurprises[choice][replay?.index ?? state.surprise] || marketSurprises[choice][0];
   const ready = state.learner.level;
   shell(`<section class="story-reveal"><div class="reveal-content">
-    <div class="reveal-symbol" aria-hidden="true">${logo}</div>
     <div class="eyebrow">Fictional market surprise${replay ? ' · ' + state.surpriseRound.length + ' of 10' : ''}</div>
     <h1>${esc(event.title)}</h1><p>${esc(event.story)}</p>
-    <p>${replay ? 'A' : 'Your'} $100 investment in ${selected} ends at <strong>$${100-loss}</strong>. In the alternative scenario, $100 in ${alternate} ends at <strong>$${100+gain}</strong>.</p>
-    <p>${esc(event.lesson)} The prices and outcomes in this story are fictional.</p>
+    <dl class="surprise-balances" aria-label="Fictional outcomes for a $100 investment">
+      <div><dt>${replay ? 'Investment in' : 'Your choice'} · ${esc(selected)}</dt><dd>$${100-loss} <span class="balance-loss">−${loss}%</span></dd></div>
+      <div><dt>Alternative · ${esc(alternate)}</dt><dd>$${100+gain} <span class="balance-gain">+${gain}%</span></dd></div>
+    </dl>
+    <div class="surprise-lesson"><h2>What to take away</h2><p>${esc(event.lesson)}</p></div>
     <div class="level-actions">
       ${state.demo
         ? '<button class="btn btn-citrus" data-action="demo-signup">Sign up for Bidayaat</button>'
@@ -195,20 +200,19 @@ function revealView() {
 function levelView() {
   const rating = Number(state.learner.familiarity ?? 2);
   const level=levelFor(rating);
-  shell(`<section class="level-shell"><div class="container"><div class="level-box"><div class="eyebrow">Choose your own starting point</div><h1>How familiar are you with investing?</h1><p>This is a self-rating, not a test. Pick the level that feels comfortable today. You can change your mind later.</p><div class="slider-value" id="slider-value">${rating}</div><input class="range" type="range" min="0" max="10" value="${rating}" id="familiarity" aria-label="Choose your investing familiarity from 0 to 10"><div class="range-labels"><span>I know nothing yet</span><span>I know a lot</span></div><div class="level-bands"><div class="level-band ${level==='beginner'?'active':''}" data-level="beginner"><b>New to investing</b><span>Simple cases. One decision at a time.</span></div><div class="level-band ${level==='intermediate'?'active':''}" data-level="intermediate"><b>Some familiarity</b><span>Compare a few signals and risks.</span></div><div class="level-band ${level==='advanced'?'active':''}" data-level="advanced"><b>Confident</b><span>More data and competing signals.</span></div></div><div class="level-actions"><button class="btn btn-primary" data-action="save-level">Start my learning path</button></div></div></div></section>`);
+  shell(`<section class="level-shell"><div class="container"><div class="level-box rating-stage"><h1>How familiar are you with investing?</h1><p>This is a self-rating, not a test. Pick the level that feels comfortable today. You can change your mind later.</p><div class="slider-value" id="slider-value">${rating}</div><input class="range" type="range" min="0" max="10" value="${rating}" id="familiarity" aria-label="Choose your investing familiarity from 0 to 10"><div class="range-labels"><span>I know nothing yet</span><span>I know a lot</span></div><div class="level-bands"><div class="level-band ${level==='beginner'?'active':''}" data-level="beginner"><b>New to investing</b><span>Simple cases. One decision at a time.</span></div><div class="level-band ${level==='intermediate'?'active':''}" data-level="intermediate"><b>Some familiarity</b><span>Compare a few signals and risks.</span></div><div class="level-band ${level==='advanced'?'active':''}" data-level="advanced"><b>Confident</b><span>More data and competing signals.</span></div></div><div class="level-actions"><button class="btn btn-primary" data-action="save-level">Start my learning path</button></div></div></div></section>`);
 }
 function demoSignupView() {
-  shell(`<section class="level-shell"><div class="container"><div class="level-box">
+  shell(`<section class="level-shell"><div class="container"><div class="level-box form-stage">
     <h1>Sign up for Bidayaat</h1>
     <p>Confirm your email to unlock all ten market surprises and your case studies.</p>
     <form class="demo-name-form" data-form="demo-signup">
       <div class="field"><label for="demo-signup-name">Your name</label>
         <input id="demo-signup-name" name="name" autocomplete="name" maxlength="100" required value="${esc(state.profile?.display_name || '')}">
       </div>
-      <div class="field"><label for="demo-signup-path">Your learning path</label>
-        <input id="demo-signup-path" readonly value="${esc(levelLabel(state.learner.level))}">
-        <span class="fine">Your familiarity rating is ${esc(state.learner.familiarity)} out of 10.</span>
-        <button class="btn btn-outline btn-small" type="button" data-action="change-level">Change starting point</button>
+      <div class="signup-path">
+        <div><span>Your learning path</span><strong>${esc(levelLabel(state.learner.level))}</strong></div>
+        <button class="btn btn-small btn-outline" type="button" data-action="change-level">Change starting point</button>
       </div>
       <div class="field"><label for="demo-signup-email">Email address</label>
         <input id="demo-signup-email" name="email" type="email" autocomplete="email" required>
@@ -223,11 +227,46 @@ function levelFor(value) { return value <= 3 ? 'beginner' : value <= 6 ? 'interm
 function levelLabel(level) { return ({beginner:'New to investing',intermediate:'Some familiarity',advanced:'Confident'})[level] || 'New to investing'; }
 function learnerCases(level = state.learner.level || 'beginner') { return state.cases.filter(c=>c.is_published && c.difficulty===level).sort((a,b)=>a.order_index-b.order_index); }
 function progressFor(slug) { return state.progress.find(p=>p.case_slug===slug || p.case_id===slug); }
-function nextCase() { const cases=learnerCases(); return cases.find(c=>!progressFor(c.slug)) || cases[0]; }
+function nextCase() { const cases=learnerCases(); return cases.find(c=>!progressFor(c.slug)?.is_completed) || cases[0]; }
 function pathView() {
-  const cases=learnerCases(); const done=cases.filter(c=>progressFor(c.slug)?.is_completed).length;
-  const current=nextCase(); const level=state.learner.level||'beginner';
-  shell(`<section class="learn-shell"><div class="container"><div class="learn-head"><div><div class="eyebrow">Your learning path · ${esc(levelLabel(level))}</div><h1>${cases.length&&done===cases.length?'You’ve reached the end of this path.':'Ready for your next decision?'}</h1><p>Your choices are for practice. Progress shows which cases you’ve completed, not how well you answered.</p></div><button class="btn btn-outline btn-small" data-action="change-level">Change starting point</button></div><div class="learn-grid"><section class="lesson-main"><div class="panel"><div class="panel-head"><h2>Case studies</h2><span class="pill">${done} of ${cases.length} completed</span></div>${current?`<div class="content-row"><div><span class="pill pill-citrus">${esc(current.topic)}</span><b style="margin-top:8px">${esc(current.title)}</b><small>${esc(current.content.minutes||5)} minute case · ${esc(levelLabel(current.difficulty))}</small></div><button class="btn btn-primary btn-small" data-action="open-case" data-value="${esc(current.slug)}">${done===cases.length?'Review case':done?'Resume case':'Start case'}</button></div>`:`<div class="empty-state"><h2>Your case studies are ready</h2><p>No published cases are available for this level yet.</p></div>`}</div><div class="panel" style="margin-top:13px"><div class="panel-head"><h2>Cases in this path</h2><span class="fine">${esc(cases.length)} guided cases</span></div><div class="content-list">${cases.map((c,i)=>{const p=progressFor(c.slug);return `<div class="content-row"><div><b>${i+1}. ${esc(c.title)}</b><small>${esc(c.topic)} · ${p?.is_completed?'Completed':'Ready when you are'}</small></div><button class="btn btn-small ${p?.is_completed?'btn-outline':'btn-quiet'}" data-action="open-case" data-value="${esc(c.slug)}">${p?.is_completed?'Review':'Open'}</button></div>`}).join('')}</div></div></section><aside class="lesson-rail"><div class="rail-head"><b>Your path</b><span class="pill pill-citrus">No grades</span></div><div class="rail-list">${cases.map((c,i)=>`<div class="rail-item ${progressFor(c.slug)?.is_completed?'done':''} ${c.slug===current?.slug?'current':''}"><span class="rail-num">${progressFor(c.slug)?.is_completed?'✓':i+1}</span><span><b>${esc(c.title)}</b><small>${esc(c.topic)}</small></span></div>`).join('')}</div><div class="rail-progress"><span style="width:${cases.length?Math.round(done/cases.length*100):0}%"></span></div><div class="rail-note">Choose a case, make a decision, and review what follows. No points or pass marks.</div></aside></div></div></section>`);
+  const cases = learnerCases();
+  const done = cases.filter(item => progressFor(item.slug)?.is_completed).length;
+  const current = nextCase();
+  const level = state.learner.level || 'beginner';
+  const finished = cases.length > 0 && done === cases.length;
+  const progress = cases.length ? Math.round(done / cases.length * 100) : 0;
+  shell(`<section class="learn-shell"><div class="container">
+    <div class="learn-head">
+      <div><div class="eyebrow">${esc(levelLabel(level))}</div><h1>Your learning path</h1>
+      <p>Work through fictional market decisions at your own pace.</p></div>
+      <button class="btn btn-outline" data-action="change-level">Change starting point</button>
+    </div>
+    <div class="learn-grid path-grid">
+      <section class="lesson-main">
+        ${current ? `<section class="path-feature">
+          <div><p class="eyebrow">${finished ? 'Review a case' : 'Up next'}</p><h2>${esc(current.title)}</h2>
+          <p>${esc(current.topic)} · ${esc(current.content.minutes || 5)} min</p></div>
+          <button class="btn btn-primary" data-action="open-case" data-value="${esc(current.slug)}">${finished ? 'Review case' : 'Start case'}</button>
+        </section>` : ''}
+        <section class="panel path-library">
+          <div class="panel-head"><h2>Cases in this path</h2><span class="pill">${cases.length} ${cases.length === 1 ? 'case' : 'cases'}</span></div>
+          <div class="content-list">${cases.length ? cases.map((item, index) => {
+            const complete = progressFor(item.slug)?.is_completed;
+            return `<div class="content-row path-row">
+              <div class="path-row-title"><span class="rail-num" aria-hidden="true">${complete ? '✓' : index+1}</span><span><b>${esc(item.title)}</b>
+              <small>${esc(item.topic)} · ${complete ? 'Completed' : esc(item.content.minutes || 5) + ' min'}</small></span></div>
+              <button class="btn btn-small btn-outline" data-action="open-case" data-value="${esc(item.slug)}" aria-label="${complete ? 'Review' : 'Open'} ${esc(item.title)}">${complete ? 'Review' : 'Open'}</button>
+            </div>`;
+          }).join('') : '<div class="empty-state"><p>No published cases at this level yet. Choose another starting point to explore more cases.</p></div>'}</div>
+        </section>
+      </section>
+      <aside class="lesson-rail path-progress">
+        <h2>Case progress</h2><p><strong>${done} of ${cases.length}</strong> completed</p>
+        <progress value="${progress}" max="100" aria-label="Case progress"></progress>
+        <small>Progress counts completed cases.</small>
+      </aside>
+    </div>
+  </div></section>`);
 }
 function chartPath(points,width=280,height=100,color='var(--leaf)') {
   const vals=points?.length?points.map(Number):[20,30,24,35,33,40,36,48]; const min=Math.min(...vals),max=Math.max(...vals),range=max-min||1; const pad=5;
@@ -247,14 +286,22 @@ function caseView() {
   const c=contentOf(item),p=progressFor(item.slug),selectedId=state.selectedChoice||p?.selected_choice_id||'';
   const isDone=!!p?.is_completed; const chosen=(c.choices||[]).find(x=>x.id===selectedId);
   const companies=c.companies||[]; const cases=learnerCases(item.difficulty); const index=cases.findIndex(x=>x.slug===item.slug); const progress=Math.round((cases.filter(x=>progressFor(x.slug)?.is_completed).length/(cases.length||1))*100);
-  shell(`<section class="learn-shell"><div class="container"><div class="learn-head"><div><div class="eyebrow">${esc(levelLabel(item.difficulty))} · ${esc(item.topic)}</div><h1>${esc(item.title)}</h1><p>Read the situation, review the figures, and choose what you would do.</p></div><button class="btn btn-outline btn-small" data-action="path">Back to path</button></div><div class="learn-grid"><section class="lesson-main"><div class="case-layout"><div class="case-story case-intro"><div class="case-meta"><span class="pill pill-citrus">FICTIONAL CASE</span><span class="fine">Case ${Math.max(index+1,1)} of ${cases.length}</span><span class="fine">· ${esc(c.minutes||5)} min</span></div><p class="case-narrative">${esc(c.story||'Read the case and use the information to decide what to do.')}</p></div><aside class="case-data"><div class="data-head"><div><h3>Market information</h3><p>Case figures · Fictional</p></div><span class="pill">VIRTUAL</span></div><div class="chart-box"><svg viewBox="0 0 280 100" role="img" aria-label="Illustrative fictional price chart"><path d="M5 22 H275 M5 49 H275 M5 76 H275" stroke="var(--line)" stroke-width="1"/>${chartPath(companies[0]?.chart,280,100,Number(companies[0]?.change||0)<0?'var(--coral)':'var(--leaf)')}</svg><div class="chart-caption"><span>Earlier</span><span>After the case event</span></div></div><div class="company-list">${companies.map(co=>`<div class="company-row"><b>${esc(co.name)} <span class="muted">${esc(co.symbol||'')}</span></b><strong style="color:${Number(co.change)<0?'var(--coral)':'var(--leaf)'}">${percent(co.change)}</strong><small>${esc(co.sector||'Company')} · ${esc(co.price||'Virtual price')}</small></div>`).join('')}</div><div class="data-points">${(c.data||[]).map(([label,value])=>`<div class="data-point"><small>${esc(label)}</small><b>${esc(value)}</b></div>`).join('')}</div><p class="source-note">Fictional learning data for this case. No live market prices or orders.</p></aside><div class="case-story case-decision"><p class="case-prompt">${esc(c.prompt||'What would you do?')}</p>${isDone && chosen?`<div class="result-bar"><span>Your practice choice</span><strong>${esc(chosen.title)}</strong></div><div class="result-bar"><span>Virtual balance after the case</span><strong>QAR ${esc(chosen.value)}</strong></div><div class="feedback"><h2 id="case-outcome" tabindex="-1">What happened in this case</h2><p>${esc(chosen.explanation)}</p><div class="counterfactual"><b>Another path:</b> ${esc(chosen.alternative||'A different choice would have followed a different fictional path.')}</div></div><div class="case-footer"><span class="fine">This outcome is defined by the fictional case.</span><button class="btn btn-primary" data-action="next-case" data-value="${esc(cases[index+1]?.slug||'')}">${cases[index+1]?'Continue to next case':'Return to your path'}</button></div>`:`<div class="choice-list">${(c.choices||[]).map(ch=>`<button class="choice" data-action="choose" data-value="${esc(ch.id)}" aria-pressed="${selectedId===ch.id}"><span class="choice-radio" aria-hidden="true"></span><span><b>${esc(ch.title)}</b><small>${esc(ch.detail||'')}</small></span></button>`).join('')}</div><button class="btn btn-primary submit-choice" data-action="submit-choice" ${selectedId?'':'disabled'}>See what happens</button><p class="scenario-disclaimer">All company names, prices, charts, and events in this case are fictional. Your choice is not scored.</p>`}</div></div></section><aside class="lesson-rail"><div class="rail-head"><b>Case sequence</b><span class="pill">${progress}%</span></div><div class="rail-list">${cases.map((x,i)=>`<button class="rail-item ${progressFor(x.slug)?.is_completed?'done':''} ${x.slug===item.slug?'current':''}" data-action="open-case" data-value="${esc(x.slug)}"><span class="rail-num">${progressFor(x.slug)?.is_completed?'✓':i+1}</span><span><b>${esc(x.title)}</b><small>${esc(x.topic)}</small></span></button>`).join('')}</div><div class="rail-progress"><span style="width:${progress}%"></span></div><div class="rail-note">Progress is completion only. Bidayaat does not grade your decisions.</div></aside></div></div></section>`);
+  const previousReference = $('.case-reference');
+  const showMarketDetails = previousReference?.dataset.case === item.slug
+    ? previousReference.open
+    : window.matchMedia('(min-width: 701px)').matches;
+  shell(`<section class="learn-shell"><div class="container"><div class="learn-head case-head"><div><div class="eyebrow">${esc(levelLabel(item.difficulty))} · ${esc(item.topic)}</div><h1>${esc(item.title)}</h1></div><button class="btn btn-outline btn-small" data-action="path">Back to path</button></div><div class="learn-grid"><section class="lesson-main"><div class="case-layout"><div class="case-story case-intro"><div class="case-meta"><span class="pill pill-citrus">Fictional case</span><span class="fine">Case ${Math.max(index+1,1)} of ${cases.length}</span><span class="fine">· ${esc(c.minutes||5)} min</span></div><p class="case-narrative">${esc(c.story||'Read the case and use the information to decide what to do.')}</p></div><aside class="case-data"><div class="data-head"><div><h3>Market information</h3><p>Fictional figures</p></div></div><div class="chart-box"><strong class="chart-company">${esc(companies[0]?.name || 'Illustrative trend')}</strong><svg viewBox="0 0 280 100" role="img" aria-label="${esc(companies[0]?.name || 'Example')} fictional price chart"><path d="M5 22 H275 M5 49 H275 M5 76 H275" stroke="var(--line)" stroke-width="1"/>${chartPath(companies[0]?.chart,280,100,Number(companies[0]?.change||0)<0?'var(--coral)':'var(--leaf)')}</svg><div class="chart-caption"><span>Earlier</span><span>After the case event</span></div></div><details class="case-reference" data-case="${esc(item.slug)}" ${showMarketDetails ? 'open' : ''}><summary>Company figures and case facts</summary><div class="company-list">${companies.map(co=>`<div class="company-row"><b>${esc(co.name)} <span class="muted">${esc(co.symbol||'')}</span></b><strong style="color:${Number(co.change)<0?'var(--coral)':'var(--leaf)'}">${percent(co.change)}</strong><small>${esc(co.sector||'Company')} · ${esc(co.price||'Virtual price')}</small></div>`).join('')}</div><div class="data-points">${(c.data||[]).map(([label,value])=>`<div class="data-point"><small>${esc(label)}</small><b>${esc(value)}</b></div>`).join('')}</div><p class="source-note">Fictional learning data for this case. No live market prices or orders.</p></details></aside><div class="case-story case-decision"><p class="case-prompt">${esc(c.prompt||'What would you do?')}</p>${isDone && chosen?`<div class="result-bar"><span>Your practice choice</span><strong>${esc(chosen.title)}</strong></div><div class="result-bar"><span>Virtual balance after the case</span><strong>QAR ${esc(chosen.value)}</strong></div><div class="feedback"><h2 id="case-outcome" tabindex="-1">What happened in this case</h2><p>${esc(chosen.explanation)}</p><div class="counterfactual"><b>Another path:</b> ${esc(chosen.alternative||'A different choice would have followed a different fictional path.')}</div></div><div class="case-footer"><span class="fine">This outcome is defined by the fictional case.</span><button class="btn btn-primary" data-action="next-case" data-value="${esc(cases[index+1]?.slug||'')}">${cases[index+1]?'Continue to next case':'Return to your path'}</button></div>`:`<div class="choice-list">${(c.choices||[]).map(ch=>`<button class="choice" data-action="choose" data-value="${esc(ch.id)}" aria-pressed="${selectedId===ch.id}"><span class="choice-radio" aria-hidden="true"></span><span><b>${esc(ch.title)}</b><small>${esc(ch.detail||'')}</small></span></button>`).join('')}</div><button class="btn btn-primary submit-choice" data-action="submit-choice" ${selectedId?'':'disabled'}>See what happens</button><p class="scenario-disclaimer">All company names, prices, charts, and events in this case are fictional. Your choice is not scored.</p>`}</div></div></section><aside class="lesson-rail"><div class="rail-head"><b>Case sequence</b><span class="pill">${progress}%</span></div><div class="rail-list">${cases.map((x,i)=>`<button class="rail-item ${progressFor(x.slug)?.is_completed?'done':''} ${x.slug===item.slug?'current':''}" data-action="open-case" data-value="${esc(x.slug)}"><span class="rail-num">${progressFor(x.slug)?.is_completed?'✓':i+1}</span><span><b>${esc(x.title)}</b><small>${esc(x.topic)}</small></span></button>`).join('')}</div><div class="rail-progress"><span style="width:${progress}%"></span></div><div class="rail-note">Progress is completion only. Bidayaat does not grade your decisions.</div></aside></div></div></section>`);
 }
 
 function educatorView() {
   const members=state.roster||[]; const studentCount=members.filter(m=>m.role==='student').length; const completed=members.reduce((n,m)=>n+(m.completed||0),0);
   const codeFor=role=>state.codes.find(c=>c.target_role===role)?.code||'';
   const preview=state.demo;
-  shell(`<section class="staff-shell"><div class="container"><div class="staff-head"><div><div class="eyebrow">${esc(state.institution?.name||'School workspace')}</div><h1>Learning at a glance</h1><p>See who has started and completed cases. Student decisions are not graded or ranked.</p></div><div class="topbar-end">${state.canEditContent||preview?`<button class="btn btn-outline btn-small" data-action="content">Manage case studies</button>`:''}<button class="btn btn-primary btn-small" data-action="rotate-codes">${preview?'Preview invite codes':'Refresh invite codes'}</button></div></div><div class="staff-layout"><section class="panel"><div class="stat-row"><div class="stat"><small>Students</small><b>${studentCount}</b></div><div class="stat"><small>Students with completions</small><b>${members.filter(m=>m.completed>0).length}</b></div><div class="stat"><small>Cases completed</small><b>${completed}</b></div></div><div class="panel-head"><h2>Student participation</h2><span class="pill">No grades or answer scores</span></div><div style="overflow-x:auto"><table class="learner-table"><thead><tr><th>Student</th><th>Path</th><th>Cases completed</th></tr></thead><tbody>${members.filter(m=>m.role==='student').map(m=>`<tr><td class="learner-name">${esc(m.display_name)}</td><td>${esc(m.level||'Not started')}</td><td>${m.completed||0}</td></tr>`).join('')||`<tr><td colspan="3" class="muted">No students have joined yet.</td></tr>`}</tbody></table></div></section><aside class="panel"><div class="panel-head"><h2>Invite your community</h2></div><p class="fine">Share the learner code with students. Staff can join with the educator code.</p><div class="code-box"><small>Student invite code</small><strong>${esc(codeFor('student')||'••••••••')}</strong><div class="code-actions"><button class="btn btn-small btn-outline" data-action="copy-code" data-value="student" ${codeFor('student')?'':'disabled'}>Copy code</button></div></div><div class="code-box"><small>Educator invite code</small><strong>${esc(codeFor('educator')||'••••••••')}</strong><div class="code-actions"><button class="btn btn-small btn-outline" data-action="copy-code" data-value="educator" ${codeFor('educator')?'':'disabled'}>Copy code</button></div></div><p class="fine">Invite codes add members to this institution only. Do not post them publicly.</p>${preview?'<button class="btn btn-outline btn-small" data-action="demo-student">Review the learner preview</button>':''}</aside></div></div></section>`);
+  shell(`<section class="staff-shell"><div class="container"><div class="staff-head"><div><div class="eyebrow">${esc(state.institution?.name||'School workspace')}</div><h1>Learning at a glance</h1><p>See who has started and completed cases. Student decisions are not graded or ranked.</p></div><div class="topbar-end">${state.canEditContent||preview?`<button class="btn btn-outline btn-small" data-action="content">Manage case studies</button>`:''}<button class="btn btn-primary btn-small" data-action="rotate-codes">${preview?'Preview invite codes':'Refresh invite codes'}</button></div></div><div class="staff-layout educator-layout">
+    <section class="stat-row educator-stats" aria-label="Participation summary"><div class="stat"><small>Students</small><b>${studentCount}</b></div><div class="stat"><small>Students with a completion</small><b>${members.filter(m=>m.completed>0).length}</b></div><div class="stat"><small>Cases completed</small><b>${completed}</b></div></section>
+    <aside class="panel invitation-panel"><div class="panel-head"><h2>Invite your community</h2></div><p class="fine">Share the learner code with students. Staff can join with the educator code.</p><div class="code-box"><small>Student invite code</small><strong>${esc(codeFor('student')||'••••••••')}</strong><div class="code-actions"><button class="btn btn-small btn-outline" data-action="copy-code" data-value="student" ${codeFor('student')?'':'disabled'}>Copy code</button></div></div><div class="code-box"><small>Educator invite code</small><strong>${esc(codeFor('educator')||'••••••••')}</strong><div class="code-actions"><button class="btn btn-small btn-outline" data-action="copy-code" data-value="educator" ${codeFor('educator')?'':'disabled'}>Copy code</button></div></div><p class="fine">Invite codes add members to this institution only. Do not post them publicly.</p>${preview?'<button class="btn btn-outline btn-small" data-action="demo-student">Review the learner preview</button>':''}</aside>
+    <section class="panel participation-panel"><div class="panel-head"><h2>Student participation</h2><span class="pill">Completion only</span></div><div style="overflow-x:auto"><table class="learner-table"><thead><tr><th>Student</th><th>Path</th><th>Completed</th></tr></thead><tbody>${members.filter(m=>m.role==='student').map(m=>`<tr><td class="learner-name">${esc(m.display_name)}</td><td>${esc(m.level||'Not started')}</td><td>${m.completed||0}</td></tr>`).join('')||`<tr><td colspan="3" class="muted">No students have joined yet.</td></tr>`}</tbody></table></div></section>
+  </div></div></section>`);
 }
 function adminAccessView() {
   const localDemo = isLocalHost();
@@ -271,10 +318,9 @@ function adminAccessView() {
     <button class="btn btn-primary btn-block" type="submit">${password ? 'Sign in with password' : 'Email me a code'}</button>
     <button class="btn btn-outline btn-block" type="button" data-action="login-method" data-value="${password ? 'email' : 'password'}">${password ? 'Use an email code instead' : 'Use a password instead'}</button>
   </form>`;
-  app.innerHTML = `<header class="topbar admin-topbar">${brand()}<a class="nav-link" href="/">Back to Bidayaat</a></header>
-    <main class="admin-gate"><section class="admin-gate-card">
-      <div class="admin-gate-mark" aria-hidden="true">B</div>
-      <p class="eyebrow">Bidayaat content team</p><h1>Admin sign in</h1>
+  app.innerHTML = `<header class="topbar workspace-nav admin-topbar">${brand()}<a class="nav-link" href="/">Back to Bidayaat</a></header>
+    <main class="workspace admin-gate"><section class="admin-gate-card">
+      <p class="eyebrow">Case study library</p><h1>${emailCode?.screen === 'admin' ? 'Check your email' : 'Admin sign in'}</h1>
       ${signedAs && !state.canEditContent ? `<div class="form-error" role="status">${esc(signedAs)} is signed in but does not have content-admin access.</div>` : ''}
       ${state.authError ? `<div class="form-error" role="alert">${esc(state.authError)}</div>` : ''}
       ${emailCode?.screen === 'admin' ? emailCodeForm() : signInForm}
@@ -293,25 +339,25 @@ function caseTextarea(label,name,value='',options={}) {
 function caseEditorForm() {
   const item=state.editorCase,content=item?.content||{},companies=content.companies||[],data=content.data||[],choices=content.choices||[];
   const a=companies[0]||{},b=companies[1]||{},choiceA=choices[0]||{},choiceB=choices[1]||{};
-  return `<section class="panel case-editor-panel"><div class="panel-head"><div><h2>${item?'Edit case details':'Case study details'}</h2><p>Fill in the situation, fictional market information, choices, and learning outcomes.</p></div></div><form data-form="case" class="case-editor-form">
-    <section class="case-editor-section"><div class="case-editor-section-heading"><h3>Overview</h3><p>Set the title, topic, level, and the story students will read.</p></div><div class="case-editor-fields">
+  return `<section class="panel case-editor-panel"><form data-form="case" class="case-editor-form">
+    <section class="case-editor-section"><div class="case-editor-section-heading"><h2>Overview</h2><p>Set the title, topic, level, and the story students will read.</p></div><div class="case-editor-fields">
       ${caseInput('Case title','title',item?.title||'',{maxLength:100})}${caseInput('Topic','topic',item?.topic||'',{maxLength:80})}
       <div class="field"><label for="difficulty">Starting level</label><select id="difficulty" name="difficulty"><option value="beginner" ${item?.difficulty==='beginner'||!item?'selected':''}>Beginner</option><option value="intermediate" ${item?.difficulty==='intermediate'?'selected':''}>Intermediate</option><option value="advanced" ${item?.difficulty==='advanced'?'selected':''}>Advanced</option></select></div>
       ${caseInput('Estimated minutes','minutes',content.minutes??5,{type:'number',min:1,max:60,step:1})}
       ${caseTextarea('Situation','story',content.story||'',{maxLength:2400,placeholder:'Describe the fictional event and the information available to the learner.'})}
       ${caseTextarea('Decision prompt','prompt',content.prompt||'',{maxLength:240,placeholder:'What would you do? Why?'})}
     </div></section>
-    <section class="case-editor-section"><div class="case-editor-section-heading"><h3>Fictional companies</h3><p>Add the market details and chart values learners will compare. Enter chart values as comma-separated numbers.</p></div>
-      <div class="case-editor-company-grid"><div class="case-editor-block"><h4>Company A</h4><div class="case-editor-fields">${caseInput('Company name','company_a',a.name||'',{maxLength:80})}${caseInput('Symbol','symbol_a',a.symbol||'A',{required:false,maxLength:16})}${caseInput('Sector','sector_a',a.sector||'',{maxLength:80})}${caseInput('Fictional price','price_a',a.price||'',{maxLength:40})}${caseInput('Change (%)','change_a',a.change??-4,{type:'number',min:-100,max:1000,step:0.1})}${caseInput('Chart values','chart_a',(a.chart||[12,16,14,18,17,22]).join(','),{maxLength:120,placeholder:'12, 16, 14, 18, 17, 22'})}</div></div>
-      <div class="case-editor-block"><h4>Company B</h4><div class="case-editor-fields">${caseInput('Company name','company_b',b.name||'',{maxLength:80})}${caseInput('Symbol','symbol_b',b.symbol||'B',{required:false,maxLength:16})}${caseInput('Sector','sector_b',b.sector||'',{maxLength:80})}${caseInput('Fictional price','price_b',b.price||'',{maxLength:40})}${caseInput('Change (%)','change_b',b.change??2,{type:'number',min:-100,max:1000,step:0.1})}${caseInput('Chart values','chart_b',(b.chart||[18,16,19,15,14,16]).join(','),{maxLength:120,placeholder:'18, 16, 19, 15, 14, 16'})}</div></div></div>
+    <section class="case-editor-section"><div class="case-editor-section-heading"><h2>Fictional companies</h2><p>Add the market details and chart values learners will compare. Enter chart values as comma-separated numbers.</p></div>
+      <div class="case-editor-company-grid"><div class="case-editor-block"><h3>Company A</h3><div class="case-editor-fields">${caseInput('Company name','company_a',a.name||'',{maxLength:80})}${caseInput('Symbol','symbol_a',a.symbol||'A',{required:false,maxLength:16})}${caseInput('Sector','sector_a',a.sector||'',{maxLength:80})}${caseInput('Fictional price','price_a',a.price||'',{maxLength:40})}${caseInput('Change (%)','change_a',a.change??-4,{type:'number',min:-100,max:1000,step:0.1})}${caseInput('Chart values','chart_a',(a.chart||[12,16,14,18,17,22]).join(','),{maxLength:120,placeholder:'12, 16, 14, 18, 17, 22'})}</div></div>
+      <div class="case-editor-block"><h3>Company B</h3><div class="case-editor-fields">${caseInput('Company name','company_b',b.name||'',{maxLength:80})}${caseInput('Symbol','symbol_b',b.symbol||'B',{required:false,maxLength:16})}${caseInput('Sector','sector_b',b.sector||'',{maxLength:80})}${caseInput('Fictional price','price_b',b.price||'',{maxLength:40})}${caseInput('Change (%)','change_b',b.change??2,{type:'number',min:-100,max:1000,step:0.1})}${caseInput('Chart values','chart_b',(b.chart||[18,16,19,15,14,16]).join(','),{maxLength:120,placeholder:'18, 16, 19, 15, 14, 16'})}</div></div></div>
     </section>
-    <section class="case-editor-section"><div class="case-editor-section-heading"><h3>Information to consider</h3><p>Give learners a few facts to help them compare the fictional situation.</p></div><div class="case-editor-fields">
+    <section class="case-editor-section"><div class="case-editor-section-heading"><h2>Information to consider</h2><p>Give learners a few facts to help them compare the fictional situation.</p></div><div class="case-editor-fields">
       ${caseInput('Fact 1 label','data_label_a',data[0]?.[0]||'Starting balance',{maxLength:60})}${caseInput('Fact 1 value','data_value_a',data[0]?.[1]||'QAR 1,000',{maxLength:120})}
       ${caseInput('Fact 2 label','data_label_b',data[1]?.[0]||'Market event',{maxLength:60})}${caseInput('Fact 2 value','data_value_b',data[1]?.[1]||'Fictional event',{maxLength:120})}
     </div></section>
-    <section class="case-editor-section"><div class="case-editor-section-heading"><h3>Student choices and outcomes</h3><p>Describe two possible decisions and what each one teaches. These are not scores or grades.</p></div>
-      <div class="case-editor-company-grid"><div class="case-editor-block"><h4>Choice A</h4><div class="case-editor-fields">${caseInput('Choice title','choice_a',choiceA.title||'',{maxLength:120})}${caseInput('Choice detail','detail_a',choiceA.detail||'A possible path through this fictional case.',{maxLength:500})}${caseInput('Virtual outcome (QAR)','outcome_a',choiceA.value??900,{type:'number',min:0,max:10000000,step:1})}${caseTextarea('What happens','explanation_a',choiceA.explanation||'',{maxLength:1200,placeholder:'Explain the fictional outcome and the evidence behind it.'})}${caseTextarea('Another possible path','alternative_a',choiceA.alternative||'',{maxLength:800,placeholder:'Describe what a different choice could have changed.'})}</div></div>
-      <div class="case-editor-block"><h4>Choice B</h4><div class="case-editor-fields">${caseInput('Choice title','choice_b',choiceB.title||'',{maxLength:120})}${caseInput('Choice detail','detail_b',choiceB.detail||'Another possible path through this fictional case.',{maxLength:500})}${caseInput('Virtual outcome (QAR)','outcome_b',choiceB.value??1050,{type:'number',min:0,max:10000000,step:1})}${caseTextarea('What happens','explanation_b',choiceB.explanation||'',{maxLength:1200,placeholder:'Explain the fictional outcome and the evidence behind it.'})}${caseTextarea('Another possible path','alternative_b',choiceB.alternative||'',{maxLength:800,placeholder:'Describe what a different choice could have changed.'})}</div></div></div>
+    <section class="case-editor-section"><div class="case-editor-section-heading"><h2>Student choices and outcomes</h2><p>Describe two possible decisions and what each one teaches. These are not scores or grades.</p></div>
+      <div class="case-editor-company-grid"><div class="case-editor-block"><h3>Choice A</h3><div class="case-editor-fields">${caseInput('Choice title','choice_a',choiceA.title||'',{maxLength:120})}${caseInput('Choice detail','detail_a',choiceA.detail||'A possible path through this fictional case.',{maxLength:500})}${caseInput('Virtual outcome (QAR)','outcome_a',choiceA.value??900,{type:'number',min:0,max:10000000,step:1})}${caseTextarea('What happens','explanation_a',choiceA.explanation||'',{maxLength:1200,placeholder:'Explain the fictional outcome and the evidence behind it.'})}${caseTextarea('Another possible path','alternative_a',choiceA.alternative||'',{maxLength:800,placeholder:'Describe what a different choice could have changed.'})}</div></div>
+      <div class="case-editor-block"><h3>Choice B</h3><div class="case-editor-fields">${caseInput('Choice title','choice_b',choiceB.title||'',{maxLength:120})}${caseInput('Choice detail','detail_b',choiceB.detail||'Another possible path through this fictional case.',{maxLength:500})}${caseInput('Virtual outcome (QAR)','outcome_b',choiceB.value??1050,{type:'number',min:0,max:10000000,step:1})}${caseTextarea('What happens','explanation_b',choiceB.explanation||'',{maxLength:1200,placeholder:'Explain the fictional outcome and the evidence behind it.'})}${caseTextarea('Another possible path','alternative_b',choiceB.alternative||'',{maxLength:800,placeholder:'Describe what a different choice could have changed.'})}</div></div></div>
     </section>
     <div class="case-editor-actions"><button type="button" class="btn btn-outline" data-action="cancel-case-form">Cancel</button><button class="btn btn-primary" type="submit">${item?'Save changes':'Save as draft'}</button></div>
     </form><p class="fine">Cases are saved as drafts until you publish them. Keep outcomes explanatory; do not add scores, pass marks, or learner rankings.</p></section>`;
@@ -324,16 +370,16 @@ function contentView() {
     if(state.editorCase)$('#difficulty').value=state.editorCase.difficulty;
     return;
   }
-  shell(`<section class="staff-shell"><div class="container"><div class="staff-head"><div><div class="eyebrow">Bidayaat team</div><h1>Case study library</h1><p>Write, review, and publish the fictional cases used in learner practice.</p></div><div class="topbar-end">${adminActions}${state.canEditContent||state.role==='content_admin'?'<button class="btn btn-primary btn-small" data-action="upload-case">Upload case study</button>':''}</div></div><section class="panel"><div class="panel-head"><div><h2>Published and draft cases</h2><p class="fine">${cases.length} ${cases.length===1?'case':'cases'} in the library</p></div></div><div class="content-list">${cases.map(c=>`<div class="content-row"><div><b>${esc(c.title)}</b><small>${esc(c.topic)} · ${esc(c.difficulty)} · ${c.is_published?'Published':'Draft'}</small></div><span class="content-row-actions"><button class="btn btn-small btn-outline" data-action="edit-case" data-value="${esc(c.slug)}">Edit</button><button class="btn btn-small ${c.is_published?'btn-quiet':'btn-citrus'}" data-action="publish-case" data-value="${esc(c.slug)}">${c.is_published?'Unpublish':'Publish'}</button></span></div>`).join('')||'<div class="case-library-empty"><h3>No case studies yet</h3><p>Start with the case form and save your first draft.</p><button class="btn btn-primary btn-small" data-action="upload-case">Upload case study</button></div>'}</div></section></div></section>`);
+  shell(`<section class="staff-shell"><div class="container"><div class="staff-head"><div><div class="eyebrow">Bidayaat team</div><h1>Case study library</h1><p>Write, review, and publish the fictional cases used in learner practice.</p></div><div class="topbar-end">${adminActions}${state.canEditContent||state.role==='content_admin'?'<button class="btn btn-primary btn-small" data-action="upload-case">Upload case study</button>':''}</div></div><section class="panel case-library"><div class="panel-head"><div><h2>Published and draft cases</h2><p class="fine">${cases.length} ${cases.length===1?'case':'cases'} in the library</p></div></div><div class="content-list">${cases.map(c=>`<div class="content-row"><div><b>${esc(c.title)}</b><small>${esc(c.topic)} · ${esc(levelLabel(c.difficulty))}</small></div><span class="case-status ${c.is_published ? 'is-published' : 'is-draft'}">${c.is_published ? 'Published' : 'Draft'}</span><span class="content-row-actions"><button class="btn btn-small btn-outline" data-action="edit-case" data-value="${esc(c.slug)}">Edit</button><button class="btn btn-small ${c.is_published?'btn-quiet':'btn-citrus'}" data-action="publish-case" data-value="${esc(c.slug)}">${c.is_published?'Unpublish':'Publish'}</button></span></div>`).join('')||'<div class="case-library-empty"><h3>No case studies yet</h3><p>Start with the case form and save your first draft.</p><button class="btn btn-primary btn-small" data-action="upload-case">Upload case study</button></div>'}</div></section></div></section>`);
 }
 function joinView() {
-  shell(`<section class="level-shell"><div class="container"><div class="level-box"><div class="eyebrow">Connect to your institution</div><h1>Enter your invite code</h1><p>Your school or university shares a code so your learning and participation stay with the right institution.</p>${state.authError?`<div class="form-error" role="alert">${esc(state.authError)}</div>`:''}<form data-form="join"><div class="field" style="max-width:360px;margin:24px auto"><label for="join-code">School or educator code</label><input id="join-code" name="join_code" required maxlength="32" placeholder="Enter your code"></div><button class="btn btn-primary" type="submit">Join institution</button></form><div class="form-note">Need a code? Ask your teacher or school administrator.</div></div></div></section>`);
+  shell(`<section class="level-shell"><div class="container"><div class="level-box form-stage"><div class="eyebrow">Join your institution</div><h1>Enter your invite code</h1><p>Your school or university shares a code so your learning and participation stay with the right institution.</p>${state.authError?`<div class="form-error" role="alert">${esc(state.authError)}</div>`:''}<form class="demo-name-form" data-form="join"><div class="field"><label for="join-code">School or educator code</label><input id="join-code" name="join_code" required maxlength="32" aria-describedby="join-code-help" placeholder="Enter your code"><small id="join-code-help" class="fine">Ask your teacher or school administrator for a code.</small></div><button class="btn btn-primary btn-block" type="submit">Join institution</button></form></div></div></section>`);
 }
 
 function render() {
   if(state.screen==='landing') return landing();
   if(state.screen==='admin') return adminAccessView();
-  if(emailCode?.screen === state.screen) return shell(`<section class="level-shell"><div class="container"><div class="level-box"><h1>Check your email</h1>${emailCodeForm()}</div></div></section>`);
+  if(emailCode?.screen === state.screen) return shell(`<section class="level-shell"><div class="container"><div class="level-box form-stage"><h1>Check your email</h1>${emailCodeForm()}</div></div></section>`);
   if(state.screen==='auth') return authView();
   if(state.screen==='demo-name') return demoNameView();
   if(state.screen==='demo-signup') return demoSignupView();
