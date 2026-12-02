@@ -113,3 +113,25 @@ Click your name/avatar in the header to open **Your profile**. Edit your full na
 ## Appearance and profile phone
 
 A moon/sun switch beside the account controls toggles light/dark appearance; the footer has no theme switch. Light is the default; the choice persists in this browser and synchronises between tabs. Both modes retain the fixed grid, and dark mode uses the supplied logo. All routes, including Terms/Privacy, share the same tokens. The compact optional phone field pairs a scrollable country-code selector with a national number. The server validates the combined international number and stores the country selection privately. Classroom Refresh immediately clears existing notices and completes silently; other success notices clear after 3.5 seconds. Routine polling does not extend their lifetime. The header stays fixed while the footer scrolls normally at the end of the document.
+
+
+### Market move explanations
+
+Click a candle or line-chart point, or choose **Why did it move?**, to inspect its price change and simulation driver. A compact panel opens below the full-width chart without changing its size. Recent-move shortcuts and a minute picker make every visible candle accessible. New moves show signed model pressures and explain whether buying or selling won. Inspection freezes the displayed chart while quotes and orders stay active; Resume chart returns to live plotting. Arrow keys explore nearby points. New candles retain scheduled event explanations and the dominant recorded trading driver even after news rotates out. Older saved points without attribution are labelled rather than assigned an invented cause.
+
+
+### About, opaque controls and detailed market stories
+
+About us is available at `/about/` through the shared footer and uses the same page shell as Terms and Privacy. It focuses on Bidayaat, with Neil’s Kouponly involvement in his founder bio. Secondary buttons have opaque theme surfaces and neutral focus indicators. The market guide covers all major controls. Candle stories use persistent, deterministic simulated order-flow scenarios, while project news explains distinct business mechanisms and follow-ups. Detailed market snapshots and reset backups migrate into IndexedDB after successful writes; repeated story text is compacted without changing balances, holdings or candle values. Clear the site’s browser data (including IndexedDB) to remove browser-held market snapshots.
+
+
+### Learning credits
+
+Each completed run of a case, including replays, adds 500 virtual QAR to the practice market. Existing independent completions are reconciled when the market opens, and replays use a new completion identity. A completed case offers Redo for 500 QAR; duplicate submissions of the same run cannot generate duplicate credits. Eligibility history and the wallet write atomically in IndexedDB. Learning credits increase the funding baseline so they do not count as trading profit. Reset starts a fresh 10,000-QAR round while retaining reward history; restoring a prior market carries over any newer case credits. The browser-backed portfolio and reward history remain account-specific within this browser.
+
+
+### Mobile and desktop layouts
+
+Phones up to 760px use dedicated single-column layouts and labelled bottom navigation, while the account header stays at the top. Market holdings become cards and chart controls, forms and learning actions use touch-sized targets. Tablet widths keep account actions and navigation in separate header rows. The desktop layout remains above 1100px. All presentations share the same routes and account data, so there is no separate mobile site or duplicated learning/trading logic. The footer remains in document flow, and both themes share these layouts.
+
+Browser checks cover 320px/390px phone layouts, a 1024px tablet layout and a 1440px desktop layout. See `docs/LATEST_REVIEW_CHECKLIST.md` for the checked flows and limits.

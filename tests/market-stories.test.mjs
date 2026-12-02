@@ -39,3 +39,27 @@ test('future schedule varies companies, intervals, direction runs, and impact si
  assert.ok(events.some((e,i)=>i&&Math.sign(e.shock)===Math.sign(events[i-1].shock)));
  assert.ok(current.storyState.regimeUntil>current.tick);
 });
+
+test('candle order-flow stories are varied, deterministic and industry-aware',async()=>{
+ const {describeTapeMove}=await import('../public/market-tape.js');
+ const state=createMarket(0,()=>.5),company=state.companies[0],before=JSON.stringify(state.storyState);
+ const stories=Array.from({length:120},(_,i)=>describeTapeMove(company,i,'flow',i%2?.01:-.01,54000));
+ assert.ok(new Set(stories.map(s=>s.title)).size>35);
+ assert.ok(new Set(stories.map(s=>s.detail)).size>35);
+ assert.deepEqual(describeTapeMove(company,10,'flow',-.01,54000),stories[10]);
+ assert.equal(JSON.stringify(state.storyState),before);
+ assert.match(describeTapeMove(company,10,'sector',-.01,54000).title,/AI chips/);
+ assert.ok(stories.every(s=>s.detail.includes('What to notice:')));
+});
+
+test('detailed candle histories fit storage and round-trip without changing portfolios',async()=>{
+ const {encodeMarket,decodeMarket}=await import('../public/market-storage.js');
+ let market=createMarket(0,()=>.5);
+ for(let i=1;i<=3;i++)market=advanceMarket(market,90*i*MARKET_INTERVAL,()=>.5);
+ const raw=JSON.stringify(market),compact=encodeMarket(market);
+ assert.ok(compact.length<raw.length*.65,`${compact.length} vs ${raw.length}`);
+ assert.ok(compact.length<4000000);
+ assert.deepEqual(decodeMarket(compact),JSON.parse(raw));
+ assert.deepEqual(decodeMarket(raw),JSON.parse(raw));
+ assert.equal(decodeMarket(null),null);
+});

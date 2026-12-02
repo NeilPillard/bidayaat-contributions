@@ -1,6 +1,8 @@
+import {syncLearningRewards} from './learning-rewards.js';
+import {investmentIntroMarkup,investmentIntroFrame} from './investment-intro.js';
 import {joinPhone} from './country-codes.js';
 import {themeToggleMarkup} from './theme-toggle.js';
-import {renderLevelPicker,renderLevelSelection,completedAtLevel,renderLevelCompletion} from './level-picker.js';
+import {renderLevelPicker,renderLevelSelection,renderLevelSkills,completedAtLevel,renderLevelCompletion} from './level-picker.js';
 import {levelSyllabus} from './syllabus.js';
 import {profileRequest,renderProfile,avatarMarkup,prepareProfilePhoto} from './profile.js';
 import {mountClassrooms,classroomRequest} from './classrooms.js';
@@ -75,8 +77,9 @@ function header() {
   const signed=Boolean(state.session),active=state.screen==='case'?'path':state.screen;
   const name=state.profile?.display_name||'Learner';
   const admin=isAdminPath()||state.role==='content_admin';
-  const links=admin?`<button class="nav-link" data-action="content">Case library</button>`:[['path','Practice'],['market-surprises','Bidayaat Market'],['classrooms','Classrooms']].map(([action,label])=>`<button class="nav-link" data-action="${action}" ${active===(action==='market-surprises'?'market':action)?'aria-current="page"':''}>${label}</button>`).join('');
-  return `<header class="topbar ${state.screen==='landing'?'landing-nav':'workspace-nav'}">${brand()}<nav class="topnav" aria-label="Main navigation">${links}</nav><div class="topbar-end">${themeToggleMarkup}${signed?`<button type="button" class="user-chip profile-trigger" data-action="profile" aria-label="Edit profile for ${esc(name)}" ${active==='profile'?'aria-current="page"':''}>${avatarMarkup(accountProfile||state.profile,'user-dot')}<span>${esc(name)}</span></button><button class="btn btn-small btn-quiet" data-action="signout">Sign out</button>`:'<button class="btn btn-small btn-quiet" data-action="login">Sign in</button><button class="btn btn-small btn-primary" data-action="demo-student">Explore the demo</button>'}</div></header>`;
+  const navIcons={path:'<path d="M4 5h6a3 3 0 0 1 3 3v12a4 4 0 0 0-4-2H4z"/><path d="M13 8a3 3 0 0 1 3-3h4v13h-4a4 4 0 0 0-3 2"/>','market-surprises':'<path d="M4 4v16h16M7 15l4-5 4 3 5-7"/>',classrooms:'<circle cx="9" cy="8" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M17 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 5"/>'};
+  const links=admin?`<button class="nav-link" data-action="content">Case library</button>`:[['path','Practice'],['market-surprises','Bidayaat Market'],['classrooms','Classrooms']].map(([action,label])=>`<button class="nav-link" data-action="${action}" ${active===(action==='market-surprises'?'market':action)?'aria-current="page"':''}><svg class="mobile-nav-icon" viewBox="0 0 24 24" aria-hidden="true">${navIcons[action]}</svg><span>${label}</span></button>`).join('');
+  return `<header class="topbar ${state.screen==='landing'?'landing-nav':'workspace-nav'}">${brand()}<nav class="topnav" aria-label="Main navigation">${links}</nav><div class="topbar-end">${themeToggleMarkup}${signed?`<button type="button" class="user-chip profile-trigger" data-action="profile" aria-label="Edit profile for ${esc(name)}" ${active==='profile'?'aria-current="page"':''}>${avatarMarkup(accountProfile||state.profile,'user-dot')}<span>${esc(name)}</span></button><button class="btn btn-small btn-quiet" data-action="signout">Sign out</button>`:'<button class="btn btn-small btn-quiet" data-action="login">Sign in</button><button class="btn btn-small btn-primary" data-action="demo-student" aria-label="Explore the demo"><span class="nav-demo-full">Explore the demo</span><span class="nav-demo-short" aria-hidden="true">Explore</span></button>'}</div></header>`;
 }
 function shell(content, className='page-wrap') { app.innerHTML = `${header()}<main class="workspace ${className}">${content}</main>`; }
 function profileView(){
@@ -98,9 +101,12 @@ async function saveAccountProfile(form){
  finally{if(button.isConnected){button.disabled=false;button.textContent='Save changes';}}
 }
 let disposeLandingMarket = () => {};
+let disposeInvestmentIntro = () => {};
+let replayingCase=false,caseRunId='',caseSaving=false,caseRewardNotice=null;
 let disposeMarket = () => {};
 let disposeClassrooms = () => {};
 state.classroomContext=null;
+function completedRewardCases(){return [...new Set(state.progress.filter(p=>p.is_completed).flatMap(p=>p.reward_claim_ids?.length?p.reward_claim_ids:[p.reward_case_slug||p.case_slug||state.cases.find(c=>c.id===p.case_id)?.slug||p.case_id]).filter(Boolean))];}
 function practiceKey(){return PRACTICE_STORE+(state.user?.id||'guest');}
 function savedPractice(){try{return JSON.parse(localStorage.getItem(practiceKey())||'null');}catch{return null;}}
 function savePractice(){localStorage.setItem(practiceKey(),JSON.stringify({learner:state.learner,progress:state.progress}));}
@@ -133,8 +139,29 @@ function landing() {
   disposeLandingMarket = bindLandingMarket(app, company => {
     state.investmentCompany = company;
     state.investmentOutcome = drawInvestmentOutcome(company);
-    show('investment');
+    startInvestmentIntro(company);
   });
+}
+function startInvestmentIntro(company){
+  disposeLandingMarket();disposeLandingMarket=()=>{};
+  const main=$('main');main.innerHTML=investmentIntroMarkup(company);
+  const heading=main.querySelector('h1');heading.tabIndex=-1;heading.focus({preventScroll:true});
+  const line=main.querySelector('.intro-chart-line'),dot=main.querySelector('[data-intro-dot]'),bar=main.querySelector('.investment-processing-progress span'),length=line.getTotalLength();
+  const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  line.style.animation='none';line.style.strokeDasharray=length;line.style.strokeDashoffset=reduceMotion?0:length;
+  bar.style.animation='none';
+  let frame,start,stopped=false,lastStage='';
+  disposeInvestmentIntro=()=>{stopped=true;cancelAnimationFrame(frame);};
+  function animate(time){
+    if(stopped)return;if(start===undefined)start=time;
+    const step=investmentIntroFrame(time-start,company);
+    $('[data-intro-amount]').textContent=step.amount;
+    if(!reduceMotion){line.style.strokeDashoffset=length*(1-step.progress);const point=line.getPointAtLength(length*step.progress);dot.setAttribute('cx',point.x);dot.setAttribute('cy',point.y);bar.style.transform=`scaleX(${step.progress})`;}else dot.style.display='none';
+    if(step.stage!==lastStage){$('[data-intro-stage]').textContent=step.stage;$('[data-intro-detail]').textContent=step.detail;lastStage=step.stage;}
+    if(step.done){show('investment');return;}
+    frame=requestAnimationFrame(animate);
+  }
+  frame=requestAnimationFrame(animate);
 }
 const investmentRounds = {a: [], b: []};
 function drawInvestmentOutcome(company) {
@@ -152,13 +179,11 @@ function drawInvestmentOutcome(company) {
 function investmentView() {
   const explanation = investmentOutcomes[state.investmentCompany][state.investmentOutcome];
   const [story, punchline] = explanation.split('Your 100 riyals');
-  const company = state.investmentCompany === 'a' ? 'Company A' : 'Company B';
   shell(`<section class="level-shell investment-result-shell"><div class="container"><div class="level-box investment-result">
-    <p class="investment-result-company">${company} · Fictional practice round</p>
-    <h1><span>You just lost</span> <strong>100 riyals.</strong></h1>
+    <h1><span>You just lost</span> <strong>100 QAR.</strong></h1>
     <p class="investment-result-story">${esc(story.trim())}</p>
     <p class="investment-result-punchline">Your 100 riyals${esc(punchline)}</p>
-    <p class="investment-result-lesson">A headline is a starting point. Learn to check the business, weigh the risks, and make an informed decision.</p><button class="btn btn-primary investment-back" data-action="continue-onboarding">Choose my starting point</button>
+    <button class="btn btn-primary investment-back" data-action="continue-onboarding">Let’s learn how to invest</button>
   </div></div></section>`);
 }
 function authView() {
@@ -227,6 +252,7 @@ function levelView(){shell(renderLevelPicker({level:selectedLearningLevel(),sign
 function selectLevel(value){
  const familiarity=clampLevel(value);state.learner={...state.learner,familiarity,level:levelFor(familiarity)};
  $('.level-selection').innerHTML=renderLevelSelection(familiarity,completedAtLevel(state.cases,state.progress,familiarity));
+ $('.level-skills-slot').innerHTML=renderLevelSkills(familiarity);
  const slider=$('#familiarity');slider.value=familiarity;slider.setAttribute('aria-valuetext',learningLevelLabel(familiarity));slider.style.setProperty('--level-fill',((familiarity-1)/9*100)+'%');
  if(state.session)$('[data-action="save-level"]').textContent='Open Level '+familiarity;
 }
@@ -264,8 +290,8 @@ function pathView() {
   shell(`<section class="learn-shell"><div class="container">
     <div class="learn-head">
       <div><div class="eyebrow">${esc(levelLabel(level))}</div><h1>Your learning path</h1>
-      <p>Practice at your own pace. Your account gives you access to all ten levels.</p></div>
-      <button class="btn btn-outline" data-action="change-level">Change starting point</button>
+      </div>
+      <button class="btn btn-primary" data-action="change-level">Change starting point</button>
     </div>
     <div class="learn-grid path-grid">
       <section class="lesson-main">
@@ -290,7 +316,6 @@ function pathView() {
       <aside class="lesson-rail path-progress">
         <h2>Your progress</h2><p><strong>${done} of ${cases.length}</strong> completed</p>
         <progress value="${progress}" max="100" aria-label="Case progress"></progress>
-        <small>${cases.some(item => item.builtIn && !item.id) ? 'Progress is saved in this browser.' : 'Progress counts completed cases.'}</small>
       </aside>
     </div>
   </div></section>`);
@@ -302,6 +327,7 @@ function chartPath(points,width=280,height=100,color='var(--leaf)') {
 }
 function contentOf(item) { return item.content || {}; }
 function openCase(slug) {
+  replayingCase=false;caseRunId=crypto.randomUUID();caseRewardNotice=null;
   state.activeCase=state.cases.find(c=>c.slug===slug) || null;
   if(!state.activeCase){toast('That case is not available.');return}
   if(!state.activeCase.classroom)state.classroomContext=null;
@@ -315,17 +341,17 @@ function caseView() {
   if (item.content.kind === 'historical') {
     const record = item.classroom ? classroomRecord(item) : progressFor(item.slug);
     return shell(renderCaseStudy({item, cases:item.classroom ? state.classroomContext.sequence : learnerCases(item.learningLevel || selectedLearningLevel()), completed:slug => item.classroom ? Boolean(classroomRecord(state.classroomContext.sequence.find(c=>c.slug===slug)||{})?.completed) : progressFor(slug)?.is_completed,
-      selected:state.selectedChoice, attempt:(record?.is_completed||record?.completed) ? (record.selected_choice_id||record.selectedChoice) : state.caseFeedback,
-      levelLabel:levelLabel(item.learningLevel || item.difficulty),backAction:item.classroom?'classroom-return':'path',backLabel:item.classroom?'Back to classroom':'Back to path'}));
+      selected:state.selectedChoice, attempt:(record?.is_completed||record?.completed)&&!replayingCase ? (record.selected_choice_id||record.selectedChoice) : state.caseFeedback,
+      levelLabel:levelLabel(item.learningLevel || item.difficulty),backAction:item.classroom?'classroom-return':'path',backLabel:item.classroom?'Back to classroom':'Back to path',canEarn:!item.classroom||(!state.classroomContext?.review&&!state.classroomContext?.preview)}));
   }
-  const c=contentOf(item),p=progressFor(item.slug),selectedId=state.selectedChoice||p?.selected_choice_id||'';
-  const isDone=!!p?.is_completed; const chosen=(c.choices||[]).find(x=>x.id===selectedId);
+  const c=contentOf(item),p=progressFor(item.slug),selectedId=state.selectedChoice||(replayingCase?'':p?.selected_choice_id)||'';
+  const isDone=!!p?.is_completed&&!replayingCase; const chosen=(c.choices||[]).find(x=>x.id===selectedId);
   const companies=c.companies||[]; const cases=learnerCases(item.learningLevel || selectedLearningLevel()); const index=cases.findIndex(x=>x.slug===item.slug); const progress=Math.round((cases.filter(x=>progressFor(x.slug)?.is_completed).length/(cases.length||1))*100);
   const previousReference = $('.case-reference');
   const showMarketDetails = previousReference?.dataset.case === item.slug
     ? previousReference.open
     : window.matchMedia('(min-width: 701px)').matches;
-  shell(`<section class="learn-shell"><div class="container"><div class="learn-head case-head"><div><div class="eyebrow">${esc(levelLabel(item.learningLevel || item.difficulty))} · ${esc(item.topic)}</div><h1>${esc(item.title)}</h1></div><button class="btn btn-outline btn-small" data-action="path">Back to path</button></div><div class="learn-grid"><section class="lesson-main"><div class="case-layout"><div class="case-story case-intro"><div class="case-meta"><span class="pill pill-citrus">Fictional case</span><span class="fine">Case ${Math.max(index+1,1)} of ${cases.length}</span><span class="fine">· ${esc(c.minutes||5)} min</span></div><p class="case-narrative">${esc(c.story||'Read the case and use the information to decide what to do.')}</p></div><aside class="case-data"><div class="data-head"><div><h3>Market information</h3><p>Fictional figures</p></div></div><div class="chart-box"><strong class="chart-company">${esc(companies[0]?.name || 'Illustrative trend')}</strong><svg viewBox="0 0 280 100" role="img" aria-label="${esc(companies[0]?.name || 'Example')} fictional price chart"><path d="M5 22 H275 M5 49 H275 M5 76 H275" stroke="var(--line)" stroke-width="1"/>${chartPath(companies[0]?.chart,280,100,Number(companies[0]?.change||0)<0?'var(--coral)':'var(--leaf)')}</svg><div class="chart-caption"><span>Earlier</span><span>After the case event</span></div></div><details class="case-reference" data-case="${esc(item.slug)}" ${showMarketDetails ? 'open' : ''}><summary>Company figures and case facts</summary><div class="company-list">${companies.map(co=>`<div class="company-row"><b>${esc(co.name)} <span class="muted">${esc(co.symbol||'')}</span></b><strong style="color:${Number(co.change)<0?'var(--coral)':'var(--leaf)'}">${percent(co.change)}</strong><small>${esc(co.sector||'Company')} · ${esc(co.price||'Virtual price')}</small></div>`).join('')}</div><div class="data-points">${(c.data||[]).map(([label,value])=>`<div class="data-point"><small>${esc(label)}</small><b>${esc(value)}</b></div>`).join('')}</div><p class="source-note">Fictional learning data for this case. No live market prices or orders.</p></details></aside><div class="case-story case-decision"><p class="case-prompt">${esc(c.prompt||'What would you do?')}</p>${isDone && chosen?`<div class="result-bar"><span>Your practice choice</span><strong>${esc(chosen.title)}</strong></div><div class="result-bar"><span>Virtual balance after the case</span><strong>QAR ${esc(chosen.value)}</strong></div><div class="feedback"><h2 id="case-outcome" tabindex="-1">What happened in this case</h2><p>${esc(chosen.explanation)}</p><div class="counterfactual"><b>Another path:</b> ${esc(chosen.alternative||'A different choice would have followed a different fictional path.')}</div></div><div class="case-footer"><span class="fine">This outcome is defined by the fictional case.</span><button class="btn btn-primary" data-action="next-case" data-value="${esc(cases[index+1]?.slug||'')}">${cases[index+1]?'Continue to next case':'Return to your path'}</button></div>`:`<div class="choice-list">${(c.choices||[]).map(ch=>`<button class="choice" data-action="choose" data-value="${esc(ch.id)}" aria-pressed="${selectedId===ch.id}"><span class="choice-radio" aria-hidden="true"></span><span><b>${esc(ch.title)}</b><small>${esc(ch.detail||'')}</small></span></button>`).join('')}</div><button class="btn btn-primary submit-choice" data-action="submit-choice" ${selectedId?'':'disabled'}>See what happens</button><p class="scenario-disclaimer">All company names, prices, charts, and events in this case are fictional. Your choice is not scored.</p>`}</div></div></section><aside class="lesson-rail"><div class="rail-head"><b>Case sequence</b><span class="pill">${progress}%</span></div><div class="rail-list">${cases.map((x,i)=>`<button class="rail-item ${progressFor(x.slug)?.is_completed?'done':''} ${x.slug===item.slug?'current':''}" data-action="open-case" data-value="${esc(x.slug)}"><span class="rail-num">${progressFor(x.slug)?.is_completed?'✓':i+1}</span><span><b>${esc(x.title)}</b><small>${esc(x.topic)}</small></span></button>`).join('')}</div><div class="rail-progress"><span style="width:${progress}%"></span></div><div class="rail-note">Progress is completion only. Bidayaat does not grade your decisions.</div></aside></div></div></section>`);
+  shell(`<section class="learn-shell"><div class="container"><div class="learn-head case-head"><div><div class="eyebrow">${esc(levelLabel(item.learningLevel || item.difficulty))} · ${esc(item.topic)}</div><h1>${esc(item.title)}</h1></div><button class="btn btn-outline btn-small" data-action="path">Back to path</button></div><div class="learn-grid"><section class="lesson-main"><div class="case-layout"><div class="case-story case-intro"><div class="case-meta"><span class="pill pill-citrus">Fictional case</span><span class="fine">Case ${Math.max(index+1,1)} of ${cases.length}</span><span class="fine">· ${esc(c.minutes||5)} min</span></div><p class="case-narrative">${esc(c.story||'Read the case and use the information to decide what to do.')}</p></div><aside class="case-data"><div class="data-head"><div><h3>Market information</h3><p>Fictional figures</p></div></div><div class="chart-box"><strong class="chart-company">${esc(companies[0]?.name || 'Illustrative trend')}</strong><svg viewBox="0 0 280 100" role="img" aria-label="${esc(companies[0]?.name || 'Example')} fictional price chart"><path d="M5 22 H275 M5 49 H275 M5 76 H275" stroke="var(--line)" stroke-width="1"/>${chartPath(companies[0]?.chart,280,100,Number(companies[0]?.change||0)<0?'var(--coral)':'var(--leaf)')}</svg><div class="chart-caption"><span>Earlier</span><span>After the case event</span></div></div><details class="case-reference" data-case="${esc(item.slug)}" ${showMarketDetails ? 'open' : ''}><summary>Company figures and case facts</summary><div class="company-list">${companies.map(co=>`<div class="company-row"><b>${esc(co.name)} <span class="muted">${esc(co.symbol||'')}</span></b><strong style="color:${Number(co.change)<0?'var(--coral)':'var(--leaf)'}">${percent(co.change)}</strong><small>${esc(co.sector||'Company')} · ${esc(co.price||'Virtual price')}</small></div>`).join('')}</div><div class="data-points">${(c.data||[]).map(([label,value])=>`<div class="data-point"><small>${esc(label)}</small><b>${esc(value)}</b></div>`).join('')}</div><p class="source-note">Fictional learning data for this case. No live market prices or orders.</p></details></aside><div class="case-story case-decision"><p class="case-prompt">${esc(c.prompt||'What would you do?')}</p>${isDone && chosen?`<div class="result-bar"><span>Your practice choice</span><strong>${esc(chosen.title)}</strong></div><div class="result-bar"><span>Virtual balance after the case</span><strong>QAR ${esc(chosen.value)}</strong></div><div class="feedback"><h2 id="case-outcome" tabindex="-1">What happened in this case</h2><p>${esc(chosen.explanation)}</p><div class="counterfactual"><b>Another path:</b> ${esc(chosen.alternative||'A different choice would have followed a different fictional path.')}</div></div><div class="case-footer"><span class="fine">This outcome is defined by the fictional case.</span><button class="btn btn-outline" data-action="redo-case">Redo for 500 QAR</button><button class="btn btn-primary" data-action="next-case" data-value="${esc(cases[index+1]?.slug||'')}">${cases[index+1]?'Continue to next case':'Return to your path'}</button></div>`:`<div class="choice-list">${(c.choices||[]).map(ch=>`<button class="choice" data-action="choose" data-value="${esc(ch.id)}" aria-pressed="${selectedId===ch.id}"><span class="choice-radio" aria-hidden="true"></span><span><b>${esc(ch.title)}</b><small>${esc(ch.detail||'')}</small></span></button>`).join('')}</div><button class="btn btn-primary submit-choice" data-action="submit-choice" ${selectedId?'':'disabled'}>See what happens</button><p class="scenario-disclaimer">All company names, prices, charts, and events in this case are fictional. Your choice is not scored.</p>`}</div></div></section><aside class="lesson-rail"><div class="rail-head"><b>Case sequence</b><span class="pill">${progress}%</span></div><div class="rail-list">${cases.map((x,i)=>`<button class="rail-item ${progressFor(x.slug)?.is_completed?'done':''} ${x.slug===item.slug?'current':''}" data-action="open-case" data-value="${esc(x.slug)}"><span class="rail-num">${progressFor(x.slug)?.is_completed?'✓':i+1}</span><span><b>${esc(x.title)}</b><small>${esc(x.topic)}</small></span></button>`).join('')}</div><div class="rail-progress"><span style="width:${progress}%"></span></div><div class="rail-note">Progress is completion only. Bidayaat does not grade your decisions.</div></aside></div></div></section>`);
 }
 
 function educatorView() {
@@ -417,6 +443,7 @@ function joinView() {
 }
 
 function render() {
+  disposeInvestmentIntro();disposeInvestmentIntro=()=>{};
   disposeMarket();
   disposeClassrooms();
   disposeMarket = () => {};
@@ -435,7 +462,7 @@ function render() {
   if(state.screen==='profile') return profileView();
   if(state.screen==='market') {
     shell('<div id="market-root"></div>');
-    disposeMarket = mountMarket($('#market-root'), state.user?.id||'guest');
+    disposeMarket = mountMarket($('#market-root'), state.user?.id||'guest',completedRewardCases());
     return;
   }
   if(state.screen==='case') return caseView();
@@ -798,7 +825,16 @@ async function updateLearner(values){
 }
 async function markCaseComplete(item,choice){
  if(!state.session)return show('auth');
- const record={case_slug:item.slug,selected_choice_id:choice.id,is_completed:true};const index=state.progress.findIndex(p=>p.case_slug===item.slug);if(index<0)state.progress.push(record);else state.progress[index]=record;savePractice();
+ const latest=savedPractice()?.progress||[];
+ const merged=new Map(state.progress.map(p=>[p.case_slug||p.case_id,p]));for(const p of latest)merged.set(p.case_slug||p.case_id,p);state.progress=[...merged.values()];
+ const old=state.progress.find(p=>p.case_slug===item.slug),source=item.originalSlug||item.slug;
+ const previous=old?.reward_claim_ids|| (old?.is_completed?[old.reward_case_slug||source]:[]);
+ if(!caseRunId)caseRunId=crypto.randomUUID();
+ const claims=[...new Set([...previous,`${source}:run:${caseRunId}`])];
+ const record={case_slug:item.slug,reward_case_slug:source,reward_claim_ids:claims,selected_choice_id:choice.id,is_completed:true};
+ const index=state.progress.findIndex(p=>p.case_slug===item.slug);if(index<0)state.progress.push(record);else state.progress[index]=record;savePractice();replayingCase=false;
+ try{const amount=await syncLearningRewards(state.user.id,completedRewardCases());if(amount)caseRewardNotice={slug:item.slug,amount};}
+ catch{toast('Case completed. Open Bidayaat Market to collect your learning reward.');}
 }
 function levelSave(value){const familiarity=clampLevel(value||$('#familiarity')?.value||1);updateLearner({familiarity,level:levelFor(familiarity)});if(!state.session){sessionStorage.setItem(LEVEL_INTENT,String(familiarity));sessionStorage.setItem(AUTH_RETURN,JSON.stringify({view:'path'}));show('demo-signup');}else show('path');}
 function editCase(slug) {
@@ -854,12 +890,18 @@ async function rotateCodes() {
   if(result.error){toast(result.error.message);return}
   await loadInstitutionData();render();toast('Invite codes refreshed.');
 }
+function showCaseReward(amount){
+ const dialog=document.createElement('dialog');dialog.className='case-reward-dialog';dialog.setAttribute('aria-labelledby','case-reward-title');
+ dialog.innerHTML=`<p class="eyebrow">Learning pays off</p><h2 id="case-reward-title">Case completed!</h2><p class="case-reward-amount">+${new Intl.NumberFormat('en').format(amount/100)} <span>QAR</span></p><p>Added to your Bidayaat Market cash.${amount>50000?' Includes rewards from earlier completed cases.':''}</p><p class="fine">Another round? Complete this case again to earn another 500 QAR.</p><div class="case-reward-actions"><button class="btn btn-primary" data-action="close-case-reward">Keep learning</button><button class="btn btn-outline" data-action="redo-case">Redo for 500 QAR</button><button class="btn btn-quiet" data-action="market-surprises">Open market</button></div>`;
+ app.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
+}
 async function saveCaseProgress() {
-  const item=state.activeCase,choice=(contentOf(item).choices||[]).find(x=>x.id===state.selectedChoice);if(!choice)return;
+  if(caseSaving)return;
+  const item=state.activeCase,choice=(contentOf(item).choices||[]).find(x=>x.id===state.selectedChoice);if(!choice)return;caseSaving=true;
   try {
     if(item.classroom){
       const ctx=state.classroomContext;
-      if(!ctx.review){const result=await classroomRequest({action:'attempt',roomId:item.classroomId,assignmentId:item.assignmentId,choiceId:choice.id},{token:ctx.preview?undefined:getClassroomToken(),preview:ctx.preview});ctx.progress[ctx.actorId+':'+item.assignmentId]=result.progress;}
+      if(!ctx.review){const result=await classroomRequest({action:'attempt',roomId:item.classroomId,assignmentId:item.assignmentId,choiceId:choice.id},{token:ctx.preview?undefined:getClassroomToken(),preview:ctx.preview});ctx.progress[ctx.actorId+':'+item.assignmentId]=result.progress;if(result.progress.completed&&choice.isCorrect&&state.session&&!ctx.preview)await markCaseComplete(item,choice);}
       state.caseFeedback=choice.id;
     } else if (item.content.kind === 'historical') {
       if (choice.isCorrect) await markCaseComplete(item, choice);
@@ -870,13 +912,17 @@ async function saveCaseProgress() {
     const outcome = $('#case-outcome');
     outcome?.focus({preventScroll:true});
     outcome?.scrollIntoView({block:'start'});
+    if(caseRewardNotice?.slug===item.slug){showCaseReward(caseRewardNotice.amount);caseRewardNotice=null;}
   }
   catch(error){toast(error.message||'Your progress could not be saved.');}
+  finally{caseSaving=false;}
 }
 
 app.addEventListener('click',async event=>{
   const button=event.target.closest('[data-action]');if(!button)return;const action=button.dataset.action,value=button.dataset.value;
   try{
+    if(action==='close-case-reward'){button.closest('dialog')?.close();return;}
+    if(action==='redo-case'){button.closest('dialog')?.close();replayingCase=true;caseRunId=crypto.randomUUID();state.caseFeedback='';state.selectedChoice='';caseRewardNotice=null;render();const question=$('.lesson-question')||$('.case-prompt');if(question){question.tabIndex=-1;question.focus({preventScroll:true});question.scrollIntoView({block:'center'});}return;}
     if(action==='home'){event.preventDefault();return show('landing')}
     if(action==='login'){state.authMode='login';state.passwordSignIn=false;state.authError='';state.authNotice='';return show('auth')}
     if(action==='choose-role'){const input=$('#role-choice');if(input)input.value=value;state.authError='';return refreshAuth('[data-action="choose-role"][aria-pressed="true"]')}
@@ -928,7 +974,7 @@ app.addEventListener('click',async event=>{
     }
     if(action==='open-case'){return openCase(value)}
     if(action==='choose'){
-      if(state.activeCase.classroom?classroomRecord(state.activeCase)?.completed:progressFor(state.activeCase.slug)?.is_completed)return;
+      if(!replayingCase&&(state.activeCase.classroom?classroomRecord(state.activeCase)?.completed:progressFor(state.activeCase.slug)?.is_completed))return;
       state.selectedChoice=value;
       render();
       $('.choice[aria-pressed="true"]')?.focus({preventScroll:true});

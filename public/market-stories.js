@@ -29,7 +29,9 @@ export function createMarketStory(state,company,{planned=false,positive}={}){
    stage='follow-up';partner=arc.partner;region=arc.region;subject=arc.subject;family=arc.family;
    const phase=arc.phase+1;
    title=phase===1?`${partner} project: ${up?'first milestone beats':'first milestone misses'} its target by ${metric}%`:`${partner} project closes with ${up?'a '+metric+'% margin improvement':'QAR '+value+'m in extra costs'}`;
-   body=`Follow-up to ${company.name}’s ${partner} project in ${region}. ${up?'The project is doing better than expected.':'The project is doing worse than expected.'} New facts can change the outlook.`;
+   body=phase===1
+    ?`The next checkpoint for ${company.name}’s ${partner} project in ${region} is in. ${up?`The team completed ${metric}% more of the planned work than expected, reducing the risk of a late handover.`:`The team is ${metric}% behind its planned milestone. Extra staffing and a later handover could delay the project’s cash receipts.`} A signed project and a successfully delivered project are different things.`
+    :`The ${partner} project in ${region} has reached its final review. ${up?`The project margin improved ${metric}%, so more of each riyal of revenue can become profit.`:`Extra costs of QAR ${value}m reduced the project’s return, even though work was completed.`} Investors now compare the final economics with what they expected when the project was announced.`;
   }else{
    const subjectLabel=subject[0].toUpperCase()+subject.slice(1);
    const costMetric=/costs|losses/.test(subject);
@@ -49,7 +51,22 @@ export function createMarketStory(state,company,{planned=false,positive}={}){
     `Audit adds QAR ${value}m to the next ${partner} project’s costs`,
    ];
    title=headlines[family];
-   body=`${company.name}’s ${partner} project covers ${subject} in ${region}. ${up?'Stronger sales, lower costs, or extra capacity could improve future profits.':'Weaker sales, higher costs, or delays could reduce future profits.'} The figures belong to this practice scenario.`;
+   const effects=up?[
+    `The QAR ${value}m contract gives ${company.name} a clearer pipeline for ${product}. Investors focus on how much of that revenue can turn into profit after delivery costs.`,
+    `${subjectLabel} changed by ${metric}% in ${region}. ${costMetric?'Lower costs leave more revenue available as profit.':'Improved demand gives the business more room to sell without discounting.'}`,
+    `A bottleneck had limited deliveries to ${partner}. Removing it raises available output ${metric}%, although the company still needs customers to buy that capacity.`,
+    `The trial for ${partner} performed ${metric}% above its operating target. A successful pilot improves the chance of a larger rollout; it is not a signed expansion yet.`,
+    `Advance orders worth QAR ${value}m give the expansion an early customer base. The next question is whether ${company.name} can deliver in ${region} without costs overrunning.`,
+    `The review frees QAR ${value}m previously tied up in operations. That improves funding flexibility; it is not the same as QAR ${value}m of new sales.`
+   ]:[
+    `${partner} delayed a QAR ${value}m order for ${product}. Revenue may arrive later while staffing and supplier bills continue. A delay is different from a cancelled contract.`,
+    `${subjectLabel} changed by ${metric}% in ${region}. ${costMetric?'Higher costs squeeze the profit on each sale unless prices rise too.':'Weaker demand makes the sales plan harder to meet without discounts.'}`,
+    `A supply interruption limits output by ${metric}%. ${company.name} could miss deliveries to ${partner} even if customer demand remains strong.`,
+    `The trial for ${partner} fell ${metric}% short of its operating target. Fixes may cost more and delay a wider rollout; investors lower their expectations.`,
+    `The ${region} expansion needs another QAR ${value}m. Borrowing could add interest costs, while issuing shares could dilute existing holders.`,
+    `An audit adds QAR ${value}m to the project budget. The expected return shrinks unless future sales or efficiencies cover that extra cost.`
+   ];
+   body=effects[family]+' These are fictional learning events.';
   }
   if(!memory.recentHeadlines.includes(title))break;
  }

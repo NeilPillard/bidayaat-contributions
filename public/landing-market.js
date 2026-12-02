@@ -32,11 +32,11 @@ const money = value => `${value.toFixed(2)} QAR`;
 
 export function createLandingMarket() {
   return `<div class="investment-news" role="group" aria-label="Choose a company for your 100 QAR">
-    ${companies.map((company, index) => `<button type="button" class="investment-news-item investment-${company.color}" data-investment-company="${index}" aria-label="Choose ${company.name}" aria-describedby="investment-news-${company.id}"><span class="investment-news-company"><i aria-hidden="true"></i>${company.name}</span><span class="investment-news-headline">${company.headline}</span><span class="investment-news-copy" id="investment-news-${company.id}">${company.news}</span></button>`).join('')}
+    ${companies.map((company, index) => `<button type="button" class="investment-news-item investment-${company.color}" data-investment-company="${index}" aria-label="Choose ${company.name}" aria-describedby="investment-news-${company.id}"><span class="investment-news-company">Company <span class="investment-company-letter">${company.id.toUpperCase()}</span></span><span class="investment-news-headline">${company.headline}</span><span class="investment-news-copy" id="investment-news-${company.id}">${company.news}</span></button>`).join('')}
   </div><div class="market-chart investment-chart">
     <div class="investment-chart-head">
     <div class="investment-prices" role="group" aria-label="Share prices at the displayed day">
-      ${companies.map((company, index) => `<div class="investment-price investment-${company.color}"><span><i aria-hidden="true"></i>${company.name}</span><strong data-investment-quote="${index}">${money(company.prices[0])}</strong></div>`).join('')}
+      ${companies.map((company, index) => `<div class="investment-price investment-${company.color}"><span>Company <span class="investment-company-letter">${company.id.toUpperCase()}</span></span><strong data-investment-quote="${index}">${money(company.prices[0])}</strong></div>`).join('')}
     </div>
     <div class="investment-playback"><span class="investment-axis-caption">Share price (QAR)</span><span data-investment-day>Day 1</span><button class="investment-play" type="button" data-investment-play aria-label="Pause chart animation">Pause</button></div>
     </div>

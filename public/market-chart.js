@@ -114,7 +114,7 @@ function updatePoint(chart, index, announce = true) {
     const button = chart.querySelector(`[data-chart-toggle="${seriesIndex}"]`);
     const dot = chart.querySelector(`[data-dot="${seriesIndex}"]`);
     const visible = button.getAttribute('aria-pressed') === 'true';
-    const changeLabel = change === null ? '—' : formatChange.format(change);
+    const changeLabel = change === null ? 'Not available' : formatChange.format(change);
     button.querySelector('[data-chart-value]').textContent = formatIndex.format(value);
     button.querySelector('[data-chart-change]').textContent = changeLabel;
     button.querySelector('[data-chart-change]').dataset.direction = !change ? 'flat' : change > 0 ? 'up' : 'down';

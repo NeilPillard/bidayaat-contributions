@@ -514,7 +514,7 @@ button:not(:disabled) {
   transition: transform .16s ease, background-color .16s ease, border-color .16s ease,
     color .16s ease, box-shadow .16s ease;
 }
-button:not(:disabled):hover:not(.btn):not(.nav-link):not(.market-text-button):not(.investment-news-item) { transform: translateY(-1px); }
+button:not(:disabled):hover:not(.btn):not(.nav-link):not(.market-text-button):not(.investment-news-item):not(.market-watch-row):not(.profile-trigger) { transform: translateY(-1px); }
 button:not(:disabled):active { transform: scale(.985); }
 .screen-enter { animation: screen-enter .22s ease-out both; }
 .feedback, .form-error, .form-success, .result-bar, .toast { animation: content-enter .2s ease-out both; }

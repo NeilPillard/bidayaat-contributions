@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {internationalPhone} from '../public/phone.js';
 import {validateProfile} from '../lib/profile-store.mjs';
 import {transientNotice} from '../public/transient-notice.js';
-import {renderLevelSelection} from '../public/level-picker.js';
+import {renderLevelSkills} from '../public/level-picker.js';
 import {levelSyllabus} from '../public/syllabus.js';
 import {joinPhone,splitPhone,countryCodes} from '../public/country-codes.js';
 test('country picker joins numbers and restores a saved country even with shared codes',()=>{
@@ -30,8 +30,8 @@ test('success notices expire, newer messages replace the timer, and unmount canc
 });
 test('slider skills change with each selected level',()=>{
  for(let level=1;level<=10;level++){
-  const html=renderLevelSelection(level);assert.match(html,/Key skills at this level/);
+  const html=renderLevelSkills(level);assert.match(html,/Key skills at this level/);
   for(const skill of levelSyllabus(level).objectives)assert.ok(html.includes(skill.replaceAll('&','&amp;')));
  }
- assert.notEqual(renderLevelSelection(1),renderLevelSelection(10));
+ assert.notEqual(renderLevelSkills(1),renderLevelSkills(10));
 });

@@ -183,3 +183,29 @@ Latest instructions override earlier requests. Checked items below describe impl
 - [x] Keep the header fixed. Latest instruction overrides anchoring the footer: it scrolls normally.
 - [x] Add 12px gaps between adjacent case cards in every learning-path module.
 - [x] Verify mobile phone layout has no horizontal overflow and case gaps render correctly.
+
+## Click to explain market moves
+
+- [x] Verify GitHub matches local HEAD before work.
+- [x] Click any candle or line point to show its QAR move and recorded simulation driver in a compact side panel (below on smaller screens).
+- [x] Store scheduled event explanations on the exact candle; preserve them independently of the rolling news feed.
+- [x] Record news pressure, competitor reactions and wider trading drivers for new candles; explicitly identify older points without recorded causes.
+- [x] Pause only the chart during inspection; quotes and orders remain active. Support arrow keys, close, and resume.
+- [x] Verify chart clicking, keyboard navigation, panel closing, scheduled-shock regression, and production build.
+
+## Screen copy and chart clarity refinements
+
+- [x] Remove Before public launch callout from both legal pages.
+- [x] Remove company/practice-round label from both introductory result outcomes.
+- [x] Move the headline learning tip into a separate quieter note below the result card.
+- [x] Remove starting-point reassurance, learning-path access sentence, and browser progress note.
+- [x] Give Change starting point a solid primary background.
+- [x] Replace market list heading with Find a company; avoid repeating the visible search label.
+- [x] Keep graph width unchanged when explanations open underneath.
+- [x] Browse every visible move, jump to recent sharp moves, and show signed simulation pressures with direction-specific explanations.
+- [x] Preserve saved attribution across JSON persistence, including zero-valued drivers.
+- [x] Verify result screen, starting-point heading, path button, graph width and every-move picker in the browser.
+
+## Latest four-exchange audit
+
+See `LATEST_REVIEW_CHECKLIST.md` for every request and override, including removal of the entire relocated headline note, opaque controls, comprehensive market guide, richer persistent stories, the Bidayaat About page and the storage-quota fix.

@@ -1,3 +1,4 @@
+import {describeTapeMove} from './market-tape.js';
 import {ensureStoryState,storyRandom,chooseStoryCompany,createMarketStory} from './market-stories.js';
 import {ensureFutureEvents} from './market-future.js';
 import {usdCentsToQarCents} from './currency.js';
@@ -63,7 +64,7 @@ export function createMarket(now=Date.now(),random=Math.random) {
   quoteStats(company,random);return company;
  });
  const narrative={lastTickAt:now,tick:0,companies};ensureStoryState(narrative);narrative.storyState.rng=(Math.floor(random()*4294967295)^(now>>>0)^0x9e3779b9)>>>0||123456789;
- const news=[companies[0],companies[2],companies[6]].map((company,i)=>{const event=makeNews(company,-i-1,now-i*MARKET_INTERVAL,random,narrative);company.pressure=event.pressure;company.pressureTicks=18;return event;});
+ const news=[companies[0],companies[2],companies[6]].map((company,i)=>{const event=makeNews(company,-i-1,now-i*MARKET_INTERVAL,random,narrative);company.pressure=event.pressure;company.pressureSource={headline:event.headline,body:event.body};company.pressureTicks=18;return event;});
  return ensureFutureEvents({storyState:narrative.storyState,version:3,currency:'QAR',conditionMode:'auto',startingCash:MARKET_START_CASH,revision:0,tick:0,lastTickAt:now,cash:MARKET_START_CASH,holdings:{},realized:0,trades:[],companies,news,regime:0,index:10000,indexOpen:10000,sectorMoves:{},nextNewsTick:1});
 }
 export function validMarket(state) {
@@ -90,7 +91,7 @@ export function setMarketCondition(current,mode){
  else state.regime=condition.regime;
  state.revision++;return state;
 }
-export function resetPracticeMarket(current,now=Date.now(),random=Math.random){const fresh=createMarket(now,random);fresh.revision=(current?.revision||0)+1;return fresh;}
+export function resetPracticeMarket(current,now=Date.now(),random=Math.random){const fresh=createMarket(now,random);fresh.revision=(current?.revision||0)+1;fresh.caseRewards={...current?.caseRewards};fresh.learningCredits=0;return fresh;}
 export const marketRegime = state => regimes[state.regime].name;
 export function advanceMarket(current,now=Date.now(),random=Math.random) {
  const elapsed=Math.floor((now-current.lastTickAt)/MARKET_INTERVAL);
@@ -114,21 +115,34 @@ export function advanceMarket(current,now=Date.now(),random=Math.random) {
    const jump=random()<.012?(random()-.5)*.035:0;
    company.momentum=company.momentum*.6+(random()-.5)*company.volatility*.5;
    const reversion=-Math.log(company.price/company.referencePrice)*.00045;
-   const movement=clamp(broad*company.beta+sectorMoves[company.sector]+(random()-.5)*company.volatility*2*regime.vol+company.momentum+eventMove+jump+reversion,-.065,.065);
+   const tradingNoise=(random()-.5)*company.volatility*2*regime.vol;
+   const movement=clamp(broad*company.beta+sectorMoves[company.sector]+tradingNoise+company.momentum+eventMove+jump+reversion,-.065,.065);
    const planned=scheduled.find(e=>e.symbol===company.symbol);
    company.price=Math.max(100,Math.round(company.price*(1+movement)*(planned?1+planned.shock:1)));
    company.history=[...company.history.slice(-(MARKET_HISTORY-1)),company.price];
    company.pressureTicks=Math.max(0,company.pressureTicks-1);
    quoteStats(company,random);
    const wick=Math.round(company.price*(.0002+random()*company.volatility*.5));
-   company.candles=[...company.candles.slice(-(MARKET_HISTORY-1)),{open:company.previous,close:company.price,high:Math.max(company.previous,company.price)+wick,low:Math.max(1,Math.min(company.previous,company.price)-wick),volume:company.lastVolume}];
+   const drivers=[
+    {kind:'market',value:broad*company.beta,size:Math.abs(broad*company.beta),title:regime.name,detail:'The wider market moved this company along with other stocks.'},
+    {kind:'sector',value:sectorMoves[company.sector],size:Math.abs(sectorMoves[company.sector]),title:company.sector+' sector trading',detail:'Companies in the same sector faced shared buying or selling pressure.'},
+    {kind:'flow',value:tradingNoise+company.momentum+jump,size:Math.abs(tradingNoise+company.momentum+jump),title:'Normal buying and selling',detail:'Simulated orders and short-term momentum moved the price. There was no single company announcement behind this part of the move.'},
+    {kind:'reference',value:reversion,size:Math.abs(reversion),title:'Price moving toward its starting reference',detail:'The simulation applies a small pull toward the company’s starting reference price.'},
+    {kind:'news',value:eventMove,size:Math.abs(eventMove),title:company.pressureSource?.headline||'Company news reaction',detail:company.pressureSource?.body||'Earlier company news is still influencing simulated trading.'}
+   ].map(d=>({...d,value:d.value||0})).sort((a,b)=>b.size-a.size);
+   const actualChange=company.price/company.previous-1;
+   const aligned=drivers.filter(d=>Math.sign(d.value)===Math.sign(actualChange));
+   for(const driver of drivers){if(driver.kind!=='news')Object.assign(driver,describeTapeMove(company,state.tick,driver.kind,driver.value,company.lastVolume));}
+   const cause=planned?{title:planned.headline,detail:planned.explanation}:aligned[0]||drivers[0];
+   const move={time:now-(steps-step-1)*MARKET_INTERVAL,storyVersion:2,title:cause.title,detail:cause.detail+' '+(actualChange<0?'Selling pressure outweighed buying, so the price fell.':actualChange>0?'Buying pressure outweighed selling, so the price rose.':'The opposing forces balanced out.'),drivers:planned?[{title:'Scheduled event effect',value:planned.shock},...drivers]:drivers,scheduled:!!planned,tick:state.tick,change:(company.price/company.previous-1)*100};
+   company.candles=[...company.candles.slice(-(MARKET_HISTORY-1)),{open:company.previous,close:company.price,high:Math.max(company.previous,company.price)+wick,low:Math.max(1,Math.min(company.previous,company.price)-wick),volume:company.lastVolume,move}];
   }
   if(state.tick>=state.nextNewsTick) {
    const company=chooseStoryCompany(state),event=makeNews(company,state.tick,now-(steps-step-1)*MARKET_INTERVAL,random,state);
-   state.news=[event,...state.news].slice(0,30);company.pressure=event.pressure;company.pressureTicks=18;
+   state.news=[event,...state.news].slice(0,30);company.pressure=event.pressure;company.pressureSource={headline:event.headline,body:event.body};company.pressureTicks=18;
    // A competitor can respond differently to the same sector development.
    const peer=state.companies.find(c=>c.sector===company.sector&&c.symbol!==company.symbol);
-   if(peer){peer.pressure=-event.pressure*.22;peer.pressureTicks=12;}
+   if(peer){peer.pressure=-event.pressure*.22;peer.pressureSource={headline:'Competition reacts to '+company.name,body:'News about '+company.name+' shifted expectations for its sector rival. '+event.body};peer.pressureTicks=12;}
    state.nextNewsTick=state.tick+1;
   }
   for(const event of scheduled){state.news=[{id:event.id,symbol:event.symbol,company:event.company,time:now-(steps-step-1)*MARKET_INTERVAL,headline:event.headline,body:'The scheduled learning event has happened. '+event.explanation+' Its '+Math.abs(Math.round(event.shock*100))+'% event effect was applied to the price at this moment.',pressure:0,scheduled:true},...state.news].slice(0,30);}

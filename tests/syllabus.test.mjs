@@ -18,7 +18,7 @@ test('every syllabus has ordered modules, outcomes and five additional decisions
 test('old completions remain valid while added cases remain unfinished',()=>{
  const original=curriculumCases.filter(c=>c.learningLevel===1&&c.order_index<=10),progress=original.map(c=>({case_slug:c.slug,is_completed:true}));
  assert.equal(completedAtLevel(curriculumCases,progress,1),10);
- assert.match(renderLevelSelection(1,10),/10 of 15/);assert.doesNotMatch(renderLevelSelection(1,10),/✓ Completed/);
+ assert.doesNotMatch(renderLevelSelection(1,10),/case studies|guided modules/);assert.doesNotMatch(renderLevelSelection(1,10),/✓ Completed/);
 });
 test('new teaching calculations have independently checked reference results',()=>{
  assert.equal((2*40+3*50)/5,46);assert.equal(1000*1.5*.5,750);assert.equal(Math.sqrt(1210/1000)-1,.10000000000000009);

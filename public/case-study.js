@@ -2,7 +2,7 @@ import {renderStockLessonChart} from './stock-lesson-chart.js';
 import {renderCaseGraph} from './case-graph.js';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 
-export function renderCaseStudy({item, cases, completed, selected, attempt, levelLabel, backAction='path', backLabel='Back to path'}) {
+export function renderCaseStudy({item, cases, completed, selected, attempt, levelLabel, backAction='path', backLabel='Back to path',canEarn=true}) {
   const content = item.content;
   const index = cases.findIndex(entry => entry.slug === item.slug);
   const answer = content.choices.find(choice => choice.id === attempt);
@@ -23,7 +23,7 @@ export function renderCaseStudy({item, cases, completed, selected, attempt, leve
           ${content.calculation ? `<div class="lesson-calculation"><strong>Work it through</strong><p>${esc(content.calculation)}</p></div>` : ''}
           ${!answer.isCorrect ? `<p class="lesson-correction"><strong>The better choice</strong> ${esc(correct.title)}</p>` : ''}
           ${answer.isCorrect&&!next&&!item.classroom&&cases.every(c=>c.slug===item.slug||completed(c.slug))?`<div class="lesson-level-finished"><strong>✓ Level complete</strong><p>You’ve completed all ${cases.length} case studies in this level. Your next level is ready on your learning path.</p></div>`:''}<div class="lesson-takeaway"><strong>What to remember</strong><p>${esc(content.lesson)}</p></div>
-          <button class="btn ${answer.isCorrect ? 'btn-primary' : 'btn-outline'}" data-action="${answer.isCorrect ? (next ? 'next-case' : backAction) : 'retry-case'}" ${answer.isCorrect ? `data-value="${esc(next?.slug || '')}"` : ''}>${answer.isCorrect ? (next ? 'Continue to next case' : item.classroom ? 'Back to classroom' : 'Return to learning path') : 'Try this decision again'}</button>
+          <button class="btn ${answer.isCorrect ? 'btn-primary' : 'btn-outline'}" data-action="${answer.isCorrect ? (next ? 'next-case' : backAction) : 'retry-case'}" ${answer.isCorrect ? `data-value="${esc(next?.slug || '')}"` : ''}>${answer.isCorrect ? (next ? 'Continue to next case' : item.classroom ? 'Back to classroom' : 'Return to learning path') : 'Try this decision again'}</button>${answer.isCorrect?`<button class="btn btn-outline lesson-redo" data-action="redo-case">${canEarn?'Redo for 500 QAR':'Redo case'}</button>`:''}
         </div>` : `<div class="lesson-choices">${content.choices.map(choice => `<button class="choice" data-action="choose" data-value="${esc(choice.id)}" aria-pressed="${selected === choice.id}"><span class="choice-radio" aria-hidden="true"></span><span><b>${esc(choice.title)}</b><small>${esc(choice.detail)}</small></span></button>`).join('')}</div><button class="btn btn-primary lesson-submit" data-action="submit-choice" ${selected ? '' : 'disabled'}>Check my decision</button>`}
         </div>
       </section>

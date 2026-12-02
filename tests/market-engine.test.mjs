@@ -92,3 +92,22 @@ test('reset restarts the entire simulation with exactly 10,000 QAR and automatic
  assert.equal(fresh.regime,0);assert.equal(fresh.lastTickAt,500000);assert.ok(fresh.futureEvents.every(e=>e.tick>0));
  assert.ok(fresh.revision>old.revision);assert.ok(validMarket(fresh));assert.deepEqual(old,before);
 });
+
+test('chart explanations retain the cause of scheduled shocks after news expires',()=>{
+ const initial=createMarket(0,()=>.5);
+ initial.futureEvents=[{id:'test-drop',tick:1,symbol:'MVID',company:'Mvidia',shock:-.2,headline:'Chip orders cancelled',explanation:'A customer cancelled a large chip order.'}];
+ const next=advanceMarket(initial,MARKET_INTERVAL,()=>.5);
+ const bar=next.companies[0].candles.at(-1);
+ assert.equal(bar.move.title,'Chip orders cancelled');
+ assert.ok(bar.move.detail.startsWith('A customer cancelled a large chip order.'));
+ assert.equal(bar.move.drivers[0].value,-.2);
+ assert.match(bar.move.detail,/price fell/);
+ assert.equal(bar.move.scheduled,true);
+ assert.equal(bar.move.change,(bar.close/bar.open-1)*100);
+ assert.ok(bar.close<bar.open);
+ const later=advanceMarket(next,MARKET_INTERVAL*40,()=>.5);
+ const saved=JSON.parse(JSON.stringify(later)).companies[0].candles.find(c=>c.move?.tick===1);
+ assert.equal(saved.move.title,bar.move.title);
+ assert.ok(later.companies.every(c=>c.candles.at(-1).move.detail));
+ assert.equal(initial.companies[0].candles.at(-1).move,undefined);
+});
