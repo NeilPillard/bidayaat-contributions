@@ -3,9 +3,9 @@ import {qatarTime,qatarDate,qatarTimestamp} from './market-time.js';
 import {createOrderProcessing,limitSellQuantity} from './order-processing.js';
 import {companyMarketNews} from './market-news.js';
 import {enrichRecordedStories} from './market-tape.js';
-import {decodeMarket,readMarketSnapshot,writeMarketSnapshot,removeMarketSnapshot} from './market-storage.js';
+import {decodeMarket,readMarketSnapshot,updateMarketSnapshot} from './market-storage.js';
 import {futureWindowEvents,futureWindowLabel,renderFutureEvents,countdownLabel} from './market-future.js';
-import {createMarket, validMarket, advanceMarket, executeTrade, portfolioValue, MARKET_INTERVAL, MARKET_START_CASH, marketRegime, marketConditions, setMarketCondition, resetPracticeMarket, marketReference, migrateMarketToQar, upgradeMarketCompanies} from './market-engine.js';
+import {createMarket, advanceMarket, executeTrade, portfolioValue, MARKET_INTERVAL, MARKET_START_CASH, marketRegime, marketConditions, setMarketCondition, resetPracticeMarket, marketReference, migrateMarketToQar, upgradeMarketCompanies} from './market-engine.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const money = cents => new Intl.NumberFormat('en', {minimumFractionDigits:2,maximumFractionDigits:2}).format(cents / 100);
@@ -41,11 +41,11 @@ export function mountMarket(root, userId, completedCaseIds=[]) {
     } catch {}
     return state || createMarket();
   }
-  async function read(){
-    const raw=await readMarketSnapshot(key);
+  function readSaved(raw){
     const saved=upgradeMarketCompanies(decodeMarket(raw));
     return saved?enrichRecordedStories(saved):readLegacy();
   }
+  async function read(){return readSaved(await readMarketSnapshot(key));}
   state = readLegacy();
   root.classList.add('market-is-loading');root.setAttribute('aria-busy','true');
   root.innerHTML = `<p class="container market-loading-message" data-market-loading role="status">Loading your saved market…</p><section class="market-page" aria-live="off"><div class="container">
@@ -206,18 +206,24 @@ export function mountMarket(root, userId, completedCaseIds=[]) {
     }
   }
 
-  async function transact(change) {
-    const operation = async () => {
+  async function transact(change,resetAction) {
+    const result=await updateMarketSnapshot(key,backupKey,(raw,backup)=>{
       if (disposed) return;
-      const latest = advanceMarket(await read());
-      state = await change(latest);
-      const backup=await readMarketSnapshot(backupKey);hasBackup=Boolean(backup);
-      if(backup&&localStorage.getItem(backupKey)){const oldBackup=decodeMarket(backup);if(validMarket(oldBackup))await writeMarketSnapshot(backupKey,oldBackup);}
-      await writeMarketSnapshot(key,state);
-      update();
-    };
-    if (navigator.locks) await navigator.locks.request(key, operation);
-    else await operation();
+      const latest=advanceMarket(readSaved(raw));
+      if(resetAction==='confirm-reset')return {market:resetPracticeMarket(latest),backup:latest};
+      if(resetAction==='undo-reset'){
+        const saved=upgradeMarketCompanies(decodeMarket(backup));
+        if(!saved)throw new Error('There is no saved market to restore.');
+        const restored=restoreLearningCredits(saved,latest);
+        restored.lastTickAt=Date.now();restored.revision=latest.revision+1;
+        return {market:restored,backup:null};
+      }
+      return {market:change(latest)};
+    });
+    if(!result||disposed)return;
+    state=result.market;hasBackup=result.hasBackup;
+    if(resetAction)resetView();
+    update();
   }
 
   async function submit(event) {
@@ -237,6 +243,7 @@ export function mountMarket(root, userId, completedCaseIds=[]) {
       if(!ready||disposed){if(!disposed)message.textContent='Order cancelled. No shares were traded.';return;}
       executingOrder=true;find('[data-market-action="cancel-order"]').disabled=true;
       await transact(latest => executeTrade(latest, order));
+      if(disposed)return;
       const trade = state.trades[0];
       message.textContent = `${order.side === 'buy' ? 'Bought' : 'Sold'} ${order.quantity} ${order.symbol} at ${money(trade.price)} QAR per share. Total ${money(trade.amount)} QAR.`;
       message.dataset.error = 'false';
@@ -290,14 +297,9 @@ export function mountMarket(root, userId, completedCaseIds=[]) {
     if(action==='confirm-reset'||action==='undo-reset'){
       if(busy)return;busy=true;button.disabled=true;
       try{
-        await transact(async latest=>{
-          if(action==='confirm-reset'){await writeMarketSnapshot(backupKey,latest);hasBackup=true;resetView();return resetPracticeMarket(latest);}
-          const saved=decodeMarket(await readMarketSnapshot(backupKey));let restored=upgradeMarketCompanies(saved);if(!restored)throw new Error('There is no saved market to restore.');restored=restoreLearningCredits(restored,latest);resetView();restored.lastTickAt=Date.now();restored.revision=latest.revision+1;return restored;
-        });
-        if(action==='undo-reset'){await removeMarketSnapshot(backupKey);hasBackup=false;}
-        find('[data-reset-notice]').hidden=action==='undo-reset';
+        await transact(undefined,action);
         if(resetDialog.open)resetDialog.close();
-      }catch(error){(resetDialog.open?find('[data-reset-error]'):message).textContent=error.message;state=await read();}
+      }catch(error){(resetDialog.open?find('[data-reset-error]'):message).textContent=error.message;}
       finally{busy=false;button.disabled=false;update();}return;
     }
     if(action==='chart-mode'){chartMode=button.dataset.mode;frozenChart=false;}

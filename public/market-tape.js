@@ -1,10 +1,11 @@
 // Candle stories describe the simulated order flow that produces each move.
 // Hashing avoids consuming the engine RNG or rerolling a story on inspection.
 const desks=['Cedar','Harbour','Juniper','Atlas','Meridian','Orion','Solstice','Keystone'];
+const shareCount=new Intl.NumberFormat('en');
 function hash(text){let h=2166136261;for(const c of text)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0;}
 export function describeTapeMove(company,tick,kind,value,volume){
  const seed=hash(company.symbol+':'+tick+':'+kind),desk=desks[(seed>>>8)%desks.length],up=value>=0;
- const shares=new Intl.NumberFormat('en').format(Math.max(1,Math.round(volume/4)));
+ const shares=shareCount.format(Math.max(1,Math.round(volume/4)));
  const sector=company.sector.toLowerCase();
  const flows=[
   [`${desk} builds a position in ${company.name}`,`${desk} trims its ${company.name} position`,`${desk}, a fictional fund, ${up?'split a purchase':'split a sale'} into smaller orders. The simulated order flow favoured ${up?'buyers':'sellers'} while those orders reached the market.`,`Large orders can move a price even without a new company announcement.`],

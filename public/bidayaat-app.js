@@ -102,7 +102,7 @@ async function saveAccountProfile(form){
 }
 let disposeLandingMarket = () => {};
 let disposeInvestmentIntro = () => {};
-let replayingCase=false,caseRunId='',caseSaving=false,caseRewardNotice=null;
+let replayingCase=false,caseRunId='',caseSaving=false;
 let disposeMarket = () => {};
 let disposeClassrooms = () => {};
 state.classroomContext=null;
@@ -327,7 +327,7 @@ function chartPath(points,width=280,height=100,color='var(--leaf)') {
 }
 function contentOf(item) { return item.content || {}; }
 function openCase(slug) {
-  replayingCase=false;caseRunId=crypto.randomUUID();caseRewardNotice=null;
+  replayingCase=false;caseRunId=crypto.randomUUID();
   state.activeCase=state.cases.find(c=>c.slug===slug) || null;
   if(!state.activeCase){toast('That case is not available.');return}
   if(!state.activeCase.classroom)state.classroomContext=null;
@@ -541,7 +541,7 @@ async function restoreLocation(initial=false){
    catch(error){toast(error.message);return show('classrooms',{replace:true});}
   }
   state.activeCase=state.cases.find(c=>c.slug===item&&c.is_published)||state.cases.find(c=>c.slug===item&&state.classroomContext?.review);
-  if(!state.activeCase)return show('path',{replace:true});state.caseFeedback='';const p=state.activeCase.classroom?classroomRecord(state.activeCase):progressFor(item);state.selectedChoice=p?.selected_choice_id||p?.selectedChoice||'';
+  if(!state.activeCase)return show('path',{replace:true});replayingCase=false;caseRunId=crypto.randomUUID();state.caseFeedback='';const p=state.activeCase.classroom?classroomRecord(state.activeCase):progressFor(item);state.selectedChoice=p?.selected_choice_id||p?.selectedChoice||'';
  }
  if(view==='content'){state.editorCase=state.cases.find(c=>c.slug===item)||null;state.editorOpen=Boolean(state.editorCase);}
  state.screen=view;paintScreen({focus:!initial});
@@ -823,18 +823,17 @@ async function updateLearner(values){
  state.learner={...state.learner,...values};savePractice();
  if(state.session&&supabase){const {familiarity,level}=state.learner;supabase.from('bidayaat_learner_state').upsert({user_id:state.user.id,familiarity,level},{onConflict:'user_id'}).then(()=>{}).catch(()=>{});}
 }
-async function markCaseComplete(item,choice){
- if(!state.session)return show('auth');
+async function markCaseComplete(item,choice,runId,userId){
+ if(!userId||state.session?.user.id!==userId)return 0;
  const latest=savedPractice()?.progress||[];
  const merged=new Map(state.progress.map(p=>[p.case_slug||p.case_id,p]));for(const p of latest)merged.set(p.case_slug||p.case_id,p);state.progress=[...merged.values()];
  const old=state.progress.find(p=>p.case_slug===item.slug),source=item.originalSlug||item.slug;
  const previous=old?.reward_claim_ids|| (old?.is_completed?[old.reward_case_slug||source]:[]);
- if(!caseRunId)caseRunId=crypto.randomUUID();
- const claims=[...new Set([...previous,`${source}:run:${caseRunId}`])];
+ const claims=[...new Set([...previous,`${source}:run:${runId}`])];
  const record={case_slug:item.slug,reward_case_slug:source,reward_claim_ids:claims,selected_choice_id:choice.id,is_completed:true};
- const index=state.progress.findIndex(p=>p.case_slug===item.slug);if(index<0)state.progress.push(record);else state.progress[index]=record;savePractice();replayingCase=false;
- try{const amount=await syncLearningRewards(state.user.id,completedRewardCases());if(amount)caseRewardNotice={slug:item.slug,amount};}
- catch{toast('Case completed. Open Bidayaat Market to collect your learning reward.');}
+ const index=state.progress.findIndex(p=>p.case_slug===item.slug);if(index<0)state.progress.push(record);else state.progress[index]=record;savePractice();
+ try{return await syncLearningRewards(userId,completedRewardCases());}
+ catch{toast('Case completed. Open Bidayaat Market to collect your learning reward.');return 0;}
 }
 function levelSave(value){const familiarity=clampLevel(value||$('#familiarity')?.value||1);updateLearner({familiarity,level:levelFor(familiarity)});if(!state.session){sessionStorage.setItem(LEVEL_INTENT,String(familiarity));sessionStorage.setItem(AUTH_RETURN,JSON.stringify({view:'path'}));show('demo-signup');}else show('path');}
 function editCase(slug) {
@@ -898,21 +897,27 @@ function showCaseReward(amount){
 async function saveCaseProgress() {
   if(caseSaving)return;
   const item=state.activeCase,choice=(contentOf(item).choices||[]).find(x=>x.id===state.selectedChoice);if(!choice)return;caseSaving=true;
+  const runId=caseRunId,userId=state.session?.user.id;
+  const stillOpen=()=>state.screen==='case'&&state.activeCase===item&&caseRunId===runId;
+  let reward=0,completed=false;
   try {
     if(item.classroom){
       const ctx=state.classroomContext;
-      if(!ctx.review){const result=await classroomRequest({action:'attempt',roomId:item.classroomId,assignmentId:item.assignmentId,choiceId:choice.id},{token:ctx.preview?undefined:getClassroomToken(),preview:ctx.preview});ctx.progress[ctx.actorId+':'+item.assignmentId]=result.progress;if(result.progress.completed&&choice.isCorrect&&state.session&&!ctx.preview)await markCaseComplete(item,choice);}
-      state.caseFeedback=choice.id;
-    } else if (item.content.kind === 'historical') {
-      if (choice.isCorrect) await markCaseComplete(item, choice);
-      state.caseFeedback = choice.id;
-    } else await markCaseComplete(item, choice);
-    if (state.screen !== 'case' || state.activeCase !== item) return;
+      if(!ctx.review){
+        const result=await classroomRequest({action:'attempt',roomId:item.classroomId,assignmentId:item.assignmentId,choiceId:choice.id},{token:ctx.preview?undefined:getClassroomToken(),preview:ctx.preview});
+        ctx.progress[ctx.actorId+':'+item.assignmentId]=result.progress;
+        completed=result.progress.completed&&choice.isCorrect&&!ctx.preview;
+      }
+    } else completed=item.content.kind!=='historical'||choice.isCorrect;
+    if(completed)reward=await markCaseComplete(item,choice,runId,userId);
+    if(!stillOpen())return;
+    if(completed)replayingCase=false;
+    state.caseFeedback=choice.id;
     render();
     const outcome = $('#case-outcome');
     outcome?.focus({preventScroll:true});
     outcome?.scrollIntoView({block:'start'});
-    if(caseRewardNotice?.slug===item.slug){showCaseReward(caseRewardNotice.amount);caseRewardNotice=null;}
+    if(reward)showCaseReward(reward);
   }
   catch(error){toast(error.message||'Your progress could not be saved.');}
   finally{caseSaving=false;}
@@ -922,7 +927,7 @@ app.addEventListener('click',async event=>{
   const button=event.target.closest('[data-action]');if(!button)return;const action=button.dataset.action,value=button.dataset.value;
   try{
     if(action==='close-case-reward'){button.closest('dialog')?.close();return;}
-    if(action==='redo-case'){button.closest('dialog')?.close();replayingCase=true;caseRunId=crypto.randomUUID();state.caseFeedback='';state.selectedChoice='';caseRewardNotice=null;render();const question=$('.lesson-question')||$('.case-prompt');if(question){question.tabIndex=-1;question.focus({preventScroll:true});question.scrollIntoView({block:'center'});}return;}
+    if(action==='redo-case'){button.closest('dialog')?.close();replayingCase=true;caseRunId=crypto.randomUUID();state.caseFeedback='';state.selectedChoice='';render();const question=$('.lesson-question')||$('.case-prompt');if(question){question.tabIndex=-1;question.focus({preventScroll:true});question.scrollIntoView({block:'center'});}return;}
     if(action==='home'){event.preventDefault();return show('landing')}
     if(action==='login'){state.authMode='login';state.passwordSignIn=false;state.authError='';state.authNotice='';return show('auth')}
     if(action==='choose-role'){const input=$('#role-choice');if(input)input.value=value;state.authError='';return refreshAuth('[data-action="choose-role"][aria-pressed="true"]')}

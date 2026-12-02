@@ -36,13 +36,30 @@ export async function readMarketSnapshot(key){
  const db=await openMarketDatabase();
  return new Promise((resolve,reject)=>{const request=db.transaction('snapshots').objectStore('snapshots').get(key);request.onsuccess=()=>resolve(request.result??localStorage.getItem(key));request.onerror=()=>reject(request.error);});
 }
-export async function writeMarketSnapshot(key,state){
- const encoded=encodeMarket(state),db=await openMarketDatabase();
- await new Promise((resolve,reject)=>{const tx=db.transaction('snapshots','readwrite');tx.objectStore('snapshots').put(encoded,key);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error('Market save was interrupted.'));});
- localStorage.removeItem(key);
-}
-export async function removeMarketSnapshot(key){
+export async function updateMarketSnapshot(key,backupKey,update){
  const db=await openMarketDatabase();
- await new Promise((resolve,reject)=>{const tx=db.transaction('snapshots','readwrite');tx.objectStore('snapshots').delete(key);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});
- localStorage.removeItem(key);
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction('snapshots','readwrite'),store=tx.objectStore('snapshots');
+  const market=store.get(key),backup=store.get(backupKey);
+  let result,error,reads=0;
+  function apply(){
+   if(++reads!==2)return;
+   try{
+    const savedBackup=backup.result??localStorage.getItem(backupKey);
+    const next=update(market.result??localStorage.getItem(key),savedBackup);
+    if(!next)return;
+    store.put(encodeMarket(next.market),key);
+    if(next.backup===null)store.delete(backupKey);
+    else if(next.backup)store.put(encodeMarket(next.backup),backupKey);
+    else if(backup.result===undefined&&savedBackup)store.put(savedBackup,backupKey);
+    result={market:next.market,hasBackup:next.backup===undefined?Boolean(savedBackup):Boolean(next.backup)};
+   }catch(failure){error=failure;tx.abort();}
+  }
+  market.onsuccess=apply;backup.onsuccess=apply;
+  tx.oncomplete=()=>{
+   if(result){localStorage.removeItem(key);localStorage.removeItem(backupKey);}
+   resolve(result);
+  };
+  tx.onabort=()=>reject(error||tx.error||new Error('Market save was interrupted.'));
+ });
 }
