@@ -1,0 +1,6 @@
+{
+  "name": "bidayaat",
+  "pages_build_output_dir": "site",
+  "compatibility_date": "2026-12-02",
+  "services": [{ "binding": "BIDAYAAT_WORKER", "service": "bidayaat" }]
+}

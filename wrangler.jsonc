@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "bidayaat",
-  "routes": [{ "pattern": "bidayaat.qa/*", "zone_name": "bidayaat.qa" }],
+  "workers_dev": false,
   "main": "worker.mjs",
   "compatibility_date": "2026-12-02",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
