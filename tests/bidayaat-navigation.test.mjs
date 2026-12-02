@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { emailReturnDestination, isGuestRoute, readRoute, routeURL } from '../public/bidayaat-navigation.js';
+import { emailReturnDestination, isGuestRoute, requiresAccount, readRoute, routeURL } from '../public/bidayaat-navigation.js';
 
 test('case URLs preserve the selected case and preview when followed or reloaded', () => {
   const route = {view: 'case', item: 'diversification-first', preview: 'student'};
@@ -22,10 +22,21 @@ test('legacy account-creation links open sign-in instead', () => {
   assert.equal(isGuestRoute(route), true);
 });
 
-test('demo onboarding is a public history entry before any student preview exists', () => {
-  const url = routeURL('https://bidayaat.example/?view=path&preview=student', {view: 'demo-name'});
-  assert.equal(url.href, 'https://bidayaat.example/?view=demo-name');
-  assert.deepEqual(readRoute(url), {view: 'demo-name', item: '', preview: ''});
+test('retired name and extra-challenge links return to the homepage', () => {
+  for (const view of ['demo-name', 'hook']) {
+    const route = readRoute(new URL(`https://bidayaat.example/?view=${view}`));
+    assert.equal(route.view, 'landing');
+    assert.equal(isGuestRoute(route), true);
+  }
+});
+
+test('financial literacy and account creation preserve their public preview routes', () => {
+  for (const view of ['level', 'demo-signup']) {
+    const route = {view, item: '', preview: 'student'};
+    const url = routeURL('https://bidayaat.example/', route);
+    assert.deepEqual(readRoute(url), route);
+    assert.equal(isGuestRoute(route), true);
+  }
 });
 
 test('email returns preserve a safe destination and clean up authentication parameters', () => {
@@ -36,11 +47,13 @@ test('email returns preserve a safe destination and clean up authentication para
   assert.equal(routeURL('https://bidayaat.example/?view=email-link&item=reveal&code=test', {view:'reveal'}).search, '?view=reveal');
 });
 
-test('guest routes include every demo stage without intercepting signed-in case links', () => {
-  for (const location of ['/', '/?view=login', '/?view=demo-name', '/?view=demo-signup', '/?view=hook', '/?view=case&preview=student']) {
-    assert.equal(isGuestRoute(readRoute(new URL(location, 'https://bidayaat.example'))), true);
-  }
-  for (const location of ['/?view=path', '/?view=case&item=one-company', '/?view=reveal', '/?view=educator']) {
-    assert.equal(isGuestRoute(readRoute(new URL(location, 'https://bidayaat.example'))), false);
-  }
+test('account gates cover practice, trading, classrooms and preview bypasses', () => {
+ for(const view of ['profile','path','case','market','reveal','classrooms','join','content']){
+  assert.equal(requiresAccount(view),true);
+  assert.equal(isGuestRoute({view,preview:'student'}),false);
+ }
+ for(const view of ['landing','investment','level','demo-signup','login','educator']){
+  assert.equal(requiresAccount(view),false);
+  assert.equal(isGuestRoute({view}),true);
+ }
 });

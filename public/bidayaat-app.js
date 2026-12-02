@@ -1,10 +1,27 @@
+import {joinPhone} from './country-codes.js';
+import {themeToggleMarkup} from './theme-toggle.js';
+import {renderLevelPicker,renderLevelSelection,completedAtLevel,renderLevelCompletion} from './level-picker.js';
+import {levelSyllabus} from './syllabus.js';
+import {profileRequest,renderProfile,avatarMarkup,prepareProfilePhoto} from './profile.js';
+import {mountClassrooms,classroomRequest} from './classrooms.js';
+import {renderStockLessonChart} from './stock-lesson-chart.js';
+import {learningLevels, clampLevel, difficultyFor, learningLevelLabel} from './learning-levels.js';
+import {renderCaseGraph} from './case-graph.js';
+import { mountMarket } from './bidayaat-market.js';
+import { curriculumCases, withCurriculum } from './curriculum.js';
+import { renderCaseStudy } from './case-study.js';
+import { investmentOutcomes, nextInvestmentOutcome } from './investment-outcomes.js';
+import { createLandingMarket, bindLandingMarket } from './landing-market.js';
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
-import { createMarketChart, bindMarketChartEvents } from './market-chart.js';
-import { marketSurprises, pickSurprise, nextSurpriseRound } from './market-surprises.js';
-import { emailReturnDestination, isGuestRoute, readRoute, routeURL } from './bidayaat-navigation.js';
+import { marketSurprises, nextSurpriseRound } from './market-surprises.js';
+import { emailReturnDestination, requiresAccount, readRoute, routeURL } from './bidayaat-navigation.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const app = $('#app');
+const PRACTICE_STORE='bidayaat-practice-v2-';
+const AUTH_RETURN='bidayaat-auth-return';
+const LEVEL_INTENT='bidayaat-selected-level';
+const CLASSROOM_CODE='bidayaat-pending-classroom';
 const STORAGE = 'bidayaat-demo-v1';
 const ADMIN_DEMO_STORAGE = 'bidayaat-admin-demo-v1';
 const ADMIN_DEMO_SESSION = 'bidayaat-admin-demo-session';
@@ -27,10 +44,11 @@ const supabaseReady = import('https://esm.sh/@supabase/supabase-js@2').then(({cr
   console.warn('Supabase client unavailable; student and educator previews remain available.', error);
 });
 
-const state = {screen:'landing',authMode:'login',passwordSignIn:false,user:null,session:null,profile:null,membership:null,institution:null,role:null,canEditContent:false,cases:structuredClone(seedCases),progress:[],learner:{},surprise:null,surpriseRound:[],selectedChoice:'',activeCase:null,authError:'',authNotice:'',demo:false,toastTimer:0,codes:[],roster:[],editorCase:null,editorOpen:false};
+const state = {caseFeedback:'',investmentOutcome:0,investmentCompany:'',screen:'landing',authMode:'login',passwordSignIn:false,user:null,session:null,profile:null,membership:null,institution:null,role:null,canEditContent:false,cases:withCurriculum(seedCases),progress:[],learner:{},surprise:null,surpriseRound:[],selectedChoice:'',activeCase:null,authError:'',authNotice:'',demo:false,toastTimer:0,codes:[],roster:[],editorCase:null,editorOpen:false};
 let cloudLoading=false, cloudLoadedUserId='';
 let emailReturn = '';
 let emailCode = null;
+let accountProfile=null,profileDraft=null,profileLoadError='',profilePhotoVersion=0,profilePhotoBusy=false;
 
 function demoStore() { try { return JSON.parse(localStorage.getItem(STORAGE) || 'null'); } catch { return null; } }
 function adminDemoStore() { try { return JSON.parse(localStorage.getItem(ADMIN_DEMO_STORAGE) || 'null'); } catch { return null; } }
@@ -50,54 +68,98 @@ function toast(message) {
   if (!el) { el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role','status'); document.body.append(el); }
   el.textContent = message; clearTimeout(state.toastTimer); state.toastTimer = setTimeout(()=>el.remove(),3500);
 }
-const logo = '<img src="/bidayaat-logo.webp" alt="Bidayaat · بدايات" width="600" height="600">';
+const logo = '<img class="brand-light" src="/bidayaat-logo.webp" alt="Bidayaat · بدايات" width="600" height="600"><img class="brand-dark" src="/bidayaat-logo-dark.png" alt="Bidayaat · بدايات" width="2000" height="2000">';
 function brand() { return `<a class="brand" href="/" data-action="home" aria-label="Bidayaat home">${logo}</a>`; }
 
 function header() {
-  const signed = state.session || state.demo;
-  const name = state.profile?.display_name || 'Learner';
-  const links = [];
-  const active = state.screen === 'case' ? 'path' : state.screen;
-  if (signed && state.role === 'student') links.push(`<button class="nav-link" data-action="path" ${active === 'path' ? 'aria-current="page"' : ''}>Learning path</button>`);
-  if (state.session && state.role === 'student' && state.learner.hook_choice) {
-    links.push(`<button class="nav-link" data-action="market-surprises" ${active === 'reveal' ? 'aria-current="page"' : ''}>Market surprises</button>`);
-  }
-  if (signed && ['educator', 'institution_admin'].includes(state.role)) links.push(`<button class="nav-link" data-action="educator" ${active === 'educator' ? 'aria-current="page"' : ''}>Institution</button>`);
-  if (signed && state.canEditContent) links.push(`<button class="nav-link" data-action="content" ${active === 'content' ? 'aria-current="page"' : ''}>Case library</button>`);
-  if (signed && !state.role) links.push(`<button class="nav-link" data-action="join" ${active === 'join' ? 'aria-current="page"' : ''}>Join institution</button>`);
-  return `<header class="topbar ${state.screen === 'landing' ? 'landing-nav' : 'workspace-nav'}">
-    ${brand()}
-    ${links.length ? `<nav class="topnav" aria-label="Main navigation">${links.join('')}</nav>` : ''}
-    <div class="topbar-end">${signed
-      ? `${state.session ? `<div class="user-chip"><span class="user-dot" aria-hidden="true">${esc(([...name.trim()][0] || 'B').toUpperCase())}</span><span>${esc(name)}</span></div>` : ''}<button class="btn btn-small btn-quiet" data-action="signout">Sign out</button>`
-      : '<button class="btn btn-small btn-quiet" data-action="login">Sign in</button><button class="btn btn-small btn-primary" data-action="demo-student">Explore the demo</button>'}</div>
-  </header>`;
+  const signed=Boolean(state.session),active=state.screen==='case'?'path':state.screen;
+  const name=state.profile?.display_name||'Learner';
+  const admin=isAdminPath()||state.role==='content_admin';
+  const links=admin?`<button class="nav-link" data-action="content">Case library</button>`:[['path','Practice'],['market-surprises','Bidayaat Market'],['classrooms','Classrooms']].map(([action,label])=>`<button class="nav-link" data-action="${action}" ${active===(action==='market-surprises'?'market':action)?'aria-current="page"':''}>${label}</button>`).join('');
+  return `<header class="topbar ${state.screen==='landing'?'landing-nav':'workspace-nav'}">${brand()}<nav class="topnav" aria-label="Main navigation">${links}</nav><div class="topbar-end">${themeToggleMarkup}${signed?`<button type="button" class="user-chip profile-trigger" data-action="profile" aria-label="Edit profile for ${esc(name)}" ${active==='profile'?'aria-current="page"':''}>${avatarMarkup(accountProfile||state.profile,'user-dot')}<span>${esc(name)}</span></button><button class="btn btn-small btn-quiet" data-action="signout">Sign out</button>`:'<button class="btn btn-small btn-quiet" data-action="login">Sign in</button><button class="btn btn-small btn-primary" data-action="demo-student">Explore the demo</button>'}</div></header>`;
 }
 function shell(content, className='page-wrap') { app.innerHTML = `${header()}<main class="workspace ${className}">${content}</main>`; }
+function profileView(){
+ if(profileLoadError)return shell(`<section class="container profile-page"><div class="panel profile-card"><h1>Your profile</h1><p role="alert">${esc(profileLoadError)}</p><button class="btn btn-primary" data-action="reload-profile">Try again</button><button class="btn btn-quiet" data-action="path">Back to learning</button></div></section>`);
+ if(!profileDraft)profileDraft=structuredClone(accountProfile||{full_name:state.profile?.display_name||'',organisation:'',location:'',bio:'',avatar:''});
+ shell(renderProfile(profileDraft,state.user?.email||state.session?.user.email||''));
+}
+async function loadAccountProfile(){
+ try{const result=await profileRequest(getClassroomToken());accountProfile=result.profile;state.profile={...state.profile,display_name:accountProfile.full_name};profileLoadError='';}
+ catch(error){profileLoadError=error.message;}
+}
+async function saveAccountProfile(form){
+ const status=$('[data-profile-status]',form),button=$('[type="submit"]',form);
+ if(profilePhotoBusy){status.textContent='Wait for your photo to finish preparing, then save.';return;}
+ const fd=new FormData(form),draft={...profileDraft,full_name:fd.get('full_name'),phone:profileDraft.phone||'',phone_country:fd.get('phone_country'),organisation:fd.get('organisation'),location:fd.get('location'),bio:fd.get('bio')};
+ button.disabled=true;button.textContent='Saving…';
+ try{draft.phone=joinPhone(fd.get('phone_country'),fd.get('phone_number'));const userId=state.user.id,result=await profileRequest(getClassroomToken(),draft);if(state.user?.id!==userId)return;accountProfile=result.profile;state.profile={...state.profile,display_name:accountProfile.full_name};profileDraft=structuredClone(accountProfile);if(state.screen==='profile'){profileView();$('[data-profile-status]').textContent='Profile saved. Your changes are ready.';}toast('Profile saved.');}
+ catch(error){status.textContent=error.message;status.setAttribute('role','alert');}
+ finally{if(button.isConnected){button.disabled=false;button.textContent='Save changes';}}
+}
+let disposeLandingMarket = () => {};
+let disposeMarket = () => {};
+let disposeClassrooms = () => {};
+state.classroomContext=null;
+function practiceKey(){return PRACTICE_STORE+(state.user?.id||'guest');}
+function savedPractice(){try{return JSON.parse(localStorage.getItem(practiceKey())||'null');}catch{return null;}}
+function savePractice(){localStorage.setItem(practiceKey(),JSON.stringify({learner:state.learner,progress:state.progress}));}
+function ensurePractice(){
+ if(state.session)return;
+ state.demo=false;state.user=null;state.role='student';state.profile={display_name:'Guest'};state.canEditContent=false;
+ const saved=savedPractice();state.learner=saved?.learner||{familiarity:1,level:'beginner'};state.progress=saved?.progress||[];state.cases=withCurriculum([]);
+}
+function getClassroomToken(){return state.session?.access_token;}
+async function openClassroomCase(item,context){
+ state.classroomContext={...context,roomId:item.classroomId};
+ const extras=context.sequence||[item];state.cases=[...state.cases.filter(c=>!c.classroom),...extras];
+ sessionStorage.setItem('bidayaat-classroom-case',JSON.stringify({slug:item.slug,roomId:item.classroomId,assignmentId:item.assignmentId,preview:context.preview,review:context.review,userId:state.user?.id||null}));
+ openCase(item.slug);
+}
+function classroomRecord(item){const ctx=state.classroomContext;return ctx?.progress?.[ctx.actorId+':'+item.assignmentId];}
 function landing() {
-  const example = seedCases[0];
   app.innerHTML = `${header()}<main class="landing">
     <section class="landing-hero" id="top">
       <div class="container">
-        <div class="landing-hero-copy">
-          <h1>Make the decision.<br>See what follows.</h1>
-          <p>A safe place for students to explore markets, try a choice, and understand how the story changes.</p>
-          <button class="btn btn-citrus" data-action="demo-student">Explore the demo</button>
-        </div>
         <section class="market-preview" aria-labelledby="market-preview-title">
-          <div class="market-preview-heading">
-            <div><p>Fictional market case</p><h2 id="market-preview-title">${esc(example.title)}</h2></div>
-            <span>Starting balance <strong>${esc(example.content.data[0][1])}</strong></span>
+          <div class="investment-heading">
+            <h1 id="market-preview-title">Which company would you invest in?</h1><aside class="investment-budget" aria-label="You have 100 QAR"><svg class="budget-wallet-icon" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M7 8.5 23 5v5M6 10h20v16H6a2 2 0 0 1-2-2V12a2 2 0 0 1 2-2Z"/><path d="M22 15h6v7h-6a3.5 3.5 0 0 1 0-7Z"/><circle cx="23" cy="18.5" r=".8" fill="currentColor" stroke="none"/></svg><span>You have</span><strong>100 <span>QAR</span></strong></aside>
           </div>
-          ${createMarketChart(example.content.companies)}
-          <div class="market-preview-foot">
-            <p>A shipping delay affects the materials sector. How would you spread your practice investment?</p>
-            <button class="btn btn-outline" data-action="demo-student">Open the learning demo</button>
-          </div>
+          ${createLandingMarket()}
         </section>
       </div>
     </section>
   </main>`;
+  disposeLandingMarket = bindLandingMarket(app, company => {
+    state.investmentCompany = company;
+    state.investmentOutcome = drawInvestmentOutcome(company);
+    show('investment');
+  });
+}
+const investmentRounds = {a: [], b: []};
+function drawInvestmentOutcome(company) {
+  const key = `bidayaat-investment-round-${company}`;
+  let seen = investmentRounds[company];
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(key) || 'null');
+    if (Array.isArray(saved)) seen = saved;
+  } catch {}
+  const next = nextInvestmentOutcome(company, seen);
+  investmentRounds[company] = next.seen;
+  try { sessionStorage.setItem(key, JSON.stringify(next.seen)); } catch {}
+  return next.index;
+}
+function investmentView() {
+  const explanation = investmentOutcomes[state.investmentCompany][state.investmentOutcome];
+  const [story, punchline] = explanation.split('Your 100 riyals');
+  const company = state.investmentCompany === 'a' ? 'Company A' : 'Company B';
+  shell(`<section class="level-shell investment-result-shell"><div class="container"><div class="level-box investment-result">
+    <p class="investment-result-company">${company} · Fictional practice round</p>
+    <h1><span>You just lost</span> <strong>100 riyals.</strong></h1>
+    <p class="investment-result-story">${esc(story.trim())}</p>
+    <p class="investment-result-punchline">Your 100 riyals${esc(punchline)}</p>
+    <p class="investment-result-lesson">A headline is a starting point. Learn to check the business, weigh the risks, and make an informed decision.</p><button class="btn btn-primary investment-back" data-action="continue-onboarding">Choose my starting point</button>
+  </div></div></section>`);
 }
 function authView() {
   const emailOnly = !state.passwordSignIn;
@@ -107,10 +169,10 @@ function authView() {
   const passwordField = emailOnly ? '' : `<div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" minlength="8" required placeholder="At least 8 characters"></div>`;
   const options = emailOnly ? '<button type="button" data-action="login-method" data-value="password">Use a password instead</button>'
     : '<button type="button" data-action="login-method" data-value="email">Use an email code instead</button>';
-  shell(`<div class="auth-shell"><aside class="auth-side"><div><div class="eyebrow">Learn by deciding</div><h1>Practice first.<br>Understand why.</h1><p>Your guided cases are built around choices and consequences. They use virtual money and fictional market events.</p></div><div class="fine">For schools and universities</div></aside><section class="auth-panel" aria-labelledby="auth-title"><div class="form-card"><h2 id="auth-title">Welcome back</h2><p>${message}</p>${state.authError ? `<div class="form-error" role="alert">${esc(state.authError)}</div>` : ''}${state.authNotice ? `<div class="form-success" role="status">${esc(state.authNotice)}</div>` : ''}<form data-form="auth"><div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="email" required placeholder="you@example.com"></div>${passwordField}<p class="form-error hidden" role="alert" data-code-error></p><button class="btn btn-primary btn-block" type="submit">${submitLabel}</button></form><div class="form-note">${options}</div><div class="form-note preview-links"><button type="button" data-action="demo-student">Try the student preview</button><button type="button" data-action="educator-preview">View educator preview</button></div></div></section></div>`);
+  shell(`<div class="auth-shell"><aside class="auth-side"><div><div class="eyebrow">Learn by deciding</div><h1>Practice first.<br>Understand why.</h1><p>Sign in to practice the case studies, trade in Bidayaat Market, and join your classroom. Your starting point will be ready when you arrive.</p></div><div class="fine">For schools and universities</div></aside><section class="auth-panel" aria-labelledby="auth-title"><div class="form-card"><h2 id="auth-title">Welcome back</h2><p>${message}</p>${state.authError ? `<div class="form-error" role="alert">${esc(state.authError)}</div>` : ''}${state.authNotice ? `<div class="form-success" role="status">${esc(state.authNotice)}</div>` : ''}<form data-form="auth"><div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="email" required placeholder="you@example.com"></div>${passwordField}<div class="field"><label for="login-classroom-code">Classroom code (optional)</label><input id="login-classroom-code" name="classroom_code" maxlength="32" placeholder="Code from your teacher"></div><p class="form-error hidden" role="alert" data-code-error></p><button class="btn btn-primary btn-block" type="submit">${submitLabel}</button></form><div class="form-note auth-method">${options}</div><div class="form-note preview-links"><button type="button" data-action="create-account">Create account</button><button type="button" data-action="educator-preview">View educator preview</button></div></div></section></div>`);
 }
 function refreshAuth(control) {
-  const fields = ['#email', '#password', '#admin-email'];
+  const fields = ['#email', '#password', '#admin-email', '#login-classroom-code'];
   const values = fields.map(selector => $(selector)?.value);
   render();
   fields.forEach((selector, index) => {
@@ -120,7 +182,7 @@ function refreshAuth(control) {
   $(control)?.focus({preventScroll:true});
 }
 function emailCodeForm() {
-  return `<form class="demo-name-form email-code-form" data-form="email-code">
+  return `<form class="email-code-form" data-form="email-code">
     <p>Enter the one-time code sent to <strong>${esc(emailCode.email)}</strong>.</p>
     <div class="field"><label for="email-code">Email verification code</label>
       <input id="email-code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required>
@@ -135,42 +197,6 @@ function emailCodeForm() {
   </form>`;
 }
 
-function demoNameView() {
-  shell(`<section class="level-shell"><div class="container">
-    <div class="level-box form-stage">
-      <h1>What’s your name?</h1>
-      <p>We’ll use your name throughout the demo.</p>
-      <form class="demo-name-form" data-form="demo-name">
-        <div class="field">
-          <label for="demo-name">Your name</label>
-          <input id="demo-name" name="name" autocomplete="given-name" maxlength="100" required value="${esc(demoStore()?.learnerName || '')}">
-        </div>
-        <button class="btn btn-primary btn-block" type="submit">Continue to the demo</button>
-      </form>
-    </div>
-  </div></section>`);
-}
-
-function hookView() {
-  const name = state.profile?.display_name || 'Learner';
-  const previousChoice = state.demo && state.learner.hook_completed ? state.learner.hook_choice : '';
-  const options = [
-    {id:'a', name:'Crescent Coffee', price:'$24', trend:[10,17,15,24,20,28,21,15]},
-    {id:'b', name:'Orbit Bicycles', price:'$18', trend:[9,15,13,20,25,19,26,31]},
-  ];
-  shell(`<section class="hook-shell"><div class="container hook-wrap">
-    <div class="hook-heading"><div class="eyebrow">Fictional market challenge</div><h1>Hey, ${esc(name)}. You have $100.</h1>
-      <p>${previousChoice ? 'Revisit your surprise or pick a different company’s graph.' : 'Choose a company by selecting its graph to see what happens to your $100.'}</p>
-    </div>
-    <div class="hook-choices">
-      ${options.map(option => `<button type="button" class="hook-option" data-action="hook-choice" data-value="${option.id}">
-        <span class="hook-option-head"><b>${option.name}</b><span class="company-tag">Sample price ${option.price}</span></span>
-        <svg class="hook-graph" viewBox="0 0 180 50" aria-hidden="true"><path d="M5 15H175 M5 30H175 M5 45H175" stroke="var(--line)" fill="none"/>${chartPath(option.trend,180,50,option.id==='a'?'var(--leaf)':'var(--ink)')}</svg>
-        <span class="hook-graph-action">${previousChoice === option.id ? 'Revisit your surprise' : 'Choose ' + option.name}</span>
-      </button>`).join('')}
-    </div>
-  </div></section>`);
-}
 function revealView() {
   const replay = state.surpriseRound.at(-1);
   const choice = replay?.choice || state.learner.hook_choice;
@@ -183,9 +209,9 @@ function revealView() {
   shell(`<section class="story-reveal"><div class="reveal-content">
     <div class="eyebrow">Fictional market surprise${replay ? ' · ' + state.surpriseRound.length + ' of 10' : ''}</div>
     <h1>${esc(event.title)}</h1><p>${esc(event.story)}</p>
-    <dl class="surprise-balances" aria-label="Fictional outcomes for a $100 investment">
-      <div><dt>${replay ? 'Investment in' : 'Your choice'} · ${esc(selected)}</dt><dd>$${100-loss} <span class="balance-loss">−${loss}%</span></dd></div>
-      <div><dt>Alternative · ${esc(alternate)}</dt><dd>$${100+gain} <span class="balance-gain">+${gain}%</span></dd></div>
+    <dl class="surprise-balances" aria-label="Fictional outcomes for a 100 QAR investment">
+      <div><dt>${replay ? 'Investment in' : 'Your choice'} · ${esc(selected)}</dt><dd>QAR ${100-loss} <span class="balance-loss">−${loss}%</span></dd></div>
+      <div><dt>Alternative · ${esc(alternate)}</dt><dd>QAR ${100+gain} <span class="balance-gain">+${gain}%</span></dd></div>
     </dl>
     <div class="surprise-lesson"><h2>What to take away</h2><p>${esc(event.lesson)}</p></div>
     <div class="level-actions">
@@ -197,73 +223,74 @@ function revealView() {
   </div></section>`);
 }
 
-function levelView() {
-  const rating = Number(state.learner.familiarity ?? 2);
-  const level=levelFor(rating);
-  shell(`<section class="level-shell"><div class="container"><div class="level-box rating-stage"><h1>How familiar are you with investing?</h1><p>This is a self-rating, not a test. Pick the level that feels comfortable today. You can change your mind later.</p><div class="slider-value" id="slider-value">${rating}</div><input class="range" type="range" min="0" max="10" value="${rating}" id="familiarity" aria-label="Choose your investing familiarity from 0 to 10"><div class="range-labels"><span>I know nothing yet</span><span>I know a lot</span></div><div class="level-bands"><div class="level-band ${level==='beginner'?'active':''}" data-level="beginner"><b>New to investing</b><span>Simple cases. One decision at a time.</span></div><div class="level-band ${level==='intermediate'?'active':''}" data-level="intermediate"><b>Some familiarity</b><span>Compare a few signals and risks.</span></div><div class="level-band ${level==='advanced'?'active':''}" data-level="advanced"><b>Confident</b><span>More data and competing signals.</span></div></div><div class="level-actions"><button class="btn btn-primary" data-action="save-level">Start my learning path</button></div></div></div></section>`);
+function levelView(){shell(renderLevelPicker({level:selectedLearningLevel(),signed:Boolean(state.session),completed:completedAtLevel(state.cases,state.progress,selectedLearningLevel())}));}
+function selectLevel(value){
+ const familiarity=clampLevel(value);state.learner={...state.learner,familiarity,level:levelFor(familiarity)};
+ $('.level-selection').innerHTML=renderLevelSelection(familiarity,completedAtLevel(state.cases,state.progress,familiarity));
+ const slider=$('#familiarity');slider.value=familiarity;slider.setAttribute('aria-valuetext',learningLevelLabel(familiarity));slider.style.setProperty('--level-fill',((familiarity-1)/9*100)+'%');
+ if(state.session)$('[data-action="save-level"]').textContent='Open Level '+familiarity;
 }
 function demoSignupView() {
-  shell(`<section class="level-shell"><div class="container"><div class="level-box form-stage">
-    <h1>Sign up for Bidayaat</h1>
-    <p>Confirm your email to unlock all ten market surprises and your case studies.</p>
+  shell(`<section class="level-shell"><div class="container"><div class="signup-stage">
+    <header class="signup-path-heading"><p>Your learning path</p><h1>${esc(learningLevelLabel(state.learner.familiarity))}</h1></header>
+    <div class="level-box form-stage signup-card">
+    <h2>Sign up for Bidayaat</h2><p class="signup-help">We’ll email you a code to verify your address. Add a classroom code if you have one.</p>
     <form class="demo-name-form" data-form="demo-signup">
       <div class="field"><label for="demo-signup-name">Your name</label>
-        <input id="demo-signup-name" name="name" autocomplete="name" maxlength="100" required value="${esc(state.profile?.display_name || '')}">
-      </div>
-      <div class="signup-path">
-        <div><span>Your learning path</span><strong>${esc(levelLabel(state.learner.level))}</strong></div>
-        <button class="btn btn-small btn-outline" type="button" data-action="change-level">Change starting point</button>
+        <input id="demo-signup-name" name="name" autocomplete="name" maxlength="100" required value="${esc(state.profile?.display_name==='Guest'?'':state.profile?.display_name||'')}">
       </div>
       <div class="field"><label for="demo-signup-email">Email address</label>
         <input id="demo-signup-email" name="email" type="email" autocomplete="email" required>
       </div>
-      <p class="form-error hidden" role="alert" data-code-error></p>
+      <div class="field"><label for="signup-classroom-code">Classroom code (optional)</label><input id="signup-classroom-code" name="classroom_code" maxlength="32" placeholder="Code from your teacher"></div><p class="form-error hidden" role="alert" data-code-error></p>
       <button class="btn btn-primary btn-block" type="submit">Email me a code</button>
-    </form>
-  </div></div></section>`);
+    </form><div class="form-note"><button data-action="login">Already have an account? Sign in</button><button data-action="change-level">Change starting point</button></div>
+  </div></div></div></section>`);
 }
 
-function levelFor(value) { return value <= 3 ? 'beginner' : value <= 6 ? 'intermediate' : 'advanced'; }
-function levelLabel(level) { return ({beginner:'New to investing',intermediate:'Some familiarity',advanced:'Confident'})[level] || 'New to investing'; }
-function learnerCases(level = state.learner.level || 'beginner') { return state.cases.filter(c=>c.is_published && c.difficulty===level).sort((a,b)=>a.order_index-b.order_index); }
+function levelFor(value) { return difficultyFor(value); }
+function levelLabel(level) { return typeof level === 'number' ? learningLevelLabel(level) : ({beginner:'New to investing',intermediate:'Intermediate',advanced:'Pro'})[level] || 'New to investing'; }
+function selectedLearningLevel() { return clampLevel(state.learner.familiarity ?? 1); }
+function learnerCases(level = selectedLearningLevel()) { return state.cases.filter(c=>!c.classroom && c.is_published && (c.learningLevel ? c.learningLevel===Number(level) : c.difficulty===difficultyFor(level))).sort((a,b)=>a.order_index-b.order_index); }
 function progressFor(slug) { return state.progress.find(p=>p.case_slug===slug || p.case_id===slug); }
 function nextCase() { const cases=learnerCases(); return cases.find(c=>!progressFor(c.slug)?.is_completed) || cases[0]; }
 function pathView() {
   const cases = learnerCases();
   const done = cases.filter(item => progressFor(item.slug)?.is_completed).length;
   const current = nextCase();
-  const level = state.learner.level || 'beginner';
+  const level = selectedLearningLevel();
   const finished = cases.length > 0 && done === cases.length;
   const progress = cases.length ? Math.round(done / cases.length * 100) : 0;
   shell(`<section class="learn-shell"><div class="container">
     <div class="learn-head">
       <div><div class="eyebrow">${esc(levelLabel(level))}</div><h1>Your learning path</h1>
-      <p>Work through fictional market decisions at your own pace.</p></div>
+      <p>Practice at your own pace. Your account gives you access to all ten levels.</p></div>
       <button class="btn btn-outline" data-action="change-level">Change starting point</button>
     </div>
     <div class="learn-grid path-grid">
       <section class="lesson-main">
-        ${current ? `<section class="path-feature">
-          <div><p class="eyebrow">${finished ? 'Review a case' : 'Up next'}</p><h2>${esc(current.title)}</h2>
+        ${finished?renderLevelCompletion(level):current ? `<section class="path-feature">
+          <div><p class="eyebrow">${finished ? 'Review a case' : 'Up next'} · Case study ${cases.indexOf(current) + 1}</p><h2>${esc(current.title)}</h2>
           <p>${esc(current.topic)} · ${esc(current.content.minutes || 5)} min</p></div>
           <button class="btn btn-primary" data-action="open-case" data-value="${esc(current.slug)}">${finished ? 'Review case' : 'Start case'}</button>
         </section>` : ''}
         <section class="panel path-library">
           <div class="panel-head"><h2>Cases in this path</h2><span class="pill">${cases.length} ${cases.length === 1 ? 'case' : 'cases'}</span></div>
-          <div class="content-list">${cases.length ? cases.map((item, index) => {
+          <div class="content-list">${levelSyllabus(level).modules.map((module,moduleIndex)=>`<details class="path-module" ${module.cases.some(c=>c.slug===current?.slug)?'open':''}><summary><span><small>Module ${moduleIndex+1}</small><b>${esc(module.title)}</b></span><small>${module.cases.filter(c=>progressFor(c.slug)?.is_completed).length} / ${module.cases.length} completed</small></summary><p class="path-module-intro">${esc(module.description)}</p>${module.cases.map(base => {
+            const item=cases.find(c=>c.slug===base.slug)||base,index=cases.findIndex(c=>c.slug===item.slug);
             const complete = progressFor(item.slug)?.is_completed;
             return `<div class="content-row path-row">
-              <div class="path-row-title"><span class="rail-num" aria-hidden="true">${complete ? '✓' : index+1}</span><span><b>${esc(item.title)}</b>
-              <small>${esc(item.topic)} · ${complete ? 'Completed' : esc(item.content.minutes || 5) + ' min'}</small></span></div>
-              <button class="btn btn-small btn-outline" data-action="open-case" data-value="${esc(item.slug)}" aria-label="${complete ? 'Review' : 'Open'} ${esc(item.title)}">${complete ? 'Review' : 'Open'}</button>
+              <div class="path-row-title"><span><small class="path-case-number">Case study ${index + 1}</small><b>${esc(item.title)}</b>
+              <small class="path-skills">Skills: ${esc((item.content.skills || [item.topic]).join(' · '))}</small><small>${complete ? 'Completed' : esc(item.content.minutes || 5) + ' min'}</small></span></div>
+              <button class="btn btn-small btn-outline" data-action="open-case" data-value="${esc(item.slug)}" aria-label="${complete ? 'Review' : 'Open'} ${esc(item.title)}">${complete ? 'Review case' : 'Start case'}</button>
             </div>`;
-          }).join('') : '<div class="empty-state"><p>No published cases at this level yet. Choose another starting point to explore more cases.</p></div>'}</div>
+          }).join('')}</details>`).join('')}</div>
         </section>
       </section>
       <aside class="lesson-rail path-progress">
-        <h2>Case progress</h2><p><strong>${done} of ${cases.length}</strong> completed</p>
+        <h2>Your progress</h2><p><strong>${done} of ${cases.length}</strong> completed</p>
         <progress value="${progress}" max="100" aria-label="Case progress"></progress>
-        <small>Progress counts completed cases.</small>
+        <small>${cases.some(item => item.builtIn && !item.id) ? 'Progress is saved in this browser.' : 'Progress counts completed cases.'}</small>
       </aside>
     </div>
   </div></section>`);
@@ -277,20 +304,28 @@ function contentOf(item) { return item.content || {}; }
 function openCase(slug) {
   state.activeCase=state.cases.find(c=>c.slug===slug) || null;
   if(!state.activeCase){toast('That case is not available.');return}
-  const record=progressFor(slug);
-  state.selectedChoice=record?.selected_choice_id||'';
+  if(!state.activeCase.classroom)state.classroomContext=null;
+  const record=state.activeCase.classroom?classroomRecord(state.activeCase):progressFor(slug);
+  state.selectedChoice=record?.selected_choice_id||record?.selectedChoice||'';
+  state.caseFeedback = '';
   show('case');
 }
 function caseView() {
   const item=state.activeCase; if(!item){state.screen='path';return pathView()}
+  if (item.content.kind === 'historical') {
+    const record = item.classroom ? classroomRecord(item) : progressFor(item.slug);
+    return shell(renderCaseStudy({item, cases:item.classroom ? state.classroomContext.sequence : learnerCases(item.learningLevel || selectedLearningLevel()), completed:slug => item.classroom ? Boolean(classroomRecord(state.classroomContext.sequence.find(c=>c.slug===slug)||{})?.completed) : progressFor(slug)?.is_completed,
+      selected:state.selectedChoice, attempt:(record?.is_completed||record?.completed) ? (record.selected_choice_id||record.selectedChoice) : state.caseFeedback,
+      levelLabel:levelLabel(item.learningLevel || item.difficulty),backAction:item.classroom?'classroom-return':'path',backLabel:item.classroom?'Back to classroom':'Back to path'}));
+  }
   const c=contentOf(item),p=progressFor(item.slug),selectedId=state.selectedChoice||p?.selected_choice_id||'';
   const isDone=!!p?.is_completed; const chosen=(c.choices||[]).find(x=>x.id===selectedId);
-  const companies=c.companies||[]; const cases=learnerCases(item.difficulty); const index=cases.findIndex(x=>x.slug===item.slug); const progress=Math.round((cases.filter(x=>progressFor(x.slug)?.is_completed).length/(cases.length||1))*100);
+  const companies=c.companies||[]; const cases=learnerCases(item.learningLevel || selectedLearningLevel()); const index=cases.findIndex(x=>x.slug===item.slug); const progress=Math.round((cases.filter(x=>progressFor(x.slug)?.is_completed).length/(cases.length||1))*100);
   const previousReference = $('.case-reference');
   const showMarketDetails = previousReference?.dataset.case === item.slug
     ? previousReference.open
     : window.matchMedia('(min-width: 701px)').matches;
-  shell(`<section class="learn-shell"><div class="container"><div class="learn-head case-head"><div><div class="eyebrow">${esc(levelLabel(item.difficulty))} · ${esc(item.topic)}</div><h1>${esc(item.title)}</h1></div><button class="btn btn-outline btn-small" data-action="path">Back to path</button></div><div class="learn-grid"><section class="lesson-main"><div class="case-layout"><div class="case-story case-intro"><div class="case-meta"><span class="pill pill-citrus">Fictional case</span><span class="fine">Case ${Math.max(index+1,1)} of ${cases.length}</span><span class="fine">· ${esc(c.minutes||5)} min</span></div><p class="case-narrative">${esc(c.story||'Read the case and use the information to decide what to do.')}</p></div><aside class="case-data"><div class="data-head"><div><h3>Market information</h3><p>Fictional figures</p></div></div><div class="chart-box"><strong class="chart-company">${esc(companies[0]?.name || 'Illustrative trend')}</strong><svg viewBox="0 0 280 100" role="img" aria-label="${esc(companies[0]?.name || 'Example')} fictional price chart"><path d="M5 22 H275 M5 49 H275 M5 76 H275" stroke="var(--line)" stroke-width="1"/>${chartPath(companies[0]?.chart,280,100,Number(companies[0]?.change||0)<0?'var(--coral)':'var(--leaf)')}</svg><div class="chart-caption"><span>Earlier</span><span>After the case event</span></div></div><details class="case-reference" data-case="${esc(item.slug)}" ${showMarketDetails ? 'open' : ''}><summary>Company figures and case facts</summary><div class="company-list">${companies.map(co=>`<div class="company-row"><b>${esc(co.name)} <span class="muted">${esc(co.symbol||'')}</span></b><strong style="color:${Number(co.change)<0?'var(--coral)':'var(--leaf)'}">${percent(co.change)}</strong><small>${esc(co.sector||'Company')} · ${esc(co.price||'Virtual price')}</small></div>`).join('')}</div><div class="data-points">${(c.data||[]).map(([label,value])=>`<div class="data-point"><small>${esc(label)}</small><b>${esc(value)}</b></div>`).join('')}</div><p class="source-note">Fictional learning data for this case. No live market prices or orders.</p></details></aside><div class="case-story case-decision"><p class="case-prompt">${esc(c.prompt||'What would you do?')}</p>${isDone && chosen?`<div class="result-bar"><span>Your practice choice</span><strong>${esc(chosen.title)}</strong></div><div class="result-bar"><span>Virtual balance after the case</span><strong>QAR ${esc(chosen.value)}</strong></div><div class="feedback"><h2 id="case-outcome" tabindex="-1">What happened in this case</h2><p>${esc(chosen.explanation)}</p><div class="counterfactual"><b>Another path:</b> ${esc(chosen.alternative||'A different choice would have followed a different fictional path.')}</div></div><div class="case-footer"><span class="fine">This outcome is defined by the fictional case.</span><button class="btn btn-primary" data-action="next-case" data-value="${esc(cases[index+1]?.slug||'')}">${cases[index+1]?'Continue to next case':'Return to your path'}</button></div>`:`<div class="choice-list">${(c.choices||[]).map(ch=>`<button class="choice" data-action="choose" data-value="${esc(ch.id)}" aria-pressed="${selectedId===ch.id}"><span class="choice-radio" aria-hidden="true"></span><span><b>${esc(ch.title)}</b><small>${esc(ch.detail||'')}</small></span></button>`).join('')}</div><button class="btn btn-primary submit-choice" data-action="submit-choice" ${selectedId?'':'disabled'}>See what happens</button><p class="scenario-disclaimer">All company names, prices, charts, and events in this case are fictional. Your choice is not scored.</p>`}</div></div></section><aside class="lesson-rail"><div class="rail-head"><b>Case sequence</b><span class="pill">${progress}%</span></div><div class="rail-list">${cases.map((x,i)=>`<button class="rail-item ${progressFor(x.slug)?.is_completed?'done':''} ${x.slug===item.slug?'current':''}" data-action="open-case" data-value="${esc(x.slug)}"><span class="rail-num">${progressFor(x.slug)?.is_completed?'✓':i+1}</span><span><b>${esc(x.title)}</b><small>${esc(x.topic)}</small></span></button>`).join('')}</div><div class="rail-progress"><span style="width:${progress}%"></span></div><div class="rail-note">Progress is completion only. Bidayaat does not grade your decisions.</div></aside></div></div></section>`);
+  shell(`<section class="learn-shell"><div class="container"><div class="learn-head case-head"><div><div class="eyebrow">${esc(levelLabel(item.learningLevel || item.difficulty))} · ${esc(item.topic)}</div><h1>${esc(item.title)}</h1></div><button class="btn btn-outline btn-small" data-action="path">Back to path</button></div><div class="learn-grid"><section class="lesson-main"><div class="case-layout"><div class="case-story case-intro"><div class="case-meta"><span class="pill pill-citrus">Fictional case</span><span class="fine">Case ${Math.max(index+1,1)} of ${cases.length}</span><span class="fine">· ${esc(c.minutes||5)} min</span></div><p class="case-narrative">${esc(c.story||'Read the case and use the information to decide what to do.')}</p></div><aside class="case-data"><div class="data-head"><div><h3>Market information</h3><p>Fictional figures</p></div></div><div class="chart-box"><strong class="chart-company">${esc(companies[0]?.name || 'Illustrative trend')}</strong><svg viewBox="0 0 280 100" role="img" aria-label="${esc(companies[0]?.name || 'Example')} fictional price chart"><path d="M5 22 H275 M5 49 H275 M5 76 H275" stroke="var(--line)" stroke-width="1"/>${chartPath(companies[0]?.chart,280,100,Number(companies[0]?.change||0)<0?'var(--coral)':'var(--leaf)')}</svg><div class="chart-caption"><span>Earlier</span><span>After the case event</span></div></div><details class="case-reference" data-case="${esc(item.slug)}" ${showMarketDetails ? 'open' : ''}><summary>Company figures and case facts</summary><div class="company-list">${companies.map(co=>`<div class="company-row"><b>${esc(co.name)} <span class="muted">${esc(co.symbol||'')}</span></b><strong style="color:${Number(co.change)<0?'var(--coral)':'var(--leaf)'}">${percent(co.change)}</strong><small>${esc(co.sector||'Company')} · ${esc(co.price||'Virtual price')}</small></div>`).join('')}</div><div class="data-points">${(c.data||[]).map(([label,value])=>`<div class="data-point"><small>${esc(label)}</small><b>${esc(value)}</b></div>`).join('')}</div><p class="source-note">Fictional learning data for this case. No live market prices or orders.</p></details></aside><div class="case-story case-decision"><p class="case-prompt">${esc(c.prompt||'What would you do?')}</p>${isDone && chosen?`<div class="result-bar"><span>Your practice choice</span><strong>${esc(chosen.title)}</strong></div><div class="result-bar"><span>Virtual balance after the case</span><strong>QAR ${esc(chosen.value)}</strong></div><div class="feedback"><h2 id="case-outcome" tabindex="-1">What happened in this case</h2><p>${esc(chosen.explanation)}</p><div class="counterfactual"><b>Another path:</b> ${esc(chosen.alternative||'A different choice would have followed a different fictional path.')}</div></div><div class="case-footer"><span class="fine">This outcome is defined by the fictional case.</span><button class="btn btn-primary" data-action="next-case" data-value="${esc(cases[index+1]?.slug||'')}">${cases[index+1]?'Continue to next case':'Return to your path'}</button></div>`:`<div class="choice-list">${(c.choices||[]).map(ch=>`<button class="choice" data-action="choose" data-value="${esc(ch.id)}" aria-pressed="${selectedId===ch.id}"><span class="choice-radio" aria-hidden="true"></span><span><b>${esc(ch.title)}</b><small>${esc(ch.detail||'')}</small></span></button>`).join('')}</div><button class="btn btn-primary submit-choice" data-action="submit-choice" ${selectedId?'':'disabled'}>See what happens</button><p class="scenario-disclaimer">All company names, prices, charts, and events in this case are fictional. Your choice is not scored.</p>`}</div></div></section><aside class="lesson-rail"><div class="rail-head"><b>Case sequence</b><span class="pill">${progress}%</span></div><div class="rail-list">${cases.map((x,i)=>`<button class="rail-item ${progressFor(x.slug)?.is_completed?'done':''} ${x.slug===item.slug?'current':''}" data-action="open-case" data-value="${esc(x.slug)}"><span class="rail-num">${progressFor(x.slug)?.is_completed?'✓':i+1}</span><span><b>${esc(x.title)}</b><small>${esc(x.topic)}</small></span></button>`).join('')}</div><div class="rail-progress"><span style="width:${progress}%"></span></div><div class="rail-note">Progress is completion only. Bidayaat does not grade your decisions.</div></aside></div></div></section>`);
 }
 
 function educatorView() {
@@ -300,7 +335,7 @@ function educatorView() {
   shell(`<section class="staff-shell"><div class="container"><div class="staff-head"><div><div class="eyebrow">${esc(state.institution?.name||'School workspace')}</div><h1>Learning at a glance</h1><p>See who has started and completed cases. Student decisions are not graded or ranked.</p></div><div class="topbar-end">${state.canEditContent||preview?`<button class="btn btn-outline btn-small" data-action="content">Manage case studies</button>`:''}<button class="btn btn-primary btn-small" data-action="rotate-codes">${preview?'Preview invite codes':'Refresh invite codes'}</button></div></div><div class="staff-layout educator-layout">
     <section class="stat-row educator-stats" aria-label="Participation summary"><div class="stat"><small>Students</small><b>${studentCount}</b></div><div class="stat"><small>Students with a completion</small><b>${members.filter(m=>m.completed>0).length}</b></div><div class="stat"><small>Cases completed</small><b>${completed}</b></div></section>
     <aside class="panel invitation-panel"><div class="panel-head"><h2>Invite your community</h2></div><p class="fine">Share the learner code with students. Staff can join with the educator code.</p><div class="code-box"><small>Student invite code</small><strong>${esc(codeFor('student')||'••••••••')}</strong><div class="code-actions"><button class="btn btn-small btn-outline" data-action="copy-code" data-value="student" ${codeFor('student')?'':'disabled'}>Copy code</button></div></div><div class="code-box"><small>Educator invite code</small><strong>${esc(codeFor('educator')||'••••••••')}</strong><div class="code-actions"><button class="btn btn-small btn-outline" data-action="copy-code" data-value="educator" ${codeFor('educator')?'':'disabled'}>Copy code</button></div></div><p class="fine">Invite codes add members to this institution only. Do not post them publicly.</p>${preview?'<button class="btn btn-outline btn-small" data-action="demo-student">Review the learner preview</button>':''}</aside>
-    <section class="panel participation-panel"><div class="panel-head"><h2>Student participation</h2><span class="pill">Completion only</span></div><div style="overflow-x:auto"><table class="learner-table"><thead><tr><th>Student</th><th>Path</th><th>Completed</th></tr></thead><tbody>${members.filter(m=>m.role==='student').map(m=>`<tr><td class="learner-name">${esc(m.display_name)}</td><td>${esc(m.level||'Not started')}</td><td>${m.completed||0}</td></tr>`).join('')||`<tr><td colspan="3" class="muted">No students have joined yet.</td></tr>`}</tbody></table></div></section>
+    <section class="panel participation-panel"><div class="panel-head"><h2>Student participation</h2><span class="pill">Completion only</span></div><div style="overflow-x:auto"><table class="learner-table"><thead><tr><th>Student</th><th>Path</th><th>Completed</th></tr></thead><tbody>${members.filter(m=>m.role==='student').map(m=>`<tr><td class="learner-name">${esc(m.display_name)}</td><td>${esc(({Beginner:'New to investing',beginner:'New to investing',Intermediate:'Intermediate',intermediate:'Intermediate',Advanced:'Pro',advanced:'Pro'})[m.level] || m.level || 'Not started')}</td><td>${m.completed||0}</td></tr>`).join('')||`<tr><td colspan="3" class="muted">No students have joined yet.</td></tr>`}</tbody></table></div></section>
   </div></div></section>`);
 }
 function adminAccessView() {
@@ -365,48 +400,59 @@ function caseEditorForm() {
 function contentView() {
   const cases=state.cases;
   const adminActions=state.role==='content_admin'?(isAdminPath()?'<a class="btn btn-outline btn-small" href="/">Open website</a>':'<button class="btn btn-outline btn-small" data-action="home">Home</button>'):'<button class="btn btn-outline btn-small" data-action="educator">Back to institution</button>';
+  if(state.editorOpen && state.editorCase?.content.kind === 'historical') {
+    const item=state.editorCase, c=item.content;
+    shell(`<section class="staff-shell"><div class="container"><div class="staff-head"><div><p class="eyebrow">Included lesson · ${esc(levelLabel(item.learningLevel || item.difficulty))}</p><h1 id="case-editor-title">${esc(item.title)}</h1><p>Review the lesson, supporting evidence, and answer explanations. Included lessons are read-only here.</p></div><button class="btn btn-outline" data-action="cancel-case-form">Back to case studies</button></div><div class="lesson-page-grid"><section class="panel lesson-decision"><div class="lesson-skills"><h2>Skills covered</h2><ul>${c.skills.map(skill=>`<li>${esc(skill)}</li>`).join('')}</ul></div><p class="lesson-story">${esc(c.story)}</p><h2 class="lesson-question">${esc(c.prompt)}</h2>${c.choices.map(choice=>`<section class="lesson-review-choice"><h3>${esc(choice.title)}</h3><p class="fine">${choice.isCorrect?'Correct decision':'Needs reconsideration'}</p><p>${esc(choice.explanation)}</p></section>`).join('')}<div class="lesson-takeaway"><strong>What to remember</strong><p>${esc(c.lesson)}</p></div></section><aside class="lesson-information">${renderStockLessonChart(c.stockSymbol)}${c.stockIsEvidence ? '' : renderCaseGraph(c.graph)}<section class="panel lesson-facts"><h2>Facts to use</h2><dl>${c.facts.map(([key,value])=>`<div><dt>${esc(key)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl></section><details class="lesson-detail"><summary>Sources</summary><ul>${c.sources.map(source=>`<li><a href="${esc(source.url)}" target="_blank" rel="noopener noreferrer">${esc(source.label)}</a></li>`).join('')}</ul></details></aside></div></div></section>`);
+    return;
+  }
   if(state.editorOpen){
     shell(`<section class="staff-shell"><div class="container"><div class="staff-head"><div><div class="eyebrow">Case study editor</div><h1 id="case-editor-title">${state.editorCase?'Edit case study':'Upload case study'}</h1><p>Enter the content students will use in their learning case.</p></div><button class="btn btn-outline btn-small" data-action="cancel-case-form">Back to case studies</button></div>${caseEditorForm()}</div></section>`);
     if(state.editorCase)$('#difficulty').value=state.editorCase.difficulty;
     return;
   }
-  shell(`<section class="staff-shell"><div class="container"><div class="staff-head"><div><div class="eyebrow">Bidayaat team</div><h1>Case study library</h1><p>Write, review, and publish the fictional cases used in learner practice.</p></div><div class="topbar-end">${adminActions}${state.canEditContent||state.role==='content_admin'?'<button class="btn btn-primary btn-small" data-action="upload-case">Upload case study</button>':''}</div></div><section class="panel case-library"><div class="panel-head"><div><h2>Published and draft cases</h2><p class="fine">${cases.length} ${cases.length===1?'case':'cases'} in the library</p></div></div><div class="content-list">${cases.map(c=>`<div class="content-row"><div><b>${esc(c.title)}</b><small>${esc(c.topic)} · ${esc(levelLabel(c.difficulty))}</small></div><span class="case-status ${c.is_published ? 'is-published' : 'is-draft'}">${c.is_published ? 'Published' : 'Draft'}</span><span class="content-row-actions"><button class="btn btn-small btn-outline" data-action="edit-case" data-value="${esc(c.slug)}">Edit</button><button class="btn btn-small ${c.is_published?'btn-quiet':'btn-citrus'}" data-action="publish-case" data-value="${esc(c.slug)}">${c.is_published?'Unpublish':'Publish'}</button></span></div>`).join('')||'<div class="case-library-empty"><h3>No case studies yet</h3><p>Start with the case form and save your first draft.</p><button class="btn btn-primary btn-small" data-action="upload-case">Upload case study</button></div>'}</div></section></div></section>`);
+  shell(`<section class="staff-shell"><div class="container"><div class="staff-head"><div><div class="eyebrow">Bidayaat team</div><h1>Case study library</h1><p>Review guided lessons and manage your custom practice cases.</p></div><div class="topbar-end">${adminActions}${state.canEditContent||state.role==='content_admin'?'<button class="btn btn-primary btn-small" data-action="upload-case">Upload case study</button>':''}</div></div><section class="panel case-library"><div class="panel-head"><div><h2>Published and draft cases</h2><p class="fine">${cases.length} ${cases.length===1?'case':'cases'} in the library</p></div></div><div class="content-list">${cases.map(c=>`<div class="content-row"><div><b>${esc(c.title)}</b><small>${esc(c.topic)} · ${esc(levelLabel(c.learningLevel || c.difficulty))}</small></div><span class="case-status ${c.is_published ? 'is-published' : 'is-draft'}">${c.is_published ? 'Published' : 'Draft'}</span><span class="content-row-actions"><button class="btn btn-small btn-outline" data-action="edit-case" data-value="${esc(c.slug)}">${c.content.kind==='historical'?'View lesson':'Edit'}</button>${c.builtIn ? '' : `<button class="btn btn-small ${c.is_published?'btn-quiet':'btn-citrus'}" data-action="publish-case" data-value="${esc(c.slug)}">${c.is_published?'Unpublish':'Publish'}</button>`}</span></div>`).join('')||'<div class="case-library-empty"><h3>No case studies yet</h3><p>Start with the case form and save your first draft.</p><button class="btn btn-primary btn-small" data-action="upload-case">Upload case study</button></div>'}</div></section></div></section>`);
 }
 function joinView() {
   shell(`<section class="level-shell"><div class="container"><div class="level-box form-stage"><div class="eyebrow">Join your institution</div><h1>Enter your invite code</h1><p>Your school or university shares a code so your learning and participation stay with the right institution.</p>${state.authError?`<div class="form-error" role="alert">${esc(state.authError)}</div>`:''}<form class="demo-name-form" data-form="join"><div class="field"><label for="join-code">School or educator code</label><input id="join-code" name="join_code" required maxlength="32" aria-describedby="join-code-help" placeholder="Enter your code"><small id="join-code-help" class="fine">Ask your teacher or school administrator for a code.</small></div><button class="btn btn-primary btn-block" type="submit">Join institution</button></form></div></div></section>`);
 }
 
 function render() {
+  disposeMarket();
+  disposeClassrooms();
+  disposeMarket = () => {};
+  disposeLandingMarket();
+  disposeLandingMarket = () => {};
+  if(!state.session&&requiresAccount(state.screen)&&!localContentPreview(state.screen)){state.screen='auth';}
   if(state.screen==='landing') return landing();
+  if(state.screen==='investment') return investmentView();
   if(state.screen==='admin') return adminAccessView();
-  if(emailCode?.screen === state.screen) return shell(`<section class="level-shell"><div class="container"><div class="level-box form-stage"><h1>Check your email</h1>${emailCodeForm()}</div></div></section>`);
+  if(emailCode?.screen === state.screen) return shell(`<section class="level-shell"><div class="container"><div class="level-box form-stage otp-stage"><p class="eyebrow">Email verification</p><h1>Check your email</h1>${emailCodeForm()}</div></div></section>`);
   if(state.screen==='auth') return authView();
-  if(state.screen==='demo-name') return demoNameView();
   if(state.screen==='demo-signup') return demoSignupView();
-  if(state.screen==='hook') return hookView();
   if(state.screen==='reveal') return revealView();
   if(state.screen==='level') return levelView();
   if(state.screen==='path') return pathView();
+  if(state.screen==='profile') return profileView();
+  if(state.screen==='market') {
+    shell('<div id="market-root"></div>');
+    disposeMarket = mountMarket($('#market-root'), state.user?.id||'guest');
+    return;
+  }
   if(state.screen==='case') return caseView();
-  if(state.screen==='educator') return educatorView();
+  if(state.screen==='classrooms'||state.screen==='educator') {shell('<div id="classrooms-root"></div>');disposeClassrooms=mountClassrooms($('#classrooms-root'),{preview:state.screen==='educator',getToken:getClassroomToken,onOpenCase:openClassroomCase,onSignIn:()=>show('auth'),onSignUp:()=>show('demo-signup')});return;}
   if(state.screen==='content') return contentView();
   if(state.screen==='join') return joinView();
   return landing();
 }
-function workspace() {
-  if (state.role === 'student') {
-    if (state.session) return 'path';
-    return state.learner.hook_completed ? (state.learner.level ? (state.demo ? 'demo-signup' : 'path') : 'level') : 'hook';
-  }
-  if (state.role === 'educator' || state.role === 'institution_admin') return 'educator';
-  return state.canEditContent ? 'content' : 'join';
-}
+function localContentPreview(screen){return screen==='content'&&isAdminPath()&&isLocalHost()&&state.demo&&state.role==='content_admin';}
+function takeAuthReturn(){let target;try{target=JSON.parse(sessionStorage.getItem(AUTH_RETURN)||'null');}catch{}sessionStorage.removeItem(AUTH_RETURN);return target&&requiresAccount(target.view)?{view:target.view,item:typeof target.item==='string'?target.item:''}:null;}
+function workspace(){return state.canEditContent&&isAdminPath()?'content':'path';}
 
 function screenRoute() {
   const screen = state.screen;
   const view = screen === 'auth' ? state.authMode : screen;
-  const item = screen === 'case' ? state.activeCase?.slug : screen === 'content' ? state.editorCase?.slug : '';
-  const preview = state.demo && !['landing', 'auth', 'demo-name'].includes(screen)
+  const item = screen === 'investment' ? `${state.investmentCompany}-${state.investmentOutcome}` : screen === 'case' ? state.activeCase?.slug : screen === 'content' ? state.editorCase?.slug : '';
+  const preview = state.demo && !['landing', 'investment', 'auth'].includes(screen)
     ? (state.role === 'student' ? 'student' : state.role === 'content_admin' ? '' : 'educator') : '';
   return {view, item: item || '', preview};
 }
@@ -424,12 +470,14 @@ function paintScreen({focus = true, transition = false} = {}) {
 }
 
 function show(screen, {replace = false} = {}) {
+  if(state.screen==='profile'&&screen!=='profile'){profileDraft=null;profilePhotoVersion++;profilePhotoBusy=false;}
   emailCode = null;
-  if (state.session && isGuestRoute({view:screen === 'auth' ? state.authMode : screen})) {
+  if(!state.session && requiresAccount(screen)&&!localContentPreview(screen)){sessionStorage.setItem(AUTH_RETURN,JSON.stringify({view:screen,item:screen==='case'?state.activeCase?.slug||'':''}));screen='auth';}
+  if (state.session && ['auth','demo-signup'].includes(screen)) {
     screen = workspace();
     replace = true;
   }
-  if (state.demo && state.role === 'student' && ['path', 'case'].includes(screen)) screen = workspace();
+  if(!state.session&&['path','case','market','level'].includes(screen)&&state.role!=='student')ensurePractice();
   state.screen = screen;
   const url = routeURL(location.href, screenRoute());
   if (url.href !== location.href) history[replace ? 'replaceState' : 'pushState'](null, '', url);
@@ -441,91 +489,35 @@ function finishEmailReturn() {
   emailReturn = '';
   state.authError = '';
   state.authNotice = '';
+  const target=takeAuthReturn();
+  if(target){history.replaceState(null,'',routeURL(location.href,target));return restoreLocation(true);}
   return show(workspace(), {replace:true});
 }
 
-async function restoreLocation(initial = false) {
-  if (isAdminPath()) {
-    if ((state.demo && state.role === 'content_admin') || (state.session && state.canEditContent)) return show('content', {replace: true});
-    state.screen='admin';state.authError='';return paintScreen({focus:!initial,transition:!initial});
+async function restoreLocation(initial=false){
+ if(isAdminPath()){if((state.demo&&state.role==='content_admin')||(state.session&&state.canEditContent))return show('content',{replace:true});state.screen='admin';return paintScreen({focus:!initial});}
+ const url=new URL(location.href),destination=emailReturnDestination(url)||(initial?emailReturn:'');
+ if(destination){if(state.session)return finishEmailReturn();state.authMode='login';state.authError='Request a new sign-in code to continue.';return show('auth',{replace:true});}
+ const route=readRoute(url);let {view,item}=route;
+ if(view==='investment'){const match=/^([ab])(?:-([0-5]))?$/.exec(item);if(!match)return show('landing',{replace:true});state.investmentCompany=match[1];state.investmentOutcome=match[2]===undefined?drawInvestmentOutcome(match[1]):Number(match[2]);state.screen='investment';return paintScreen({focus:!initial});}
+ if(view==='join')view='classrooms';
+ if(view==='reveal')view='market';
+ if(view==='content'&&!state.canEditContent)return show('classrooms',{replace:true});
+ if(view==='login'){if(state.session)return show('path',{replace:true});state.authMode='login';state.screen='auth';return paintScreen({focus:!initial});}
+ if(!state.session)ensurePractice();
+ if(!state.session && requiresAccount(view)){sessionStorage.setItem(AUTH_RETURN,JSON.stringify({view,item}));return show('auth',{replace:true});}
+ if(view==='case'){
+  state.classroomContext=null;
+  const saved=JSON.parse(sessionStorage.getItem('bidayaat-classroom-case')||'null');
+  if(saved?.slug===item&&saved.userId===(state.user?.id||null)){
+   try{const result=await classroomRequest(null,{token:getClassroomToken(),preview:saved.preview});const room=result.rooms.find(r=>r.id===saved.roomId),assignment=room?.assignments.find(a=>a.id===saved.assignmentId);if(assignment){state.classroomContext={preview:saved.preview,review:room.role==='teacher',roomId:room.id,actorId:result.actor.id,progress:room.progress,sequence:room.assignments.map(a=>a.lesson)};state.cases=[...state.cases,...room.assignments.map(a=>a.lesson)];}}
+   catch(error){toast(error.message);return show('classrooms',{replace:true});}
   }
-  const url = new URL(location.href);
-  const destination = emailReturnDestination(url) || (initial ? emailReturn : '');
-  if (destination) {
-    if (state.session) return finishEmailReturn();
-    emailReturn = '';
-    state.authMode = 'login';
-    state.passwordSignIn = false;
-    state.authError = 'That email link is no longer valid. Request a new sign-in code.';
-    return show('auth', {replace:true});
-  }
-  const route = readRoute(url);
-  if (state.session && isGuestRoute(route)) return show(workspace(), {replace:true});
-  if (url.searchParams.get('view') === 'signup') return show('auth', {replace:true});
-  const current = screenRoute();
-  if (!initial && route.view === current.view && route.item === current.item && route.preview === current.preview) return;
-  emailCode = null;
-  if (route.view === 'demo-name') {
-    state.screen = 'demo-name';
-    return paintScreen({focus: !initial,transition:!initial});
-  }
-  if (route.preview) {
-    const saved = demoStore();
-    if (route.preview === 'student' && !saved?.learnerName) return show('demo-name', {replace: true});
-    if (!saved) return show('landing', {replace: true});
-    const role = route.preview === 'student' ? 'student' : 'institution_admin';
-    if (!state.demo || state.role !== role) loadDemo(role);
-  } else if (state.demo && !['landing', 'login', 'demo-signup'].includes(route.view)) {
-    state.demo = false;
-    state.role = null;
-    await supabaseReady;
-    state.session = await currentSession();
-    if (state.session) return loadCloud(true);
-  }
-
-  const {view, item} = route;
-  if (view === 'demo-signup' || (state.demo && state.role === 'student' && ['path', 'case'].includes(view))) {
-    if (view === 'demo-signup' && state.demo && workspace() === 'demo-signup') {
-      state.screen = view;
-      return paintScreen({focus: !initial,transition:!initial});
-    }
-    return show(state.demo || state.session ? workspace() : 'demo-name', {replace: true});
-  }
-  const signed = state.demo || state.session;
-  const canTeach = state.role === 'educator' || state.role === 'institution_admin';
-  const needsStudent = ['hook', 'reveal', 'level', 'path', 'case'].includes(view);
-  if (!['landing', 'login'].includes(view) && !signed) {
-    state.authMode = 'login';
-    return show('auth', {replace: true});
-  }
-  if ((needsStudent && state.role !== 'student') || (view === 'educator' && !canTeach)
-    || (view === 'content' && !state.canEditContent && !(canTeach && state.demo)) || (view === 'join' && state.role)) {
-    return show(workspace(), {replace: true});
-  }
-  if (view === 'case') {
-    state.activeCase = state.cases.find(entry => entry.is_published && entry.slug === item);
-    if (!state.activeCase) return show('path', {replace: true});
-    state.selectedChoice = progressFor(item)?.selected_choice_id || '';
-  }
-  if (view === 'content') {
-    state.editorCase = state.cases.find(entry => entry.slug === item) || null;
-    state.editorOpen = Boolean(state.editorCase);
-  }
-  if (view === 'reveal') {
-    if (!state.learner.hook_choice) return show('hook', {replace: true});
-    if (!state.demo && !state.surpriseRound.length) state.surpriseRound = nextSurpriseRound([]);
-  }
-  if (view === 'login') {
-    state.authMode = 'login';
-    state.passwordSignIn = false;
-    state.authError = '';
-    state.authNotice = '';
-    state.screen = 'auth';
-  } else {
-    state.screen = view;
-  }
-  paintScreen({focus: !initial,transition:!initial});
-  if (view === 'landing' && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  state.activeCase=state.cases.find(c=>c.slug===item&&c.is_published)||state.cases.find(c=>c.slug===item&&state.classroomContext?.review);
+  if(!state.activeCase)return show('path',{replace:true});state.caseFeedback='';const p=state.activeCase.classroom?classroomRecord(state.activeCase):progressFor(item);state.selectedChoice=p?.selected_choice_id||p?.selectedChoice||'';
+ }
+ if(view==='content'){state.editorCase=state.cases.find(c=>c.slug===item)||null;state.editorOpen=Boolean(state.editorCase);}
+ state.screen=view;paintScreen({focus:!initial});
 }
 
 function loadDemo(role, learnerName) {
@@ -535,13 +527,13 @@ function loadDemo(role, learnerName) {
   state.surprise = saved?.surprise ?? null;
   state.membership = null;
   cloudLoadedUserId = '';
-  state.profile={display_name:role === 'student' ? (learnerName ?? saved.learnerName) : 'Amina Al-Kuwari'};
+  state.profile={display_name:role === 'student' ? (learnerName ?? saved?.learnerName ?? '') : 'Amina Al-Kuwari'};
   state.institution={id:'demo-institution',name:role==='student'?'Doha Learning Centre':'Doha Learning Centre'};
-  state.cases=saved?.cases?.length?saved.cases:structuredClone(seedCases);
+  state.cases=role === 'student' ? withCurriculum(saved?.cases || seedCases) : (saved?.cases?.length ? saved.cases : structuredClone(seedCases));
   state.progress=saved?.progress||[];
   state.learner=saved?.learner||{hook_completed:false,hook_choice:'',familiarity:2,level:null};
   if(role==='institution_admin'||role==='educator'){
-    state.roster=[{display_name:'Amira Hassan',role:'student',level:'Beginner',completed:2},{display_name:'Omar Ali',role:'student',level:'Some familiarity',completed:1},{display_name:'Lina Noor',role:'student',level:'New to investing',completed:0}];
+    state.roster=[{display_name:'Amira Hassan',role:'student',level:'Beginner',completed:2},{display_name:'Omar Ali',role:'student',level:'Intermediate',completed:1},{display_name:'Lina Noor',role:'student',level:'New to investing',completed:0}];
     state.codes=[{target_role:'student',code:'BIDAYAAT-LEARN'},{target_role:'educator',code:'BIDAYAAT-TEAM'}];
   }
   saveDemo();
@@ -559,69 +551,28 @@ async function loadCloud(restore = false) {
   cloudLoading=true;
   try {
     await loadCloudData();
-    if (restore) await restoreLocation(true);
-    else show(workspace());
+    const requested=takeAuthReturn(),target=state.pendingClassroomJoined?{view:'classrooms'}:requested;
+    if(target){if(target.view==='case'){try{const saved=JSON.parse(sessionStorage.getItem('bidayaat-classroom-case')||'null');if(saved?.preview&&!saved.userId&&saved.slug===target.item)sessionStorage.setItem('bidayaat-classroom-case',JSON.stringify({...saved,userId:state.user.id}));}catch{}}history.replaceState(null,'',routeURL(location.href,target));await restoreLocation(true);}
+    else if (restore) await restoreLocation(true);
+    else show(state.pendingClassroomJoined||state.pendingClassroomError?'classrooms':workspace());
+    if(state.pendingClassroomError){toast(state.pendingClassroomError);state.pendingClassroomError='';}
+    state.pendingClassroomJoined=false;
   } finally { cloudLoading=false; }
 }
-async function loadCloudData() {
-  state.demo=false;state.user=state.session.user;state.profile=null;state.membership=null;state.institution=null;state.progress=[];state.roster=[];state.codes=[];
-  state.canEditContent=state.user.app_metadata?.role==='content_admin';
-  const userId=state.user.id;
-  const [profileResult,membershipResult]=await Promise.all([
-    supabase.from('bidayaat_profiles').select('display_name').eq('user_id',userId).maybeSingle(),
-    supabase.from('bidayaat_institution_members').select('institution_id,role').eq('user_id',userId).order('created_at',{ascending:true})
-  ]);
-  if(profileResult.error)throw profileResult.error;
-  if(membershipResult.error)throw membershipResult.error;
-  state.profile=profileResult.data||{display_name:state.user.user_metadata?.display_name||'Learner'};
-  let memberships=membershipResult.data||[];
-  const intent = JSON.parse(sessionStorage.getItem(PENDING) || 'null');
-  if (intent && intent.email === state.user.email?.toLowerCase()) {
-    const {error} = intent.kind === 'create-institution'
-      ? await supabase.rpc('bidayaat_create_institution', {p_name: intent.name})
-      : await supabase.rpc('bidayaat_join_institution', {p_code: intent.code});
-    if (error && error.code !== 'P0001') throw error;
-    sessionStorage.removeItem(PENDING);
-    if (error) state.authError = error.message;
-    else memberships = await reloadMemberships(userId);
-  }
-  if(!memberships.length && state.canEditContent){
-    const result=await supabase.from('bidayaat_case_studies').select('id,slug,title,topic,difficulty,order_index,is_published,content').order('order_index');
-    if(result.error)throw result.error;state.cases=(result.data||[]).map(caseDataFromRow);state.role='content_admin';state.institution={name:'Bidayaat content team'};cloudLoadedUserId=userId;return;
-  }
-  if (!memberships.length) {
-    const {data, error} = await supabase.from('bidayaat_learner_state').select('independent').eq('user_id', userId).maybeSingle();
-    if (error) throw error;
-    const localSignup = JSON.parse(localStorage.getItem(DEMO_SIGNUP) || 'null');
-    const matching = localSignup && localSignup.email === state.user.email?.toLowerCase() && localSignup.expires > Date.now();
-    const {familiarity, hook_choice: choice} = (matching ? localSignup : state.user.user_metadata?.bidayaat_onboarding) || {};
-    let independent = data?.independent;
-    if (!independent && Number.isInteger(familiarity) && familiarity >= 0 && familiarity <= 10 && ['a', 'b'].includes(choice)) {
-      const {error: enrollmentError} = await supabase.rpc('bidayaat_start_independent_learning', {
-        p_familiarity: familiarity, p_hook_choice: choice,
-      });
-      if (enrollmentError) throw enrollmentError;
-      independent = true;
-    }
-    if (matching) localStorage.removeItem(DEMO_SIGNUP);
-    if (independent) {
-      state.role = 'student';
-      await loadStudentData();
-      cloudLoadedUserId = userId;
-      return;
-    }
-  }
-  if(!memberships.length){state.role=null;state.membership=null;state.institution=null;cloudLoadedUserId=userId;return}
-  state.membership=memberships[0];state.role=state.membership.role;
-  const institutionResult=await supabase.from('bidayaat_institutions').select('id,name').eq('id',state.membership.institution_id).single();
-  if(institutionResult.error)throw institutionResult.error;
-  state.institution=institutionResult.data;
-  if(state.role==='student'){
-    await loadStudentData();
-  } else {
-    await loadInstitutionData();
-  }
-  cloudLoadedUserId=userId;
+async function loadCloudData(){
+ state.demo=false;state.user=state.session.user;state.role='student';state.canEditContent=state.user.app_metadata?.role==='content_admin';
+ const profile=await supabase.from('bidayaat_profiles').select('display_name').eq('user_id',state.user.id).maybeSingle();
+ state.profile=profile.data||{display_name:state.user.user_metadata?.display_name||'Learner'};
+ accountProfile=null;profileDraft=null;await loadAccountProfile();
+ const saved=savedPractice();
+ const remote=await supabase.from('bidayaat_learner_state').select('familiarity,level,hook_choice,hook_completed').eq('user_id',state.user.id).maybeSingle();
+ state.learner=saved?.learner||remote.data||{familiarity:1,level:'beginner'};const chosen=sessionStorage.getItem(LEVEL_INTENT);if(chosen){const familiarity=clampLevel(chosen);state.learner={...state.learner,familiarity,level:levelFor(familiarity)};sessionStorage.removeItem(LEVEL_INTENT);}state.progress=saved?.progress||[];state.cases=withCurriculum([]);
+ // Preserve completion recorded by the previous local curriculum implementation.
+ for(const item of curriculumCases){if(state.progress.some(p=>p.case_slug===item.slug))continue;try{const p=JSON.parse(localStorage.getItem(`bidayaat-case-${state.user.id}-${item.slug}`)||'null');if(p?.is_completed)state.progress.push(p);}catch{}}
+ savePractice();
+ cloudLoadedUserId=state.user.id;
+ const code=sessionStorage.getItem(CLASSROOM_CODE);
+ if(code){try{await classroomRequest({action:'join',code},{token:getClassroomToken()});sessionStorage.removeItem(CLASSROOM_CODE);state.pendingClassroomJoined=true;}catch(error){state.pendingClassroomError=error.message;}finally{sessionStorage.removeItem(CLASSROOM_CODE);}}
 }
 async function reloadMemberships(userId) {
   const {data,error}=await supabase.from('bidayaat_institution_members').select('institution_id,role').eq('user_id',userId).order('created_at',{ascending:true});
@@ -635,8 +586,16 @@ async function loadStudentData() {
   ]);
   for(const result of [learnerResult,casesResult,progressResult])if(result.error)throw result.error;
   state.learner=learnerResult.data||{hook_completed:false,hook_choice:null,familiarity:2,level:null,current_case:null};
-  state.cases=(casesResult.data||[]).map(caseDataFromRow);
+  state.cases=withCurriculum((casesResult.data||[]).map(caseDataFromRow));
   state.progress=(progressResult.data||[]).map(p=>({case_id:p.case_id,case_slug:p.bidayaat_case_studies.slug,selected_choice_id:p.selected_choice_id,is_completed:p.is_completed}));
+  const cloudSlugs = new Set(state.progress.map(record => record.case_slug));
+  for (const item of curriculumCases) {
+    if (cloudSlugs.has(item.slug)) continue;
+    try {
+      const saved = JSON.parse(localStorage.getItem(`bidayaat-case-${state.user.id}-${item.slug}`) || 'null');
+      if (saved?.is_completed && item.content.choices.some(choice => choice.id === saved.selected_choice_id && choice.isCorrect)) state.progress.push(saved);
+    } catch {}
+  }
   if(!learnerResult.data){const {error}=await supabase.from('bidayaat_learner_state').insert({user_id:state.user.id});if(error)throw error}
 }
 async function loadInstitutionData() {
@@ -680,6 +639,7 @@ async function signOut() {
   Object.assign(state, {demo:false, user:null, session:null, role:null, canEditContent:false,
     profile:null, membership:null, institution:null, progress:[], learner:{}, editorCase:null, editorOpen:false, activeCase:null});
   cloudLoadedUserId = '';
+  accountProfile=null;profileDraft=null;profileLoadError='';profilePhotoVersion++;profilePhotoBusy=false;
   show(isAdminPath()?'admin':'landing', {replace: true});
 }
 async function submitAdminLogin(form) {
@@ -713,7 +673,8 @@ async function finishAdminSignIn(session) {
 
 async function submitAuth(form) {
   if (!state.passwordSignIn) return requestEmailCode(form);
-  const {email, password} = Object.fromEntries(new FormData(form));
+  const {email,password,classroom_code}=Object.fromEntries(new FormData(form));
+  if(classroom_code?.trim())sessionStorage.setItem(CLASSROOM_CODE,classroom_code.trim());else sessionStorage.removeItem(CLASSROOM_CODE);
   state.authError = '';
   try {
     if (!supabase) throw new Error('Sign-in is unavailable right now. Please try again.');
@@ -743,6 +704,8 @@ async function requestEmailCode(form) {
   feedback.classList.add('hidden');
   buttons.forEach(button => {button.disabled = true;});
   const email = field.value.trim().toLowerCase();
+  const classroomCode=form.elements.namedItem('classroom_code')?.value.trim();
+  if(classroomCode)sessionStorage.setItem(CLASSROOM_CODE,classroomCode);else sessionStorage.removeItem(CLASSROOM_CODE);
   const challenge = {email, form, screen:state.screen, options:{shouldCreateUser:false}};
   try {
     if (form.dataset.form === 'demo-signup') {
@@ -829,26 +792,15 @@ async function joinInstitution(form) {
   try{const {error}=await supabase.rpc('bidayaat_join_institution',{p_code:code});if(error)throw error;await loadCloud()}
   catch(error){state.authError=error.message||'That code could not be used. Check it with your school.';render()}
 }
-async function updateLearner(values) {
-  const learner = {...state.learner, ...values};
-  if (!state.demo) {
-    const {error} = await supabase.from('bidayaat_learner_state').upsert({user_id:state.user.id, ...learner}, {onConflict:'user_id'});
-    if (error) throw error;
-  }
-  state.learner = learner;
-  if (state.demo) saveDemo();
+async function updateLearner(values){
+ state.learner={...state.learner,...values};savePractice();
+ if(state.session&&supabase){const {familiarity,level}=state.learner;supabase.from('bidayaat_learner_state').upsert({user_id:state.user.id,familiarity,level},{onConflict:'user_id'}).then(()=>{}).catch(()=>{});}
 }
-async function markCaseComplete(caseItem,choice) {
-  const record={case_id:caseItem.id,case_slug:caseItem.slug,selected_choice_id:choice.id,is_completed:true};
-  if(state.demo){const idx=state.progress.findIndex(p=>p.case_slug===caseItem.slug);if(idx>=0)state.progress[idx]=record;else state.progress.push(record);saveDemo();return}
-  const {error}=await supabase.from('bidayaat_case_progress').upsert({user_id:state.user.id,case_id:caseItem.id,selected_choice_id:choice.id,is_completed:true,completed_at:new Date().toISOString()},{onConflict:'user_id,case_id'});
-  if(error)throw error;
-  const idx=state.progress.findIndex(p=>p.case_slug===caseItem.slug);if(idx>=0)state.progress[idx]=record;else state.progress.push(record);
+async function markCaseComplete(item,choice){
+ if(!state.session)return show('auth');
+ const record={case_slug:item.slug,selected_choice_id:choice.id,is_completed:true};const index=state.progress.findIndex(p=>p.case_slug===item.slug);if(index<0)state.progress.push(record);else state.progress[index]=record;savePractice();
 }
-function levelSave() {
-  const familiarity=Number($('#familiarity')?.value||2),level=levelFor(familiarity);
-  updateLearner({familiarity,level}).then(()=>show('path')).catch(error=>toast(error.message||'Your starting point could not be saved.'));
-}
+function levelSave(value){const familiarity=clampLevel(value||$('#familiarity')?.value||1);updateLearner({familiarity,level:levelFor(familiarity)});if(!state.session){sessionStorage.setItem(LEVEL_INTENT,String(familiarity));sessionStorage.setItem(AUTH_RETURN,JSON.stringify({view:'path'}));show('demo-signup');}else show('path');}
 function editCase(slug) {
   state.editorCase = state.cases.find(c => c.slug === slug) || null;
   state.editorOpen = Boolean(state.editorCase);
@@ -905,7 +857,14 @@ async function rotateCodes() {
 async function saveCaseProgress() {
   const item=state.activeCase,choice=(contentOf(item).choices||[]).find(x=>x.id===state.selectedChoice);if(!choice)return;
   try {
-    await markCaseComplete(item, choice);
+    if(item.classroom){
+      const ctx=state.classroomContext;
+      if(!ctx.review){const result=await classroomRequest({action:'attempt',roomId:item.classroomId,assignmentId:item.assignmentId,choiceId:choice.id},{token:ctx.preview?undefined:getClassroomToken(),preview:ctx.preview});ctx.progress[ctx.actorId+':'+item.assignmentId]=result.progress;}
+      state.caseFeedback=choice.id;
+    } else if (item.content.kind === 'historical') {
+      if (choice.isCorrect) await markCaseComplete(item, choice);
+      state.caseFeedback = choice.id;
+    } else await markCaseComplete(item, choice);
     if (state.screen !== 'case' || state.activeCase !== item) return;
     render();
     const outcome = $('#case-outcome');
@@ -932,28 +891,19 @@ app.addEventListener('click',async event=>{
       field.focus();
       return;
     }
-    if(action==='demo-student')return show('demo-name');
-    if(action==='educator-preview'){if(!state.session)loadDemo('institution_admin');return show(workspace())}
+    if(action==='demo-student'){show('landing');$('#market-preview-title')?.scrollIntoView({behavior:'smooth'});return;}
+    if(action==='create-account'){if(!state.session)ensurePractice();return show('demo-signup');}
+    if(action==='continue-onboarding'){if(!state.session)ensurePractice();state.learner.hook_choice=state.investmentCompany;return show('level');}
+    if(action==='educator-preview'){sessionStorage.setItem('bidayaat-preview-actor','teacher');state.classroomContext=null;return show('educator');}
+    if(action==='classroom-return'){return show(state.classroomContext?.preview?'educator':'classrooms');}
+    if(action==='classrooms'){state.classroomContext=null;return show('classrooms');}
     if(action==='join'){return show('join')}
     if(action==='signout'){return signOut()}
-    if(action==='hook-choice'){
-      if (state.demo && state.learner.hook_completed && state.learner.hook_choice === value) return show('reveal');
-      if (!marketSurprises[value]) return;
-      button.disabled = true;
-      try {
-        state.surpriseRound = [];
-        state.surprise = pickSurprise(value, state.surprise);
-        await updateLearner({hook_choice:value, hook_completed:true});
-        return show('reveal');
-      } finally {
-        button.disabled = false;
-      }
-    }
-    if(action==='demo-signup'){
-      const familiarity = state.learner.familiarity ?? 2;
-      await updateLearner({familiarity, level:state.learner.level ?? levelFor(familiarity)});
-      return show('demo-signup');
-    }
+    if(action==='profile')return show('profile');
+    if(action==='reload-profile'){button.disabled=true;await loadAccountProfile();profileDraft=null;if(state.screen==='profile')return profileView();return;}
+    if(action==='cancel-profile'){profileDraft=null;return show('path');}
+    if(action==='remove-profile-photo'){if(!profileDraft)return;profilePhotoVersion++;profilePhotoBusy=false;profileDraft.avatar='';$('[data-profile-avatar]').innerHTML=avatarMarkup(profileDraft);button.disabled=true;$('[data-profile-status]').textContent='Photo removed from your draft. Save changes to keep it.';return;}
+    if(action==='demo-signup')return show('demo-signup');
     if(action==='another-surprise'){
       if (!state.session || state.demo) return;
       state.surpriseRound = nextSurpriseRound(state.surpriseRound);
@@ -961,20 +911,34 @@ app.addEventListener('click',async event=>{
       $('[data-action="another-surprise"]')?.focus({preventScroll:true});
       return;
     }
+    if(action==='next-level'){return levelSave(value);}
+    if(action==='review-level'){$('.path-library')?.scrollIntoView({behavior:'smooth',block:'start'});return;}
     if(action==='save-level'){return levelSave()}
-    if(action==='change-level'){return show('level')}
+    if(action==='change-level'){
+      const name = $('#demo-signup-name');
+      if (state.demo && name) {
+        state.profile.display_name = name.value.trim();
+        saveDemo();
+      }
+      return show('level');
+    }
     if(action==='path'){return show('path')}
     if(action==='market-surprises'){
-      if (!state.session || state.role !== 'student' || !state.learner.hook_choice) return;
-      if (!state.surpriseRound.length) state.surpriseRound = nextSurpriseRound([]);
-      return show('reveal');
+      return show('market');
     }
     if(action==='open-case'){return openCase(value)}
     if(action==='choose'){
-      if(progressFor(state.activeCase.slug)?.is_completed)return;
+      if(state.activeCase.classroom?classroomRecord(state.activeCase)?.completed:progressFor(state.activeCase.slug)?.is_completed)return;
       state.selectedChoice=value;
       render();
       $('.choice[aria-pressed="true"]')?.focus({preventScroll:true});
+      return;
+    }
+    if(action==='retry-case'){
+      state.caseFeedback = '';
+      state.selectedChoice = '';
+      render();
+      $('.lesson-question')?.scrollIntoView({block:'center'});
       return;
     }
     if(action==='submit-choice'){if(!state.selectedChoice)return;return saveCaseProgress()}
@@ -992,34 +956,25 @@ app.addEventListener('click',async event=>{
     if(action==='copy-code'){const code=state.codes.find(c=>c.target_role===value)?.code;if(code)await navigator.clipboard.writeText(code);toast(code?'Invite code copied.':'No code available.');return}
   } catch(error) { console.error(error);toast(error.message||'That action could not be completed.'); }
 });
-bindMarketChartEvents(app);
 app.addEventListener('submit',event=>{
   const form=event.target.closest('[data-form]');if(!form)return;event.preventDefault();
-  if (state.session && ['demo-name', 'demo-signup'].includes(form.dataset.form)) return show(workspace(), {replace:true});
-  if(form.dataset.form==='demo-name'){
-    const field = form.elements.namedItem('name');
-    const name = field.value.trim();
-    if (!name) {
-      field.setCustomValidity('Enter your name to continue.');
-      field.reportValidity();
-      return;
-    }
-    loadDemo('student', name);
-    return show('hook');
-  }
+  if (state.session && form.dataset.form === 'demo-signup') return show(workspace(), {replace:true});
   if(form.dataset.form==='demo-signup')return requestEmailCode(form);
   if(form.dataset.form==='admin')return state.passwordSignIn ? submitAdminLogin(form) : requestEmailCode(form);
   if(form.dataset.form==='auth')return submitAuth(form);
   if(form.dataset.form==='email-code')return submitEmailCode(form, event.submitter?.value==='resend');
+  if(form.dataset.form==='profile')return saveAccountProfile(form);
   if(form.dataset.form==='join')return joinInstitution(form);
   if(form.dataset.form==='case'){try{return makeRichCase(form)}catch(error){toast(error.message||'Check the case details and try again.')}}
 });
-app.addEventListener('input',event=>{
-  if(event.target.id==='demo-name')event.target.setCustomValidity('');
-  if(event.target.id==='familiarity'){
-    const value=Number(event.target.value),level=levelFor(value);const label=$('#slider-value');if(label)label.textContent=value;
-    document.querySelectorAll('.level-band').forEach(el=>el.classList.toggle('active',el.dataset.level===level));
-  }
+app.addEventListener('input',event=>{if(event.target.id==='familiarity')selectLevel(event.target.value);if(profileDraft&&event.target.closest('[data-form="profile"]')&&event.target.name)profileDraft[event.target.name]=event.target.value;});
+app.addEventListener('change',async event=>{
+ if(event.target.id!=='profile-photo'||!event.target.files[0])return;
+ const draft=profileDraft,version=++profilePhotoVersion;profilePhotoBusy=true;
+ const status=$('[data-profile-status]');status.textContent='Preparing your photo…';
+ try{const avatar=await prepareProfilePhoto(event.target.files[0]);if(profileDraft!==draft||profilePhotoVersion!==version)return;draft.avatar=avatar;$('[data-profile-avatar]').innerHTML=avatarMarkup(draft);$('[data-action="remove-profile-photo"]').disabled=false;status.textContent='Photo ready. Save changes to keep it.';}
+ catch(error){if(profileDraft===draft&&profilePhotoVersion===version)status.textContent=error.message;}
+ finally{if(profilePhotoVersion===version)profilePhotoBusy=false;event.target.value='';}
 });
 
 window.addEventListener('popstate', () => {
@@ -1054,7 +1009,7 @@ async function init() {
     } catch (error) {
       state.authError = error.message || 'Your account could not be loaded.';
       console.error('Bidayaat connection unavailable:', state.authError);
-      if (state.session) return show('join', {replace: true});
+      if (state.session) return show('classrooms', {replace: true});
     }
     supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'INITIAL_SESSION') return;
@@ -1063,10 +1018,10 @@ async function init() {
       if (state.session) {
         setTimeout(() => loadCloud(Boolean(emailReturn)).catch(error => {
           state.authError = error.message || 'Your account could not be loaded.';
-          show('join', {replace: true});
+          show('classrooms', {replace: true});
         }), 0);
       } else if (event === 'SIGNED_OUT' && hadSession) {
-        state.user = null;
+        state.user = null;accountProfile=null;profileDraft=null;profileLoadError='';
         state.role = null;
         state.canEditContent = false;
         state.profile = null;

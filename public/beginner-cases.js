@@ -1,0 +1,180 @@
+export const beginnerCases = [
+  {
+    slug: 'apple-stock-split', title: 'Apple split its shares. Did you get richer?', topic: 'What a share represents',
+    content: {
+      company: 'Apple', year: '2020',
+      story: 'Apple announced a four-for-one share split in July 2020. Each existing share became four shares. Imagine you owned one share worth 400 QAR just before the split. For this exercise, ignore any other price movement.',
+      prompt: 'What should you expect immediately after the split?',
+      facts: [['Real event', 'Apple announced a 4-for-1 split'], ['Practice starting holding', '1 share × 400 QAR = 400 QAR'], ['Assumption', 'Only the split changes the price']],
+      terms: [['Share', 'A small ownership stake in a company.'], ['Stock split', 'A change in the number of shares that divides the price per share proportionally.']],
+      visual: {title: 'Your total holding', unit: 'QAR · practice example', labels: ['Before split', 'After split'], values: [400, 400]},
+      calculation: 'Before → 1 × 400 = 400 QAR. After → 4 × 100 = 400 QAR.',
+      lesson: 'A split changes how your ownership is divided. The split itself adds no value to the whole holding.',
+      choices: [
+        {id: 'four-times-richer', title: 'Four shares worth 400 QAR each', detail: 'My holding becomes worth 1,600 QAR.', isCorrect: false, explanation: 'This counts the extra shares while keeping the old price. The price per share adjusts for the split, so multiplying the number of shares alone overstates your wealth.'},
+        {id: 'same-holding', title: 'Four shares worth about 100 QAR each', detail: 'My total holding stays worth 400 QAR.', isCorrect: true, explanation: 'You now own four smaller pieces of the same company. Four shares at 100 QAR have the same total value as one at 400 QAR, under the exercise assumption.'},
+      ],
+      sources: [{label: 'Apple · July 2020 results and split announcement', url: 'https://www.apple.com/newsroom/2020/07/apple-reports-third-quarter-results/'}],
+    },
+  },
+  {
+    slug: 'enron-diversification', title: 'One company, too much risk', topic: 'Diversification',
+    content: {
+      company: 'Enron', year: '2001–2002',
+      story: 'Enron collapsed in 2001. A US government review reported that 63% of its employees’ 401(k) retirement-plan assets were in Enron shares at the end of 2000. Many workers had their jobs and a large part of their savings tied to one business. Imagine you are reviewing a similarly concentrated portfolio before any collapse.',
+      prompt: 'Which change best reduces dependence on that one company?',
+      facts: [['Reported concentration', '63% in Enron shares at end-2000'], ['Two exposures', 'Salary and savings tied to one business'], ['Your goal', 'Reduce single-company risk']],
+      terms: [['Diversification', 'Spreading investments across different companies or assets.']],
+      visual: {title: 'Enron retirement-plan assets, end-2000', unit: '% · reported allocation', labels: ['Enron shares', 'Other assets'], values: [63, 37]},
+      lesson: 'Spreading investments reduces the damage one company can cause. A diversified portfolio can still lose value when markets fall.',
+      choices: [
+        {id: 'spread', title: 'Spread savings across different businesses', detail: 'Reduce the share tied to my employer.', isCorrect: true, explanation: 'This directly addresses your goal. If one company fails, a smaller part of your savings depends on it. The Enron example also shows how employment and investment risks can overlap.'},
+        {id: 'more-employer', title: 'Buy more of my employer’s shares', detail: 'I work there, so it must be the safest choice.', isCorrect: false, explanation: 'Knowing your workplace does not remove business risk. Buying more increases the concentration you are trying to reduce and ties even more of your financial life to the same employer.'},
+      ],
+      sources: [{label: 'US GAO · retirement lessons from Enron', url: 'https://www.gao.gov/assets/a109117.html'}],
+    },
+  },
+  {
+    slug: 'zoom-check-the-ticker', title: 'The wrong Zoom', topic: 'Checking what you are buying',
+    content: {
+      company: 'Zoom Technologies', year: '2020',
+      story: 'During the pandemic, investors wanted exposure to video calls. But Zoom Technologies, which traded as ZOOM, was a different business from Zoom Video Communications, whose ticker was ZM. In March 2020, the SEC suspended trading in Zoom Technologies and explicitly raised concerns about confusion between the names.',
+      prompt: 'Before buying the video-call company, what should you do?',
+      facts: [['Zoom Technologies', 'ZOOM · a different issuer'], ['Zoom Video Communications', 'ZM · the video-call business'], ['SEC action', 'Trading suspension announced in March 2020']],
+      terms: [['Ticker', 'The short trading code used to identify a listed security.']],
+      lesson: 'Check the full legal name, ticker, exchange, and official company information before placing an order.',
+      choices: [
+        {id: 'first-result', title: 'Buy the first result called Zoom', detail: 'The familiar name is enough.', isCorrect: false, explanation: 'Similar names can refer to entirely different companies. A rising price or familiar word does not establish that you have found the business you intended to buy.'},
+        {id: 'verify', title: 'Verify the company and its ticker', detail: 'Match ZM to the official video-call business.', isCorrect: true, explanation: 'You are checking the identity of the investment before spending money. That would help you avoid the exact name-confusion problem highlighted by the SEC.'},
+      ],
+      sources: [{label: 'SEC · March 2020 Zoom Technologies suspension order', url: 'https://www.sec.gov/files/litigation/suspensions/2020/34-88477.pdf'}],
+    },
+  },
+  {
+    slug: 'gamestop-following-the-crowd', title: 'Everyone is buying. Should you?', topic: 'Hype and risk',
+    content: {
+      company: 'GameStop', year: '2021',
+      story: 'GameStop attracted intense social-media attention and dramatic price moves in January 2021. The SEC later examined the episode. Imagine a group chat tells you that buying today guarantees a profit. You would need to use money reserved for a bill due next week.',
+      prompt: 'Which decision best protects your ability to pay that bill?',
+      facts: [['Historical event', 'GameStop’s January 2021 trading surge'], ['Your money', 'Reserved for a bill next week'], ['Group-chat claim', 'A guaranteed profit']],
+      terms: [['Volatility', 'How sharply an investment’s price moves.']],
+      lesson: 'Match risk to when you need the money. Popularity and recent price rises cannot guarantee your next return.',
+      choices: [
+        {id: 'protect-bill', title: 'Keep the bill money available', detail: 'Research the investment with money I can risk.', isCorrect: true, explanation: 'Your stated priority is paying a near-term bill. Keeping that money available avoids depending on a volatile stock’s price on the exact day you need it.'},
+        {id: 'follow-chat', title: 'Use the bill money to join the rush', detail: 'So many buyers means a profit is guaranteed.', isCorrect: false, explanation: 'A crowd can push a price up and can also change direction. You could have to sell at a loss when the bill is due. The guarantee in the group chat has no evidence behind it.'},
+      ],
+      sources: [
+        {label: 'SEC · report on the January 2021 meme-stock episode', url: 'https://www.sec.gov/newsroom/press-releases/2021-212'},
+        {label: 'Investor.gov · saving and investing for your goals', url: 'https://www.investor.gov/introduction-investing/investing-basics/investment-products/stocks'},
+      ],
+    },
+  },
+  {
+    slug: 'bp-dividend-surprise', title: 'A dividend can disappear', topic: 'Dividend risk',
+    content: {
+      company: 'BP', year: '2010',
+      story: 'After the Deepwater Horizon oil spill, BP cancelled a previously declared dividend that had been scheduled for June 2010. It also said it would declare no interim dividends for the next two quarters. Imagine you were counting on that payment to cover an essential expense.',
+      prompt: 'What is the sensible lesson for planning essential spending?',
+      facts: [['What changed', 'A previously declared dividend was cancelled'], ['Company pressure', 'Oil-spill obligations'], ['Your goal', 'Cover an essential expense reliably']],
+      terms: [['Dividend', 'A payment a company may make to shareholders.']],
+      lesson: 'Dividend income depends on the company’s decisions and financial position. A past payment does not secure the next one.',
+      choices: [
+        {id: 'depend-on-history', title: 'Treat last year’s dividend as a promise', detail: 'A large company will always keep paying.', isCorrect: false, explanation: 'BP’s actual cancellation shows why that assumption fails. Even a declared payment can change under exceptional pressure, so essential spending needs a backup source of funds.'},
+        {id: 'allow-for-cut', title: 'Plan for the possibility of a cut', detail: 'Keep essential spending covered another way.', isCorrect: true, explanation: 'You are allowing for the specific risk shown in the case. The dividend may arrive, but your ability to cover an essential expense should also survive a cancellation.'},
+      ],
+      sources: [{label: 'BP · June 16, 2010 dividend decision, filed with the SEC', url: 'https://www.sec.gov/Archives/edgar/data/313807/000119163810000743/bp201006166k3.htm'}],
+    },
+  },
+  {
+    slug: 'netflix-expectations', title: 'Good news compared with what?', topic: 'Expectations and results',
+    content: {
+      company: 'Netflix', year: 'Q1 2022',
+      story: 'Netflix had forecast 2.5 million net new paid memberships for the first quarter of 2022. It instead reported a net loss of 200,000 memberships. You are reading the actual results alongside the earlier forecast. A forecast is an estimate, so the comparison matters.',
+      prompt: 'Which statement correctly describes the membership result?',
+      facts: [['Forecast net additions', '+2.5 million'], ['Actual net additions', '−0.2 million'], ['Gap versus forecast', '2.7 million below forecast']],
+      terms: [['Forecast', 'An estimate of a future result.'], ['Net additions', 'New memberships minus memberships lost.']],
+      visual: {title: 'Net paid membership additions', unit: 'millions · reported forecast and result', labels: ['Forecast', 'Actual'], values: [2.5, -.2]},
+      calculation: 'Actual − forecast = −0.2 − 2.5 = −2.7 million memberships.',
+      lesson: 'Compare a reported result with what was expected. A famous brand can still miss its own forecast.',
+      choices: [
+        {id: 'miss', title: 'Netflix fell short of its forecast', detail: 'The gap was 2.7 million memberships.', isCorrect: true, explanation: 'The company expected growth but reported a decline. Subtracting the forecast from the actual result gives a shortfall of 2.7 million memberships.'},
+        {id: 'growth', title: 'Netflix added 2.5 million memberships', detail: 'The forecast tells us what actually happened.', isCorrect: false, explanation: 'This mistakes an estimate for a result. The actual figure was a loss of 0.2 million memberships. Reading the results column separately from the forecast avoids that confusion.'},
+      ],
+      sources: [{label: 'Netflix · Q1 2022 shareholder letter', url: 'https://s22.q4cdn.com/959853165/files/doc_financials/2022/q1/FINAL-Q1-22-Shareholder-Letter.pdf'}],
+    },
+  },
+  {
+    slug: 'microsoft-sales-and-profit', title: 'Sales grew. Did profit grow too?', topic: 'Revenue and profit',
+    content: {
+      company: 'Microsoft', year: 'FY2022–FY2023',
+      story: 'Microsoft reported about $198.3 billion of revenue in fiscal 2022 and $211.9 billion in fiscal 2023. Its net income was about $72.7 billion and $72.4 billion respectively. Revenue measures sales. Net income is profit after costs and other charges.',
+      prompt: 'Which conclusion is supported by these figures?',
+      facts: [['Revenue, 2022 → 2023', '$198.3bn → $211.9bn'], ['Net income, 2022 → 2023', '$72.7bn → $72.4bn'], ['Figures', 'Rounded from Microsoft’s reported accounts']],
+      terms: [['Revenue', 'Money earned from selling goods and services before costs.'], ['Net income', 'Profit remaining after expenses and other charges.']],
+      visual: {title: 'Reported net income', unit: 'US$ billions · rounded', labels: ['FY2022', 'FY2023'], values: [72.7, 72.4]},
+      lesson: 'Revenue and profit answer different questions. Read both before deciding whether growing sales improved the bottom line.',
+      choices: [
+        {id: 'sales-equal-profit', title: 'Profit must have grown because sales grew', detail: 'Higher revenue always means higher profit.', isCorrect: false, explanation: 'The reported net-income figures contradict that claim. Costs and other charges can change, so a company can sell more while keeping less as profit.'},
+        {id: 'read-both', title: 'Sales grew while net income edged down', detail: 'I need both figures to understand the result.', isCorrect: true, explanation: 'Revenue rose by about $13.6 billion, while reported net income decreased slightly. You distinguished sales from profit instead of treating them as the same measure.'},
+      ],
+      sources: [{label: 'Microsoft · fiscal 2023 comparative income statements', url: 'https://www.microsoft.com/en-us/Investor/earnings/FY-2023-Q4/income-statements'}],
+    },
+  },
+  {
+    slug: 'vanguard-small-fees', title: 'The small fee that keeps taking a bite', topic: 'Investment costs',
+    content: {
+      company: 'Vanguard S&P 500 ETF', year: '2026 prospectus',
+      story: 'Vanguard’s S&P 500 ETF, VOO, listed annual fund operating expenses of 0.03% in its 2026 prospectus. To understand fees, compare that with a hypothetical fund charging 1% a year. For this exercise, both hold the same investments and deliver the same return before fees. Use a constant 1,000 QAR balance for a simple one-year calculation.',
+      prompt: 'Which fund leaves you paying less in annual fund expenses?',
+      facts: [['VOO expense ratio', '0.03% a year'], ['Hypothetical comparison', '1% a year'], ['Exercise assumption', 'Same investments, same before-fee return']],
+      terms: [['Expense ratio', 'Annual fund operating costs stated as a percentage of assets.']],
+      visual: {title: 'Annual fee on a constant 1,000 QAR', unit: 'QAR · simplified calculation', labels: ['0.03% fee', '1% fee'], values: [.3, 10]},
+      calculation: '1,000 × 0.0003 = 0.30 QAR. 1,000 × 0.01 = 10 QAR. Difference = 9.70 QAR.',
+      lesson: 'When the investments and before-fee returns are the same, higher fees leave you with less. Other costs and investment differences also matter in a real comparison.',
+      choices: [
+        {id: 'low-fee', title: 'The fund charging 0.03%', detail: 'About 0.30 QAR in this exercise.', isCorrect: true, explanation: 'You converted the percentage correctly. Under the stated equal-investment assumption, paying 0.30 QAR instead of 10 QAR leaves 9.70 QAR more of your money.'},
+        {id: 'high-fee', title: 'The fund charging 1%', detail: 'A higher fee must mean a better return.', isCorrect: false, explanation: 'The case explicitly gives both funds the same investments and before-fee return. Paying more cannot improve that result. The 1% fee is 10 QAR on 1,000 QAR, not 1 QAR.'},
+      ],
+      sources: [
+        {label: 'Vanguard · VOO fund information and expense ratio', url: 'https://investor.vanguard.com/investment-products/etfs/profile/voo'},
+        {label: 'SEC Investor.gov · how fees affect a portfolio', url: 'https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/investor-bulletins/updated'},
+      ],
+    },
+  },
+  {
+    slug: 'svb-size-is-not-safety', title: 'A big bank can still have big risks', topic: 'Looking beyond company size',
+    content: {
+      company: 'Silicon Valley Bank', year: '2023',
+      story: 'Silicon Valley Bank failed in March 2023. The Federal Reserve’s review identified risk-management failures, a concentrated business model, reliance on uninsured deposits, and exposure to rising interest rates. Imagine someone recommends a bank’s shares using only the argument that it is a large, well-known business.',
+      prompt: 'What should you do before treating those shares as safe?',
+      facts: [['Historical event', 'SVB failed in March 2023'], ['Risks identified in the review', 'Concentration, funding, and interest rates'], ['Claim to examine', '“A big bank must be a safe stock”']],
+      terms: [['Business concentration', 'Depending heavily on one type of customer or activity.'], ['Funding risk', 'The risk that money a business depends on becomes unavailable.']],
+      lesson: 'Size and familiarity cannot replace an examination of how a business earns money, funds itself, and manages risk.',
+      choices: [
+        {id: 'check-risk', title: 'Examine its funding and business risks', detail: 'Look beyond its size and name.', isCorrect: true, explanation: 'You are testing the claim using business evidence. The official review identified concrete vulnerabilities that the size of the bank did not remove.'},
+        {id: 'trust-size', title: 'Buy because large banks cannot fail', detail: 'The name and size are enough.', isCorrect: false, explanation: 'SVB’s failure directly contradicts that assumption. Buying shares means taking ownership risk in a business, so a familiar name is not a guarantee of safety.'},
+      ],
+      sources: [{label: 'Federal Reserve · key findings from its SVB review', url: 'https://www.federalreserve.gov/publications/2023-April-SVB-Key-Takeaways.htm'}],
+    },
+  },
+  {
+    slug: 'volkswagen-hidden-business-risk', title: 'The risk outside the showroom', topic: 'Legal and reputation risk',
+    content: {
+      company: 'Volkswagen', year: '2015',
+      story: 'In September 2015, the US Environmental Protection Agency issued a notice alleging that Volkswagen diesel vehicles used software to circumvent emissions tests. The case later led to settlements. Imagine you like the company’s cars and are deciding whether this news deserves attention when reviewing its shares.',
+      prompt: 'Which response uses the new information responsibly?',
+      facts: [['Official development', 'EPA notice in September 2015'], ['Issue', 'Software circumventing emissions tests'], ['Possible business effects', 'Legal costs, fixes, and damaged trust']],
+      terms: [['Legal risk', 'The possibility that legal problems cause costs or disrupt a business.']],
+      lesson: 'A good product experience is one piece of information. Official legal developments can change the risks and costs facing its manufacturer.',
+      choices: [
+        {id: 'ignore', title: 'Ignore it because I like the cars', detail: 'My product experience settles the investment question.', isCorrect: false, explanation: 'Your experience does not answer the legal-risk question. Ignoring an official notice leaves out information that could affect the business’s costs and reputation.'},
+        {id: 'review', title: 'Read the notice and reassess the risks', detail: 'Consider potential costs before deciding.', isCorrect: true, explanation: 'You included relevant new evidence in your decision. The task is to assess the business with the information available, rather than assume that liking the product makes every risk irrelevant.'},
+      ],
+      sources: [{label: 'US EPA · Volkswagen violations and timeline', url: 'https://www.epa.gov/vw/learn-about-volkswagen-violations'}],
+    },
+  },
+].map((item, index) => ({
+  ...item,
+  difficulty: 'beginner', order_index: index + 1, is_published: true, builtIn: true,
+  content: {...item.content, kind: 'historical', minutes: 3},
+}));

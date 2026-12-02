@@ -9,3 +9,6 @@ dist/
 .wrangler/
 
 supabase/.temp/
+
+# Local classroom records and uploads
+.data/

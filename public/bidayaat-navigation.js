@@ -1,9 +1,9 @@
-const views = new Set(['login', 'email-link', 'admin', 'demo-name', 'demo-signup', 'hook', 'reveal', 'level', 'path', 'case', 'join', 'educator', 'content']);
+const views = new Set(['profile', 'classrooms', 'investment', 'market', 'login', 'email-link', 'admin', 'demo-signup', 'reveal', 'level', 'path', 'case', 'join', 'educator', 'content']);
 
-const guestViews = new Set(['landing', 'login', 'demo-name', 'demo-signup', 'hook']);
+const guestViews = new Set(['landing', 'login', 'demo-signup', 'hook', 'investment', 'level', 'educator']);
 
 export function isGuestRoute({view, preview}) {
-  return Boolean(preview) || guestViews.has(view);
+  return guestViews.has(view);
 }
 
 export function readRoute(url) {
@@ -37,3 +37,6 @@ export function emailReturnDestination(url) {
   const hasCallback = callbackKeys.some(key => url.searchParams.has(key) || fragment.has(key));
   return hasCallback && ['reveal', 'path'].includes(view) ? view : '';
 }
+
+// Preview query parameters never unlock student practice or trading.
+export function requiresAccount(view){return ['profile','path','case','market','reveal','classrooms','join','content'].includes(view);}

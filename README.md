@@ -1,6 +1,6 @@
 # Bidayaat
 
-Bidayaat is a responsive financial learning website for schools and universities. Learners practice with fictional market cases, choose a path, and read an explanation of the outcome. The site has no live prices, real money, grades, or answer scores.
+Bidayaat teaches investing through decisions, explanations, graphs, and a QAR practice market. The opening Company A/B decision is public. An email-verified account is required for all 150 practice cases, market trading, and real classroom membership.
 
 ## Run locally
 
@@ -9,35 +9,99 @@ npm install
 npm run dev
 ```
 
-Open [http://localhost:4173](http://localhost:4173). The opening learner challenge and educator preview work without an account. Learners verify their email to unlock case studies and save progress to their account.
+Open http://127.0.0.1:4173. The dev launcher reuses an existing Bidayaat server instead of failing with EADDRINUSE. If another app occupies the port, it chooses the next available port and prints the address. Set `PORT=4180 npm run dev` to choose a different starting port.
 
-## Build for Cloudflare Pages
+For a production-style local run:
 
 ```sh
 npm run build
+npm start
 ```
 
-Next.js exports the static site to `out/`, which is configured as the Cloudflare Pages build output directory.
+The classroom API uses the Next.js Node runtime. This project no longer exports to a static `out/` directory. A static-only host cannot serve classroom requests.
 
-## Supabase-backed accounts
+## Learning flow
 
-`public/supabase-config.js` points the browser at the Bidayat Supabase project and uses its publishable key. The learning platform migration creates profiles, institutions and invites, the case library, and learner progress. It backfills profiles for existing registered Auth users. Accounts use one institution at a time. A school sees its roster and completion counts, and each learner can see their own choices.
+Try the opening decision, choose a starting point with the 1–10 slider, then create an account with your name and email and verify the emailed code. Existing users can sign in with an email code or password. Practice and market deep links require sign-in; the chosen level and intended destination are retained. Signed-in users can switch levels anytime using a single slider. Completed levels show a completion banner and a direct next-level action. Independent progress and market portfolios save in this browser per account.
 
-To apply pending migrations to a linked project, inspect the changes first:
+Prices, balances, orders, and historical stock-chart displays use QAR. The previous USD practice wallet is converted into a separate QAR save without overwriting its original. The conversion uses the QCB reference parity, 3.64 QAR per USD; conversion fees are not modelled. Original research files retain their source currency.
+
+The market has twenty parody companies, a name/symbol search, and updates prices and news each second while visible. Existing ten-stock portfolios are extended without resetting cash, holdings, or history. The original ten prices use the dated reference; the ten additional companies use fictional QAR starting prices. The latest headline updates live; readers can refresh the recent-news list without the list moving underneath them. Company names, price movements, and news belong to the practice simulation.
+
+## Classrooms
+
+Open **Classrooms** while signed in to:
+
+- Create one or more classrooms and share their invite codes.
+- Join another teacher’s classroom using its code.
+- Assign cases from any of the ten practice levels.
+- Create a case with skills, facts, a question, answer explanations, and a correct option.
+- Save cases as drafts and assign them when ready.
+- Import a case from JSON using the downloadable example.
+- Attach a PDF or text reading file, up to 2 MB.
+- Review each student’s opened, attempted, and completed assignments.
+
+A teacher can both teach their own classes and join someone else’s class as a student. Classroom membership is independent of the older institution-role system. A teacher can unassign a case; edits after students start require a new version to preserve their records.
+
+Signup and sign-in include an optional classroom-code field. After email verification or password sign-in, a supplied code joins that classroom. Students can also enter the code later on the Classrooms page. An invalid code does not prevent independent practice.
+
+## Educator preview
+
+From Sign in, choose **View educator preview**, or open `/?view=educator`.
+
+This is a working preview, with separate teacher and student identities inside a private preview session. Create a classroom, assign a case, switch to student preview, and enter the preview classroom code. Opening and completing cases requires sign-in, including in preview. Switching back shows participation. Preview classes are separate from signed-in account classes, and preview codes do not enroll real accounts.
+
+## Authentication and classroom persistence
+
+Existing Supabase email-code and password authentication is configured in `public/supabase-config.js`. The browser includes its existing access token in classroom requests. The local API verifies registered users with Supabase before accessing real classroom records. No service-role key is used.
+
+Classrooms, custom cases, attachments, membership, and classroom participation currently persist on this local server in `.data/classrooms.json`, which is excluded from Git. Writes are serialized and atomic within the server process. Classroom reads and writes enforce ownership and membership; students receive only their own participation. Preview sessions use an HTTP-only cookie and a separate data namespace.
+
+For a public deployment, use a persistent server/disk or replace the file store with a shared database. The current file store is intended for this local single-server implementation; it is not a shared database for multiple ephemeral server instances. Keep classroom records and attachments out of the public directory and repository.
+
+## Legacy content administration
+
+`/admin/` retains the earlier global case-management interface. It is separate from teacher-created classroom cases. The local demo account remains enabled only on localhost and 127.0.0.1; its edits stay separate from real student accounts. Shared legacy CMS access still requires a trusted Supabase content-admin account. Included curriculum cases are read-only in that older editor.
+
+## Verification
 
 ```sh
-supabase db push --linked --dry-run
-supabase db push --linked
+npm test
+npm run build
 ```
 
-The database checks in `supabase/tests/bidayaat_learning_platform.sql` use temporary fixtures inside a transaction that rolls back. Run them with `supabase db query --linked --file supabase/tests/bidayaat_learning_platform.sql`.
+Tests cover all 150 cases, numbered levels, historical charts, QAR conversion, bid/ask trades, news updates, classroom authorization, draft visibility, file privacy, case imports, concurrent enrollment, and participation persistence.
 
-Learners who start from the public demo enroll independently after entering their emailed verification code. Supabase verifies the codes and sends them through Resend SMTP in production. Production allows up to 30 auth emails per hour with a one-minute cooldown per address. The confirmation and magic-link email templates must both contain `{{ .Token }}`. Their shared local template is `supabase/templates/email-code.html`. For a hosted project, apply the template under both Confirm sign up and Magic Link in the Supabase Auth email templates. A trusted Supabase administrator assigns the `content_admin` role through Auth `app_metadata`. Keep service-role keys out of browser code and this repository.
+## Look ahead learning aid
 
-## Content administration
+Open Company news → Look ahead to see scheduled practice events in separate windows: the next hour, 1–3 hours ahead, or 3–5 hours ahead. One market minute takes one real second while the simulation is active. Each card shows the affected stock, countdown, scheduled rise/drop effect, explanation, current QAR price, and held shares. Review buying/selling opens an order for the learner to review; it never trades automatically. Events are saved with the portfolio, applied at their scheduled tick, and published into news afterward. Random price movement continues before and after the event; this is a scripted teaching aid rather than a real-market prediction.
 
-Open [`/admin/`](http://localhost:4173/admin/) to sign in to the case-study CMS. The local demo account is `admin@bidayaat.local` with password `BidayaatDemo!2026`. It is enabled only on `localhost` and `127.0.0.1`; its case edits are saved separately in this browser and never reach Supabase or student accounts.
+## Evolving market stories
 
-For shared content, sign in with a Supabase Auth account whose trusted `app_metadata.role` is `content_admin`. The admin panel accepts an emailed one-time code or an existing account password. There is no public admin sign-up or browser-side role assignment. Assign the role from a trusted Supabase administrator workflow. The `bidayaat_case_studies` table and its row-level security policies must be applied before shared case editing will work.
+The market generates company-specific announcements, project follow-ups, completions, changing market regimes, and sector leadership. Its narrative memory avoids recently used headlines and recently featured companies. New planned events use varied intervals, direction sequences, and impact sizes. Revealed events remain fixed; migration keeps older promised events and the existing portfolio intact. The generator state is persisted, so reloading continues the story instead of rerolling it. The story grammar has a large combination space and bounded repeat avoidance; it does not claim that identical concepts can never recur.
 
-Select **Upload case study** to open the case form. Enter the overview, fictional companies and chart values, learning facts, student choices, and outcome explanations, then save as a draft. Review and publish a case to make it available to students; learner case lists read published rows only.
+## Trading conditions and reset
+
+Trading conditions default to Automatic and evolve over time. The selector can hold Balanced market, Rising market, Falling market, or High volatility until changed. These control the wider trend; individual company news and scheduled events can still move against it. The selection persists per account’s browser portfolio.
+
+Reset market starts a new simulation with exactly 10,000 QAR, no holdings or trades, zero P/L, fresh prices/news/future events, Day 1, and Automatic conditions. The confirmation explains the scope. The previous market is retained for Undo reset, including after reload; the next reset replaces that backup. Lessons and classrooms are unaffected. Older USD-converted wallets are retained until their owner chooses to reset.
+
+## Legal pages and shared footer
+
+Every page includes Terms and conditions and Privacy policy links, opening separate tabs so an in-progress sign-in form is preserved. Public static pages are `/terms/` and `/privacy/`; neither requires an account. The policies describe virtual balances with no cash value or debt, educational limitations, classroom visibility, provider/browser/server storage, reset backups, privacy rights, and children’s consent requirements. They preserve mandatory legal rights instead of promising immunity from lawsuits.
+
+These are dated local-preview drafts. Before public launch, supply the operator’s actual legal name/address/contact, a working privacy request channel, required student/guardian arrangements, and qualified Qatar legal review. No contact address, consent mechanism, deletion automation, or compliance certification has been invented. The drafts describe current implementation limits rather than claiming those missing processes already exist.
+
+
+## Expanded syllabus and profiles
+
+Each level now has 15 cases in three modules (150 total). The level slider shows the key skills for the selected level. Module summaries keep the longer course readable; the module containing the next unfinished case opens automatically. Five applied decision labs were added to each level without changing the original 100 case identifiers or their completion records. Full syllabus: [docs/SYLLABUS.md](docs/SYLLABUS.md).
+
+Click your name/avatar in the header to open **Your profile**. Edit your full name, optional organisation, location and bio; upload, replace or remove a photo; then Save changes. Cancel discards the draft. The verified sign-in email is read-only. Sign out stays beside the profile button.
+
+`/api/profile` verifies the current Supabase session before each read/write. It derives the account ID from the verified provider response, never a submitted ID. Profile details/photos persist in `.data/profiles/`, outside public files and Git, with atomic writes and private no-store responses. Names are used in classrooms; the photo, bio, organisation and location are not included in classroom responses. Photos are cropped/resized to 256×256 JPEG in the browser, with format/size validation on the server. Images are not put in auth tokens. Public deployment requires durable private server storage (or a shared database/object store), as with classrooms.
+
+
+## Appearance and profile phone
+
+A moon/sun switch beside the account controls toggles light/dark appearance; the footer has no theme switch. Light is the default; the choice persists in this browser and synchronises between tabs. Both modes retain the fixed grid, and dark mode uses the supplied logo. All routes, including Terms/Privacy, share the same tokens. The compact optional phone field pairs a scrollable country-code selector with a national number. The server validates the combined international number and stores the country selection privately. Classroom Refresh immediately clears existing notices and completes silently; other success notices clear after 3.5 seconds. Routine polling does not extend their lifetime. The header stays fixed while the footer scrolls normally at the end of the document.

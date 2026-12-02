@@ -1,20 +1,23 @@
 import './globals.css';
 import './workspace.css';
+import './learning.css';
+import './theme.css';
 
 export const metadata = {
-  title: 'Bidayaat — Learn by deciding',
-  description: 'Practice financial decisions through fictional market stories with Bidayaat.',
+  title: 'Bidayaat - THE MARKET, YOUR CLASSROOM',
+  description: 'Learn investing through real-world case studies, clear explanations, and a virtual practice market.',
 };
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
+        <script src="/theme.js" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,500&display=swap" rel="stylesheet" />
+        <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
       </head>
-      <body>{children}</body>
+      <body>{children}<footer className="site-footer"><div className="container"><p>Bidayaat <span>- THE MARKET, YOUR CLASSROOM</span></p><nav aria-label="Legal information"><a href="/terms/" target="_blank" rel="noopener noreferrer">Terms and conditions</a><a href="/privacy/" target="_blank" rel="noopener noreferrer">Privacy policy</a></nav><small>Practice money is virtual and has no cash value.</small></div></footer></body>
     </html>
   );
 }

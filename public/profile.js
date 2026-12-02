@@ -1,0 +1,27 @@
+import {countryCodes,splitPhone} from './country-codes.js';
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+export function safeAvatar(value){return typeof value==='string'&&value.length<=125000&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value)?value:'';}
+export function avatarMarkup(profile,className='profile-avatar'){
+ const name=profile?.full_name||profile?.display_name||'Learner',photo=safeAvatar(profile?.avatar);
+ return `<span class="${className}" aria-hidden="true">${photo?`<img src="${photo}" alt="" width="256" height="256">`:esc(name.trim().split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase())}</span>`;
+}
+export async function profileRequest(token,input){
+ const response=await fetch('/api/profile',{method:input?'PUT':'GET',headers:{Authorization:'Bearer '+token,...(input?{'Content-Type':'application/json'}:{})},...(input?{body:JSON.stringify(input)}:{}),cache:'no-store'});
+ const result=await response.json();if(!response.ok)throw new Error(result.error||'Your profile could not be loaded.');return result;
+}
+export function renderProfile(profile,email){
+ const phone=splitPhone(profile.phone,profile.phone_country);
+ const field=(key,label,max,autocomplete='off')=>`<div class="field"><label for="profile-${key}">${label}</label><input id="profile-${key}" name="${key}" maxlength="${max}" autocomplete="${autocomplete}" value="${esc(profile[key])}" ${key==='full_name'?'required':''}></div>`;
+ return `<section class="container profile-page"><header class="learn-head"><div><p class="eyebrow">Your account</p><h1>Your profile</h1><p>A few details to make Bidayaat feel like yours.</p></div><button class="btn btn-outline" data-action="path">Back to learning</button></header><form class="panel profile-card" data-form="profile"><section class="profile-photo-section"><div data-profile-avatar>${avatarMarkup(profile)}</div><div><h2>Profile photo</h2><p>JPG, PNG or WebP, up to 5 MB. We resize it and remove image metadata.</p><div class="profile-photo-actions"><label class="btn btn-outline" for="profile-photo">Choose photo</label><input class="profile-photo-input" id="profile-photo" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="profile-photo-help"><button class="btn btn-quiet" type="button" data-action="remove-profile-photo" ${profile.avatar?'':'disabled'}>Remove photo</button></div><small id="profile-photo-help">Your photo is private to your account in this preview.</small></div></section><div class="profile-fields">${field('full_name','Full name',100,'name')}<div class="field"><label for="profile-email">Sign-in email</label><input id="profile-email" type="email" value="${esc(email)}" readonly aria-describedby="profile-email-help"><small id="profile-email-help">Your verified email is managed by your sign-in account.</small></div><div class="field profile-phone-field"><label for="profile-phone">Phone number (optional)</label><div class="phone-input-group"><select id="profile-phone-country" name="phone_country" aria-label="Country calling code" autocomplete="tel-country-code">${countryCodes.map(c=>`<option value="${c.country}" ${phone.country===c.country?'selected':''}>${esc(c.name)} ${c.code}</option>`).join('')}</select><input id="profile-phone" name="phone_number" type="tel" autocomplete="tel-national" maxlength="20" placeholder="Phone number" value="${esc(phone.number)}" aria-describedby="profile-phone-help"></div><small id="profile-phone-help">Choose your country code, then enter the number without that code. Your number stays private.</small></div>${field('organisation','School or organisation (optional)',100,'organization')}${field('location','City / country (optional)',80)}<div class="field profile-bio"><label for="profile-bio">About you (optional)</label><textarea id="profile-bio" name="bio" maxlength="240" rows="3" placeholder="What would you like to learn?">${esc(profile.bio)}</textarea><small>Up to 240 characters. Keep sensitive information out of your bio.</small></div></div><footer class="profile-form-footer"><p class="profile-status" role="status" aria-live="polite" data-profile-status>Your optional details stay private. Classrooms use your name for participation.</p><div><button class="btn btn-outline" type="button" data-action="cancel-profile">Cancel</button><button class="btn btn-primary" type="submit">Save changes</button></div></footer></form></section>`;
+}
+export async function prepareProfilePhoto(file){
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Choose a JPG, PNG or WebP photo.');
+ if(file.size>5*1024*1024)throw new Error('Choose a photo smaller than 5 MB.');
+ let image;try{image=await createImageBitmap(file);}catch{throw new Error('This photo could not be opened. Try another image.');}
+ try{
+  if(image.width*image.height>24000000)throw new Error('Choose a photo under 24 megapixels.');
+  const canvas=document.createElement('canvas');canvas.width=256;canvas.height=256;const context=canvas.getContext('2d');
+  context.fillStyle='#fff';context.fillRect(0,0,256,256);const side=Math.min(image.width,image.height);context.drawImage(image,(image.width-side)/2,(image.height-side)/2,side,side,0,0,256,256);
+  const result=canvas.toDataURL('image/jpeg',.78);if(result.length>120000)throw new Error('Try a simpler or smaller photo.');return result;
+ }finally{image.close();}
+}

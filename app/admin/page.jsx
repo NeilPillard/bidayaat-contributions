@@ -8,7 +8,7 @@ export const metadata = {
 export default function AdminPage() {
   return (
     <>
-      <div id="app" aria-live="polite">
+      <div id="app">
         <main className="app-loading">Bidayaat admin is loading…</main>
       </div>
       <Script src="/bidayaat-app.js" type="module" strategy="afterInteractive" />
