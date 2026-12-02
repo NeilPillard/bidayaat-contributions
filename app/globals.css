@@ -437,7 +437,7 @@ main h1, main h2, .eyebrow, .content-row, .learner-table, .choice, .rail-item, .
     display: grid;
     height: auto;
     min-height: 64px;
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto;
   }
   .topbar .topnav {
     display: flex;
@@ -471,7 +471,7 @@ main h1, main h2, .eyebrow, .content-row, .learner-table, .choice, .rail-item, .
   .hook-heading { margin-bottom: 22px; }
   .story-reveal { min-height: calc(100svh - 110px); }
   .stat small, .learner-table th, .field label { font-size: 13px; }
-  .topbar .brand { width: 93px; height: 41px; }
+  .topbar .brand { width: 93px; max-width: 100%; height: 41px; }
   .market-preview-foot { align-items: flex-start; flex-direction: column; }
 }
 
