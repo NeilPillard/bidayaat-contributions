@@ -5,9 +5,34 @@ import path from 'node:path';
 import {classroomCommand,withClassroomStore,ClassroomError} from '../../../lib/classrooms-store.mjs';
 import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from '../../../public/supabase-config.js';
 import {readProfile,profileDirectory} from '../../../lib/profile-store.mjs';
+import {cloudflareStore} from '../../../lib/cloudflare-store.mjs';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 const cache=new Map();
+const MAX_COMMAND_BYTES=3100000;
+
+async function readCommand(request){
+ if(Number(request.headers.get('content-length')||0)>MAX_COMMAND_BYTES)throw new ClassroomError('The upload is too large.',413);
+ if(!request.body)throw new ClassroomError('Enter a valid classroom request.');
+ const chunks=[];let length=0;
+ for await(const chunk of request.body){
+  length+=chunk.byteLength;
+  if(length>MAX_COMMAND_BYTES)throw new ClassroomError('The upload is too large.',413);
+  chunks.push(Buffer.from(chunk));
+ }
+ try{return JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{throw new ClassroomError('Enter a valid classroom request.');}
+}
+
+async function runCommand(actor,command){
+ const store=cloudflareStore();
+ if(store){
+  const {result,error}=await store.getByName(`classrooms:${actor.space}`).runClassroomCommand(actor,command);
+  if(error)throw new ClassroomError(error.message,error.status);
+  return result;
+ }
+ const file=process.env.BIDAYAAT_CLASSROOM_FILE||path.join(process.cwd(),'.data','classrooms.json');
+ return withClassroomStore(file,db=>classroomCommand(db,actor,command));
+}
 async function identity(request,preview){
  const bearer=request.headers.get('authorization');
  let account;
@@ -29,15 +54,11 @@ async function identity(request,preview){
 }
 async function handle(request){
  try{
-  if(request.method==='POST'){
-   if(!hasSameRequestOrigin(request))throw new ClassroomError('Use the classroom form on this website.',403);
-   if(Number(request.headers.get('content-length')||0)>3100000)throw new ClassroomError('The upload is too large.',413);
-  }
-  const command=request.method==='GET'?{action:'list'}:await request.json();
+  if(request.method==='POST'&&!hasSameRequestOrigin(request))throw new ClassroomError('Use the classroom form on this website.',403);
   const {actor,cookie,authenticated}=await identity(request,request.nextUrl.searchParams.get('preview'));
+  const command=request.method==='GET'?{action:'list'}:await readCommand(request);
   if(['start','attempt'].includes(command.action)&&!authenticated)throw new ClassroomError('Sign in to practice this case.',401);
-  const file=process.env.BIDAYAAT_CLASSROOM_FILE||path.join(process.cwd(),'.data','classrooms.json');
-  const result=await withClassroomStore(file,db=>classroomCommand(db,actor,command));
+  const result=await runCommand(actor,command);
   // File content is never included in ordinary classroom responses.
   if(result.attachment){const a=result.attachment;const response=new NextResponse(Buffer.from(a.data,'base64'),{headers:{'Content-Type':a.type,'Content-Disposition':`attachment; filename="${a.name.replace(/[^a-zA-Z0-9._-]/g,'_')}"`,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});return response;}
   const response=NextResponse.json(result,{headers:{'Cache-Control':'private, no-store'}});

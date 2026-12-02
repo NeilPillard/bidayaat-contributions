@@ -1,0 +1,48 @@
+import { DurableObject } from 'cloudflare:workers';
+import { Buffer } from 'node:buffer';
+import handler from './.open-next/worker.js';
+import { classroomCommand, ClassroomError } from './lib/classrooms-store.mjs';
+
+export default handler;
+
+const CHUNK_BYTES = 512 * 1024;
+
+export class BidayaatData extends DurableObject {
+  readProfile() {
+    return this.ctx.storage.kv.get('profile') ?? null;
+  }
+
+  saveProfile(profile) {
+    this.ctx.storage.kv.put('profile', profile);
+  }
+
+  runClassroomCommand(actor, command) {
+    const storage = this.ctx.storage;
+    const sql = storage.sql;
+    sql.exec('CREATE TABLE IF NOT EXISTS classroom_data (position INTEGER PRIMARY KEY, data BLOB NOT NULL)');
+
+    try {
+      return storage.transactionSync(() => {
+        const chunks = sql.exec('SELECT data FROM classroom_data ORDER BY position').toArray();
+        const previous = chunks.length
+          ? Buffer.concat(chunks.map(({ data }) => Buffer.from(data))).toString('utf8')
+          : '{"version":1,"rooms":[]}';
+        const db = JSON.parse(previous);
+        const result = classroomCommand(db, actor, command);
+        const updated = JSON.stringify(db);
+        if (updated !== previous) {
+          // A classroom can contain multiple attachments, so bound each SQLite row independently.
+          const bytes = new TextEncoder().encode(updated);
+          sql.exec('DELETE FROM classroom_data');
+          for (let offset = 0; offset < bytes.length; offset += CHUNK_BYTES) {
+            sql.exec('INSERT INTO classroom_data VALUES (?, ?)', offset, bytes.slice(offset, offset + CHUNK_BYTES).buffer);
+          }
+        }
+        return { result };
+      });
+    } catch (error) {
+      if (error instanceof ClassroomError) return { error: { message: error.message, status: error.status } };
+      throw error;
+    }
+  }
+}

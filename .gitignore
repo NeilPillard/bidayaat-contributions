@@ -4,6 +4,8 @@
 
 node_modules/
 .next/
+.open-next/
+.dev.vars*
 out/
 dist/
 .wrangler/

@@ -18,7 +18,11 @@ npm run build
 npm start
 ```
 
-The classroom API uses the Next.js Node runtime. This project no longer exports to a static `out/` directory. A static-only host cannot serve classroom requests.
+The classroom and profile APIs use the Next.js Node runtime. For a local Cloudflare preview, run `npx opennextjs-cloudflare build` followed by `npx wrangler dev`.
+
+## Deploy to Cloudflare
+
+Run `npm run deploy:cloudflare` with Wrangler authenticated to the Bidayaat Cloudflare account. OpenNext packages the site and API routes into the `bidayaat` Worker serving `https://bidayaat.qa`. The `BIDAYAAT_DATA` binding stores real classroom data, isolated preview classrooms, and profiles in SQLite-backed Durable Objects. Local `.data/` files stay on the local server.
 
 ## Learning flow
 
@@ -55,9 +59,7 @@ This is a working preview, with separate teacher and student identities inside a
 
 Existing Supabase email-code and password authentication is configured in `public/supabase-config.js`. The browser includes its existing access token in classroom requests. The local API verifies registered users with Supabase before accessing real classroom records. No service-role key is used.
 
-Classrooms, custom cases, attachments, membership, and classroom participation currently persist on this local server in `.data/classrooms.json`, which is excluded from Git. Writes are serialized and atomic within the server process. Classroom reads and writes enforce ownership and membership; students receive only their own participation. Preview sessions use an HTTP-only cookie and a separate data namespace.
-
-For a public deployment, use a persistent server/disk or replace the file store with a shared database. The current file store is intended for this local single-server implementation; it is not a shared database for multiple ephemeral server instances. Keep classroom records and attachments out of the public directory and repository.
+With the local Next.js server, classrooms, custom cases, attachments, membership, and classroom participation persist in `.data/classrooms.json`, which is excluded from Git. The Cloudflare Worker persists them in Durable Objects. Writes are serialized and atomic. Classroom reads and writes enforce ownership and membership, and students receive only their own participation. Preview sessions use an HTTP-only cookie and a separate data namespace.
 
 ## Legacy content administration
 
@@ -99,7 +101,7 @@ Each level now has 15 cases in three modules (150 total). The level slider shows
 
 Click your name/avatar in the header to open **Your profile**. Edit your full name, optional organisation, location and bio; upload, replace or remove a photo; then Save changes. Cancel discards the draft. The verified sign-in email is read-only. Sign out stays beside the profile button.
 
-`/api/profile` verifies the current Supabase session before each read/write. It derives the account ID from the verified provider response, never a submitted ID. Profile details/photos persist in `.data/profiles/`, outside public files and Git, with atomic writes and private no-store responses. Names are used in classrooms; the photo, bio, organisation and location are not included in classroom responses. Photos are cropped/resized to 256×256 JPEG in the browser, with format/size validation on the server. Images are not put in auth tokens. Public deployment requires durable private server storage (or a shared database/object store), as with classrooms.
+`/api/profile` verifies the current Supabase session before each read/write and derives the account ID from the verified provider response. Profile details and photos persist locally in `.data/profiles/` or in a per-account Durable Object on Cloudflare, with atomic writes and private no-store responses. Names are used in classrooms. Photos, bios, organisations and locations stay in profiles. Photos are cropped and resized to 256×256 JPEG in the browser, with format and size validation on the server.
 
 
 ## Appearance and profile phone
