@@ -47,12 +47,14 @@ test('email returns preserve a safe destination and clean up authentication para
   assert.equal(routeURL('https://bidayaat.example/?view=email-link&item=reveal&code=test', {view:'reveal'}).search, '?view=reveal');
 });
 
-test('account gates cover practice, trading, classrooms and preview bypasses', () => {
- for(const view of ['profile','path','case','market','reveal','classrooms','join','content']){
+test('classroom links are public while practice and account features remain gated', () => {
+ for(const view of ['profile','path','case','market','reveal','content']){
   assert.equal(requiresAccount(view),true);
   assert.equal(isGuestRoute({view,preview:'student'}),false);
  }
- for(const view of ['landing','investment','level','demo-signup','login','educator']){
+ assert.equal(requiresAccount('classrooms'),false);
+ assert.equal(requiresAccount('join'),false);
+ for(const view of ['landing','investment','level','demo-signup','login','educator','classrooms']){
   assert.equal(requiresAccount(view),false);
   assert.equal(isGuestRoute({view}),true);
  }

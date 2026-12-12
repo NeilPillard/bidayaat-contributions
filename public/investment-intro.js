@@ -1,4 +1,4 @@
-export const INVESTMENT_INTRO_DURATION=7600;
+export const INVESTMENT_INTRO_DURATION=2400;
 export function investmentIntroFrame(elapsed,company='a'){
  const time=Math.min(1,Math.max(0,elapsed/INVESTMENT_INTRO_DURATION));
  // Monotone cubic Hermite curves share their boundary velocities.
