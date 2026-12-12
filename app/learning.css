@@ -416,6 +416,18 @@
 .classroom-toolbar, .classroom-section-heading, .classroom-room-summary { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .classroom-toolbar { margin: 12px 0 26px; }
 .classroom-overview-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 22px; }
+.classroom-start-actions { margin: 12px 0 32px; }
+.classroom-action-card { min-height: 190px; }
+.classroom-existing { margin-top: 8px; }
+.classroom-existing .classroom-section-heading { margin-bottom: 12px; }
+.classroom-existing .classroom-section-heading span { color: var(--muted); font-size: 12px; }
+.classroom-room-list { grid-template-columns: 1fr; gap: 12px; }
+.classroom-room-item { display: grid; grid-template-columns: 1fr; gap: 8px; padding: 8px 18px 14px; border-radius: 20px; }
+.classroom-room-list .classroom-room-card { width: 100%; padding: 14px 8px 10px; border: 0; border-radius: 12px; background: transparent; box-shadow: none; }
+.classroom-room-list .classroom-room-card h2 { margin: 5px 0; font-size: 18px; }
+.classroom-room-list .classroom-card-link { margin-top: 12px; }
+.classroom-delete { justify-self: end; display: inline-flex; align-items: center; gap: 7px; border: 1px solid #f0caca; background: #fff7f7; color: #a52b2b; }
+.classroom-delete:hover { background: #ffeded; border-color: #e6aaaa; }
 .classroom-room-card { text-align: left; cursor: pointer; padding: 28px; transition: transform .18s, box-shadow .18s; font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 26px; }
 .classroom-room-card:hover { transform: translateY(-3px); box-shadow: 0 16px 36px rgb(22 29 40 / 9%); }
 .classroom-room-card h2 { margin: 12px 0; font-size: 23px; }
@@ -433,6 +445,7 @@
 .classroom-back { margin: 0 0 10px; }
 @media(max-width: 640px) {
  .classroom-overview-grid { grid-template-columns: 1fr; }
+ .classroom-room-item .classroom-delete { justify-self: end; }
  .classroom-toolbar, .classroom-room-summary { flex-direction: column; align-items: stretch; }
  .classroom-refined .classroom-code { padding-top: 18px; border-top: 1px solid #eceef0; }
  .classroom-refined .classroom-heading h1 { overflow-wrap: anywhere; }

@@ -24,7 +24,7 @@ async function readCommand(request){
 }
 
 async function runCommand(actor,command){
- const store=cloudflareStore();
+ const store=await cloudflareStore();
  if(store){
   const {result,error}=await store.getByName(`classrooms:${actor.space}`).runClassroomCommand(actor,command);
   if(error)throw new ClassroomError(error.message,error.status);
@@ -33,7 +33,7 @@ async function runCommand(actor,command){
  const file=process.env.BIDAYAAT_CLASSROOM_FILE||path.join(process.cwd(),'.data','classrooms.json');
  return withClassroomStore(file,db=>classroomCommand(db,actor,command));
 }
-async function identity(request,preview){
+async function identity(request,preview,command){
  const bearer=request.headers.get('authorization');
  let account;
  if(bearer?.startsWith('Bearer ')){
@@ -47,6 +47,14 @@ async function identity(request,preview){
   account=user;
   if(!['teacher','student'].includes(preview)){const profile=await readProfile(profileDirectory(),user.id);return{actor:{id:user.id,name:profile?.full_name||user.name,space:'accounts'},authenticated:true};}
  }
+ if(!['teacher','student'].includes(preview)){
+  const existing=request.cookies.get('bidayaat-classroom-guest')?.value;
+  if(existing&&/^[a-f0-9]{48}$/.test(existing))return{actor:{id:'guest-'+createHash('sha256').update(existing).digest('hex'),name:'',space:'accounts',isGuest:true},authenticated:false};
+  if(command?.action==='join'||command?.action==='list'){
+   const token=randomBytes(24).toString('hex');
+   return{actor:{id:'guest-'+createHash('sha256').update(token).digest('hex'),name:'',space:'accounts',isGuest:true},guestCookie:token,authenticated:false};
+  }
+ }
  if(!['teacher','student'].includes(preview))throw new ClassroomError('Sign in to create or join a classroom and practice cases.',401);
  const existing=request.cookies.get('bidayaat-classroom-preview')?.value;
  const token=existing&&/^[a-f0-9]{48}$/.test(existing)?existing:randomBytes(24).toString('hex');
@@ -55,14 +63,15 @@ async function identity(request,preview){
 async function handle(request){
  try{
   if(request.method==='POST'&&!hasSameRequestOrigin(request))throw new ClassroomError('Use the classroom form on this website.',403);
-  const {actor,cookie,authenticated}=await identity(request,request.nextUrl.searchParams.get('preview'));
   const command=request.method==='GET'?{action:'list'}:await readCommand(request);
+  const {actor,cookie,guestCookie,authenticated}=await identity(request,request.nextUrl.searchParams.get('preview'),command);
   if(['start','attempt'].includes(command.action)&&!authenticated)throw new ClassroomError('Sign in to practice this case.',401);
   const result=await runCommand(actor,command);
   // File content is never included in ordinary classroom responses.
   if(result.attachment){const a=result.attachment;const response=new NextResponse(Buffer.from(a.data,'base64'),{headers:{'Content-Type':a.type,'Content-Disposition':`attachment; filename="${a.name.replace(/[^a-zA-Z0-9._-]/g,'_')}"`,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});return response;}
   const response=NextResponse.json(result,{headers:{'Cache-Control':'private, no-store'}});
-  if(cookie)response.cookies.set('bidayaat-classroom-preview',cookie,{httpOnly:true,sameSite:'strict',secure:new URL(request.url).protocol==='https:',path:'/',maxAge:86400*30});return response;
+  if(cookie)response.cookies.set('bidayaat-classroom-preview',cookie,{httpOnly:true,sameSite:'strict',secure:new URL(request.url).protocol==='https:',path:'/',maxAge:86400*30});
+  if(guestCookie)response.cookies.set('bidayaat-classroom-guest',guestCookie,{httpOnly:true,sameSite:'strict',secure:new URL(request.url).protocol==='https:',path:'/',maxAge:86400*30});return response;
  }catch(error){console.error('Classroom request failed:',error instanceof ClassroomError?error.message:'service error');return NextResponse.json({error:error instanceof ClassroomError?error.message:'Classrooms could not load. Please try again.'},{status:error.status||500,headers:{'Cache-Control':'no-store'}});}
 }
 export const GET=handle;

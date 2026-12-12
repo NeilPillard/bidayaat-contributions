@@ -1,4 +1,5 @@
 import Script from 'next/script';
+import AppLoading from '../app-loading';
 
 export const metadata = {
   title: 'Admin | Bidayaat',
@@ -9,7 +10,7 @@ export default function AdminPage() {
   return (
     <>
       <div id="app">
-        <main className="app-loading">Bidayaat admin is loading…</main>
+        <AppLoading />
       </div>
       <Script src="/bidayaat-app.js" type="module" strategy="afterInteractive" />
     </>
