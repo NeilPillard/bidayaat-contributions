@@ -26,10 +26,7 @@ const AUTH_RETURN='bidayaat-auth-return';
 const LEVEL_INTENT='bidayaat-selected-level';
 const CLASSROOM_CODE='bidayaat-pending-classroom';
 const STORAGE = 'bidayaat-demo-v1';
-const ADMIN_DEMO_STORAGE = 'bidayaat-admin-demo-v1';
-const ADMIN_DEMO_SESSION = 'bidayaat-admin-demo-session';
-const ADMIN_DEMO_EMAIL = 'admin@bidayaat.local';
-const ADMIN_DEMO_PASSWORD = 'BidayaatDemo!2026';
+const TOUR_SEEN='bidayaat-onboarding-v1:';
 const PENDING = 'bidayaat-pending-signup-v2';
 const DEMO_SIGNUP = 'bidayaat-demo-signup';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -47,23 +44,76 @@ const supabaseReady = import('https://esm.sh/@supabase/supabase-js@2').then(({cr
   console.warn('Supabase client unavailable; student and educator previews remain available.', error);
 });
 
-const state = {caseFeedback:'',investmentOutcome:0,investmentCompany:'',screen:'landing',authMode:'login',passwordSignIn:false,user:null,session:null,profile:null,membership:null,institution:null,role:null,canEditContent:false,cases:withCurriculum(seedCases),progress:[],learner:{},surprise:null,surpriseRound:[],selectedChoice:'',activeCase:null,authError:'',authNotice:'',demo:false,toastTimer:0,codes:[],roster:[],editorCase:null,editorOpen:false,adminDirectory:[],adminDirectoryError:''};
+const state = {caseFeedback:'',investmentOutcome:0,investmentCompany:'',screen:'landing',authMode:'login',passwordSignIn:false,user:null,session:null,profile:null,membership:null,institution:null,role:null,canEditContent:false,cases:withCurriculum(seedCases),progress:[],learner:{},surprise:null,surpriseRound:[],selectedChoice:'',activeCase:null,authError:'',authNotice:'',demo:false,toastTimer:0,codes:[],roster:[],editorCase:null,editorOpen:false,adminDirectory:[],adminDirectoryError:'',pendingClassroomCode:''};
 let cloudLoading=false, cloudLoadedUserId='';
 let emailReturn = '';
 let emailCode = null;
 let accountProfile=null,profileDraft=null,profileLoadError='',profileDirectoryPending=false,profilePhotoVersion=0,profilePhotoBusy=false;
 
 function demoStore() { try { return JSON.parse(localStorage.getItem(STORAGE) || 'null'); } catch { return null; } }
-function adminDemoStore() { try { return JSON.parse(localStorage.getItem(ADMIN_DEMO_STORAGE) || 'null'); } catch { return null; } }
 function isAdminPath() { return location.pathname.replace(/\/+$/, '') === '/admin'; }
 function hasClassroomInvite(){const url=new URL(location.href);return url.searchParams.get('view')==='classrooms'&&Boolean(url.searchParams.get('classroom'));}
-function isLocalHost() { return ['localhost','127.0.0.1','::1'].includes(location.hostname); }
+const guidedSteps={
+  landing:[
+    {targets:['.investment-budget'],title:'Start with 100 QAR',body:'Use this virtual budget to make your first investment decision.'},
+    {targets:['.investment-chart-head'],title:'Compare the share prices',body:'Follow both companies over 30 days. Pause the chart to compare their prices on the same day.'},
+    {targets:['.investment-news-item'],title:'Choose a company',body:'Read both headlines, then select the company you would invest in to see the outcome.'},
+  ],
+  path:[
+    {targets:['.learn-head'],title:'Your learning path',body:'Choose a level to see its case studies.'},
+    {targets:['.path-feature','.path-library'],title:'Start with a case',body:'Open the next case, read the situation, choose what you would do, then review the explanation. Your decisions are for learning, not grades.'},
+    {targets:['.path-library'],title:'Browse the cases',body:'The case list is grouped into modules. Open a module to see its lessons and your completion progress.'},
+    {targets:['.path-progress'],title:'Track your progress',body:'This shows how many cases you have completed in this level. You can change your starting level at any time.'},
+  ],
+  market:[
+    {targets:['.market-pulse'],title:'Read the market snapshot',body:'Check the index and the market clock here. Conditions change as the simulation runs.'},
+    {targets:['.market-watch'],title:'Choose a company',body:'Search or select a company to see its details. All companies, prices, news, and trades here are part of a practice simulation.'},
+    {targets:['#market-trading'],title:'Explore the chart',body:'Review the company update, chart, price history, and figures. You can pause the chart and inspect individual moves.'},
+    {targets:['.market-order'],title:'Place a practice order',body:'Choose Buy or Sell, set a whole number of shares, and review the estimate before submitting. Orders use virtual QAR.'},
+    {targets:['.market-account'],title:'Keep track of your portfolio',body:'Available cash, total value, and profit or loss update as your simulated holdings change. Your balance has no real-world cash value.'},
+  ],
+  classrooms:[
+    {targets:['.live-heading'],title:'Learn together',body:'Classrooms let teachers host live quizzes and give students a place to join and play.'},
+    {targets:['.live-create-form[data-form="create"]','.live-create-grid'],title:'Create a classroom',body:'Teachers can create a room here, then share its join code or link with students.'},
+    {targets:['.live-create-form[data-form="join"]','.live-join-form'],title:'Join with a code',body:'Use a code or invite link to join. For a market competition, sign in with your student email.'},
+    {targets:['.live-existing-rooms','.live-lobby-main'],title:'Open a classroom',body:'Your rooms appear here. Open one to see who has joined, share its link, and prepare the quiz.'},
+    {targets:['.live-setup'],title:'Set up an activity',body:'Choose a live quiz or a Bidayaat Market competition. Quizzes can use existing questions or your own; market competitions let you set the market direction, interest rate, starting balance, and duration.'},
+    {targets:['.live-market-competition','.live-game','.live-leaderboard'],title:'Play and follow the scores',body:'Quiz scores reward faster correct answers. In a market competition, students trade with virtual QAR and compare portfolio values on the live leaderboard.'},
+  ],
+};
+let guidedTour=null,guidedTourWait=0,guidedTourAttempt=0;
+function tourAreaForScreen(screen){return Object.hasOwn(guidedSteps,screen)?screen:'';}
+function tourSeen(area){try{return localStorage.getItem(TOUR_SEEN+area)==='1';}catch{return false;}}
+function findTourTarget(step){for(const selector of step.targets){const target=document.querySelector(selector);if(target && target.getClientRects().length){if(target.offsetHeight>innerHeight*.42)return target.querySelector('h1,h2,h3,label,summary')||target;return target;}}return null;}
+function clearGuidedTour(markSeen=false){clearTimeout(guidedTourWait);guidedTourWait=0;guidedTourAttempt++;if(!guidedTour)return;const {area,target,layer,onKey,trigger}=guidedTour;if(markSeen){try{localStorage.setItem(TOUR_SEEN+area,'1');}catch{}}target?.classList.remove('guided-tour-target');document.body.classList.remove('guided-tour-open');app.inert=false;const footer=document.querySelector('.site-footer');if(footer)footer.inert=false;document.removeEventListener('keydown',onKey);window.removeEventListener('resize',positionGuidedTour);window.removeEventListener('scroll',positionGuidedTour,true);layer.remove();guidedTour=null;if(trigger?.isConnected)trigger.focus({preventScroll:true});}
+function positionGuidedTour() {
+  if (!guidedTour) return;
+  const {target, layer, card} = guidedTour;
+  if (!target?.isConnected) { showGuidedStep(); return; }
+  const rect = target.getBoundingClientRect();
+  const inset = 12, gap = 12;
+  const left = Math.max(0, rect.left - 4), top = Math.max(0, rect.top - 4);
+  const right = Math.min(innerWidth, rect.right + 4), bottom = Math.min(innerHeight, rect.bottom + 4);
+  const hole = layer.querySelector('.guided-tour-hole');
+  Object.assign(hole.style, {left: left+'px', top: top+'px', width: Math.max(0,right-left)+'px',
+    height: Math.max(0,bottom-top)+'px', borderRadius: 'max(var(--radius-control), '+getComputedStyle(target).borderTopLeftRadius+')'});
+  const phone = innerWidth <= 600;
+  const width = phone ? innerWidth-inset*2 : Math.min(380, innerWidth-inset*2);
+  card.style.width = width+'px';
+  const height = card.offsetHeight;
+  const below = innerHeight - bottom, above = top;
+  const preferred = phone ? (below >= height + gap || below >= above ? innerHeight-height-inset : inset) : below >= height + inset + gap || below >= above ? bottom + gap : top - height - gap;
+  card.style.top = Math.max(inset, Math.min(innerHeight-height-inset, preferred))+'px';
+  card.style.left = Math.max(inset, Math.min(innerWidth-width-inset,(left+right-width)/2))+'px';
+}
+function showGuidedStep(){if(!guidedTour)return;const {steps,area,layer}=guidedTour;let step=steps[guidedTour.index],target;while(step&&!(target=findTourTarget(step))){guidedTour.index++;step=steps[guidedTour.index];}if(!step){clearGuidedTour(true);return;}guidedTour.target?.classList.remove('guided-tour-target');guidedTour.target=target;target.classList.add('guided-tour-target');target.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});layer.querySelector('.guided-tour-count').textContent=`${guidedTour.index+1} of ${steps.length}`;layer.querySelector('.guided-tour-title').textContent=step.title;layer.querySelector('.guided-tour-copy').textContent=step.body;const previous=layer.querySelector('[data-tour="previous"]');previous.disabled=guidedTour.index===0;previous.style.visibility=previous.disabled?"hidden":"visible";layer.querySelector('[data-tour="next"]').textContent=guidedTour.index===steps.length-1?'Finish':'Next';requestAnimationFrame(positionGuidedTour);layer.querySelector('[data-tour="next"]').focus({preventScroll:true});}
+function moveGuidedTour(direction){if(!guidedTour)return;if(direction>0&&guidedTour.index===guidedTour.steps.length-1){clearGuidedTour(true);return;}guidedTour.index=Math.max(0,guidedTour.index+direction);showGuidedStep();}
+function startGuidedTour(area){const steps=guidedSteps[area]?.filter(step=>findTourTarget(step));if(!steps?.length)return;const trigger=document.activeElement;clearGuidedTour(false);const layer=document.createElement('div');layer.className='guided-tour-layer';layer.innerHTML='<div class="guided-tour-hole" aria-hidden="true"></div><section class="guided-tour-card" role="dialog" aria-modal="true" aria-labelledby="guided-tour-title"><div class="guided-tour-card-head"><span class="guided-tour-count"></span><button type="button" class="btn btn-quiet btn-small" data-tour="skip">Skip tour</button></div><h2 class="guided-tour-title" id="guided-tour-title"></h2><p class="guided-tour-copy"></p><div class="guided-tour-actions"><button type="button" class="btn btn-quiet btn-small" data-tour="previous">Back</button><button type="button" class="btn btn-primary btn-small" data-tour="next">Next</button></div></section>';
+ const onKey=event=>{if(!guidedTour)return;if(event.key==='Escape'){event.preventDefault();clearGuidedTour(true);}else if(event.key==='ArrowRight'){event.preventDefault();moveGuidedTour(1);}else if(event.key==='ArrowLeft'){event.preventDefault();moveGuidedTour(-1);}};
+ layer.addEventListener('click',event=>{const button=event.target.closest('[data-tour]');if(!button)return;if(button.dataset.tour==='skip')clearGuidedTour(true);else moveGuidedTour(button.dataset.tour==='next'?1:-1);});document.body.append(layer);document.body.classList.add('guided-tour-open');app.inert=true;const footer=document.querySelector('.site-footer');if(footer)footer.inert=true;document.addEventListener('keydown',onKey);window.addEventListener('resize',positionGuidedTour);window.addEventListener('scroll',positionGuidedTour,true);guidedTour={area,screen:state.screen,steps,index:0,target:null,layer,card:layer.querySelector('.guided-tour-card'),onKey,trigger:trigger instanceof HTMLElement&&trigger!==document.body?trigger:null};showGuidedStep();}
+function queueGuidedTour(screen,force=false){const area=tourAreaForScreen(screen);clearTimeout(guidedTourWait);if(!area){if(guidedTour&&guidedTour.screen!==screen)clearGuidedTour(false);return;}if(guidedTour)return;if(!force&&tourSeen(area))return;const attempt=++guidedTourAttempt;let tries=0;const wait=()=>{if(attempt!==guidedTourAttempt||state.screen!==screen)return;if(findTourTarget(guidedSteps[area][0])){startGuidedTour(area);return;}if(++tries<80)guidedTourWait=setTimeout(wait,150);};guidedTourWait=setTimeout(wait,180);}
 function saveDemo() {
   if (!state.demo) return;
-  if (state.role === 'content_admin') {
-    localStorage.setItem(ADMIN_DEMO_STORAGE, JSON.stringify({cases:state.cases}));
-    return;
-  }
   const learnerName = state.role === 'student' ? state.profile.display_name : demoStore()?.learnerName;
   localStorage.setItem(STORAGE, JSON.stringify({learnerName,surprise:state.surprise,role:state.role,institution:state.institution,learner:state.learner,progress:state.progress,cases:state.cases}));
 }
@@ -79,9 +129,9 @@ function header() {
   const signed=Boolean(state.session),active=state.screen==='case'?'path':state.screen;
   const name=state.profile?.display_name||'Learner';
   const admin=isAdminPath()||state.role==='content_admin';
-  const navIcons={path:'<path d="M4 5h6a3 3 0 0 1 3 3v12a4 4 0 0 0-4-2H4z"/><path d="M13 8a3 3 0 0 1 3-3h4v13h-4a4 4 0 0 0-3 2"/>','market-surprises':'<path d="M4 4v16h16M7 15l4-5 4 3 5-7"/>',classrooms:'<circle cx="9" cy="8" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M17 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 5"/>'};
-  const links=admin?`<button class="nav-link" data-action="content">Case library</button>`:[['path','Practice'],['market-surprises','Bidayaat Market'],['classrooms','Classrooms']].map(([action,label])=>`<button class="nav-link" data-action="${action}" ${active===(action==='market-surprises'?'market':action)?'aria-current="page"':''}><svg class="mobile-nav-icon" viewBox="0 0 24 24" aria-hidden="true">${navIcons[action]}</svg><span>${label}</span></button>`).join('');
-  return `<header class="topbar ${state.screen==='landing'?'landing-nav':'workspace-nav'}">${brand()}<nav class="topnav" aria-label="Main navigation">${links}</nav><div class="topbar-end">${themeToggleMarkup}${signed?`<button type="button" class="user-chip profile-trigger" data-action="profile" aria-label="Edit profile for ${esc(name)}" ${active==='profile'?'aria-current="page"':''}>${avatarMarkup(accountProfile||state.profile,'user-dot')}<span>${esc(name)}</span></button><button class="btn btn-small btn-quiet" data-action="signout">Sign out</button>`:'<button class="btn btn-small btn-quiet" data-action="login">Sign in</button><button class="btn btn-small btn-primary" data-action="demo-student" aria-label="Explore the demo"><span class="nav-demo-full">Explore the demo</span><span class="nav-demo-short" aria-hidden="true">Explore</span></button>'}</div></header>`;
+  const links=admin?'':[ ['path','Practice'],['market-surprises','Bidayaat Market'],['classrooms','Classrooms']].map(([action,label])=>`<button class="nav-link" data-action="${action}" ${active===(action==='market-surprises'?'market':action)?'aria-current="page"':''}><span>${label}</span></button>`).join('');
+  const tourArea=tourAreaForScreen(state.screen);
+  return `<header class="topbar ${state.screen==='landing'?'landing-nav':'workspace-nav'}">${brand()}<nav class="topnav" aria-label="Main navigation">${links}</nav><div class="topbar-end">${tourArea?`<button class="btn btn-small btn-quiet" data-action="start-tour" data-value="${tourArea}" aria-label="Take a tour of ${tourArea==='landing'?'the home page':tourArea==='path'?'Practice':tourArea==='market'?'Bidayaat Market':'Classrooms'}">Tour</button>`:''}${themeToggleMarkup}${signed?`${admin?`<span class="user-chip">${avatarMarkup(accountProfile||state.profile,'user-dot')}<span>${esc(name)}</span></span>`:`<button type="button" class="user-chip profile-trigger" data-action="profile" aria-label="Edit profile for ${esc(name)}" ${active==='profile'?'aria-current="page"':''}>${avatarMarkup(accountProfile||state.profile,'user-dot')}<span>${esc(name)}</span></button>`}<button class="btn btn-small btn-quiet" data-action="signout">Sign out</button>`:'<button class="btn btn-small btn-quiet" data-action="login">Sign in</button><button class="btn btn-small btn-primary" data-action="demo-student" aria-label="Explore the demo"><span class="nav-demo-full">Explore the demo</span><span class="nav-demo-short" aria-hidden="true">Explore</span></button>'}</div></header>`;
 }
 function shell(content, className='page-wrap') { app.innerHTML = `${header()}<main class="workspace ${className}">${content}</main>`; }
 function profileView(){
@@ -196,7 +246,7 @@ function authView() {
   const passwordField = emailOnly ? '' : `<div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" minlength="8" required placeholder="At least 8 characters"></div>`;
   const options = emailOnly ? '<button type="button" data-action="login-method" data-value="password">Use a password instead</button>'
     : '<button type="button" data-action="login-method" data-value="email">Use an email code instead</button>';
-  shell(`<div class="auth-shell"><aside class="auth-side"><div><div class="eyebrow">Learn by deciding</div><h1>Practice first.<br>Understand why.</h1><p>Sign in to practice the case studies, trade in Bidayaat Market, and join your classroom. Your starting point will be ready when you arrive.</p></div><div class="fine">For schools and universities</div></aside><section class="auth-panel" aria-labelledby="auth-title"><div class="form-card"><h2 id="auth-title">Welcome back</h2><p>${message}</p>${state.authError ? `<div class="form-error" role="alert">${esc(state.authError)}</div>` : ''}${state.authNotice ? `<div class="form-success" role="status">${esc(state.authNotice)}</div>` : ''}<form data-form="auth"><div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="email" required placeholder="you@example.com"></div>${passwordField}<div class="field"><label for="login-classroom-code">Classroom code (optional)</label><input id="login-classroom-code" name="classroom_code" maxlength="32" placeholder="Code from your teacher"></div><p class="form-error hidden" role="alert" data-code-error></p><button class="btn btn-primary btn-block" type="submit">${submitLabel}</button></form><div class="form-note auth-method">${options}</div><div class="form-note preview-links"><button type="button" data-action="create-account">Create account</button><button type="button" data-action="educator-preview">View educator preview</button></div></div></section></div>`);
+  shell(`<div class="auth-shell"><aside class="auth-side"><div><div class="eyebrow">Learn by deciding</div><h1>Practice first.<br>Understand why.</h1><p>Sign in to practice the case studies, trade in Bidayaat Market, and join your classroom. Your starting point will be ready when you arrive.</p></div><div class="fine">For schools and universities</div></aside><section class="auth-panel" aria-labelledby="auth-title"><div class="form-card"><h2 id="auth-title">Welcome back</h2><p>${message}</p>${state.authError ? `<div class="form-error" role="alert">${esc(state.authError)}</div>` : ''}${state.authNotice ? `<div class="form-success" role="status">${esc(state.authNotice)}</div>` : ''}<form data-form="auth"><div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="email" required placeholder="you@example.com"></div>${passwordField}<div class="field"><label for="login-classroom-code">Classroom code (optional)</label><input id="login-classroom-code" name="classroom_code" maxlength="32" value="${esc(state.pendingClassroomCode||'')}" placeholder="Code from your teacher"></div><p class="form-error hidden" role="alert" data-code-error></p><button class="btn btn-primary btn-block" type="submit">${submitLabel}</button></form><div class="form-note auth-method">${options}</div><div class="form-note preview-links"><button type="button" data-action="create-account">Create account</button><button type="button" data-action="educator-preview">View educator preview</button></div></div></section></div>`);
 }
 function refreshAuth(control) {
   const fields = ['#email', '#password', '#admin-email', '#login-classroom-code'];
@@ -276,7 +326,7 @@ function demoSignupView() {
       <div class="field"><label for="signup-password-confirm">Confirm password</label>
         <input id="signup-password-confirm" name="password_confirm" type="password" autocomplete="new-password" minlength="8" required placeholder="Enter your password again">
       </div>
-      <div class="field"><label for="signup-classroom-code">Classroom code (optional)</label><input id="signup-classroom-code" name="classroom_code" maxlength="32" placeholder="Code from your teacher"></div><p class="form-error hidden" role="alert" data-code-error></p>
+      <div class="field"><label for="signup-classroom-code">Classroom code (optional)</label><input id="signup-classroom-code" name="classroom_code" maxlength="32" value="${esc(state.pendingClassroomCode||'')}" placeholder="Code from your teacher"></div><p class="form-error hidden" role="alert" data-code-error></p>
       <button class="btn btn-primary btn-block" type="submit">Send verification code</button>
     </form><div class="form-note"><button data-action="login">Already have an account? Sign in</button><button data-action="change-level">Change starting point</button></div>
   </div></div></div></section>`);
@@ -373,7 +423,6 @@ function educatorView() {
   </div></div></section>`);
 }
 function adminAccessView() {
-  const localDemo = isLocalHost();
   const signedAs = state.session?.user?.email;
   const password = state.passwordSignIn;
   const signInForm = `<form data-form="admin" class="admin-login-form">
@@ -389,11 +438,11 @@ function adminAccessView() {
   </form>`;
   app.innerHTML = `<header class="topbar workspace-nav admin-topbar">${brand()}<a class="nav-link" href="/">Back to Bidayaat</a></header>
     <main class="workspace admin-gate"><section class="admin-gate-card">
-      <p class="eyebrow">Case study library</p><h1>${emailCode?.screen === 'admin' ? 'Check your email' : 'Admin sign in'}</h1>
-      ${signedAs && !state.canEditContent ? `<div class="form-error" role="status">${esc(signedAs)} is signed in but does not have content-admin access.</div>` : ''}
+      <p class="eyebrow">Student accounts</p><h1>${emailCode?.screen === 'admin' ? 'Check your email' : 'Admin sign in'}</h1>
+      <p>Sign in with an approved administrator account to view student details.</p>
+      ${signedAs && !state.canEditContent ? `<div class="form-error" role="status">${esc(signedAs)} is signed in but does not have administrator access. <button type="button" class="btn btn-quiet btn-small" data-action="signout">Sign out</button></div>` : ''}
       ${state.authError ? `<div class="form-error" role="alert">${esc(state.authError)}</div>` : ''}
       ${emailCode?.screen === 'admin' ? emailCodeForm() : signInForm}
-      ${localDemo ? `<aside class="admin-demo-note"><b>Local demo credentials</b><span>Email: <code>${ADMIN_DEMO_EMAIL}</code></span><span>Password: <code>${ADMIN_DEMO_PASSWORD}</code></span><small>Choose “Use a password instead” to enter the local demo. Demo cases stay in this browser.</small></aside>` : ''}
     </section></main>`;
 }
 function caseInput(label,name,value='',options={}) {
@@ -453,8 +502,8 @@ function adminUsersView(){
   const searchable=[person.full_name,person.email,person.phone,person.organisation,person.location,person.learning_level].join(' ').toLowerCase();
   return `<tr data-admin-user-row data-search="${esc(searchable)}"><td><div class="admin-user-name">${avatarMarkup({full_name:person.full_name,avatar:person.avatar},'admin-user-avatar')}<strong>${esc(person.full_name)}</strong></div></td><td><a href="mailto:${esc(person.email)}">${esc(person.email)}</a></td><td>${esc(person.phone||'—')}</td><td>${esc(person.organisation||'—')}</td><td>${esc(person.location||'—')}</td><td>${esc(levelLabel(person.learning_level||'beginner'))}</td><td>${Number(person.completed_cases)||0}</td><td>${directoryDate(person.created_at)}</td><td><details class="admin-user-details"><summary>More</summary><dl><div><dt>Last sign in</dt><dd>${directoryDate(person.last_sign_in_at)}</dd></div><div><dt>Phone country</dt><dd>${esc(person.phone_country||'—')}</dd></div><div><dt>Institutions</dt><dd>${esc(person.institutions||'—')}</dd></div><div><dt>About</dt><dd>${esc(person.bio||'—')}</dd></div></dl></details></td></tr>`;
  }).join('');
- const notice=state.adminDirectoryError?`<p class="admin-directory-error" role="status">${esc(state.adminDirectoryError)}</p>`:state.demo?'<p class="admin-directory-note">You are in the local admin preview. Sign in to the protected admin account to view registered users.</p>':'';
- shell(`<section class="staff-shell"><div class="container"><header class="staff-head"><div><div class="eyebrow">Protected admin</div><h1>Student accounts</h1><p>Account details provided by registered users. Only approved administrators can view this directory.</p></div><div class="topbar-end"><button class="btn btn-outline btn-small" data-action="content">Case library</button><a class="btn btn-outline btn-small" href="/">Open website</a></div></header>${notice}<section class="panel admin-directory"><header class="admin-directory-head"><div><h2>Registered accounts</h2><p>${people.length} ${people.length===1?'account':'accounts'}</p></div><label class="admin-directory-search" for="admin-user-search"><span>Search users</span><input id="admin-user-search" type="search" placeholder="Name, email, school, phone"></label></header><div class="admin-directory-table-wrap"><table class="admin-directory-table"><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>School / organisation</th><th>Location</th><th>Level</th><th>Cases</th><th>Joined</th><th>Details</th></tr></thead><tbody>${rows||`<tr><td colspan="9" class="admin-directory-empty">${state.adminDirectoryError?'The directory is unavailable until its database migration is applied.':'No registered accounts yet.'}</td></tr>`}</tbody></table></div></section></div></section>`);
+ const notice=state.adminDirectoryError?`<p class="admin-directory-error" role="status">${esc(state.adminDirectoryError)}</p>`:'';
+ shell(`<section class="staff-shell"><div class="container"><header class="staff-head admin-student-head"><div><h1>Student accounts</h1><p>Search and review registered student details.</p></div></header>${notice}<section class="panel admin-directory"><header class="admin-directory-head"><div><h2>All students</h2><p>${people.length} ${people.length===1?'account':'accounts'}</p></div><label class="admin-directory-search" for="admin-user-search"><span>Search students</span><input id="admin-user-search" type="search" placeholder="Name, email, school, phone"></label></header><div class="admin-directory-table-wrap"><table class="admin-directory-table"><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>School / organisation</th><th>Location</th><th>Level</th><th>Cases</th><th>Joined</th><th>Details</th></tr></thead><tbody>${rows||`<tr><td colspan="9" class="admin-directory-empty">${state.adminDirectoryError?'The student directory is unavailable until its database migration is applied.':'No student accounts yet.'}</td></tr>`}</tbody></table></div></section></div></section>`);
 }
 function joinView() {
   shell(`<section class="level-shell"><div class="container"><div class="level-box form-stage"><div class="eyebrow">Join your institution</div><h1>Enter your invite code</h1><p>Your school or university shares a code so your learning and participation stay with the right institution.</p>${state.authError?`<div class="form-error" role="alert">${esc(state.authError)}</div>`:''}<form class="demo-name-form" data-form="join"><div class="field"><label for="join-code">School or educator code</label><input id="join-code" name="join_code" required maxlength="32" aria-describedby="join-code-help" placeholder="Enter your code"><small id="join-code-help" class="fine">Ask your teacher or school administrator for a code.</small></div><button class="btn btn-primary btn-block" type="submit">Join institution</button></form></div></div></section>`);
@@ -467,11 +516,11 @@ function render() {
   disposeMarket = () => {};
   disposeLandingMarket();
   disposeLandingMarket = () => {};
-  if(!state.session&&requiresAccount(state.screen)&&!localContentPreview(state.screen)&&!(state.screen==='classrooms'&&hasClassroomInvite())){state.screen='auth';}
+  if(!state.session&&requiresAccount(state.screen)&&!(state.screen==='classrooms'&&hasClassroomInvite())){state.screen='auth';}
   if(state.screen==='landing') return landing();
   if(state.screen==='investment') return investmentView();
   if(state.screen==='admin') return adminAccessView();
-  if(state.screen==='admin-users') return adminUsersView();
+  if(state.screen==='admin-users') return state.role==='content_admin'&&state.session?adminUsersView():adminAccessView();
   if(emailCode?.screen === state.screen) return shell(`<section class="level-shell"><div class="container"><div class="level-box form-stage otp-stage"><p class="eyebrow">Email verification</p><h1>Check your email</h1>${emailCodeForm()}</div></div></section>`);
   if(state.screen==='auth') return authView();
   if(state.screen==='demo-signup') return demoSignupView();
@@ -485,15 +534,14 @@ function render() {
     return;
   }
   if(state.screen==='case') return caseView();
-  if(state.screen==='classrooms') {shell('<div id="classrooms-root"></div>');disposeClassrooms=mountLiveClassroom($('#classrooms-root'),{getToken:getClassroomToken,onSignIn:()=>show('auth')});return;}
+  if(state.screen==='classrooms') {shell('<div id="classrooms-root"></div>');disposeClassrooms=mountLiveClassroom($('#classrooms-root'),{getToken:getClassroomToken,onSignIn:code=>{state.pendingClassroomCode=code||'';if(code)sessionStorage.setItem(CLASSROOM_CODE,code);show('auth');}});return;}
   if(state.screen==='educator') {shell('<div id="classrooms-root"></div>');disposeClassrooms=mountClassrooms($('#classrooms-root'),{preview:true,getToken:getClassroomToken,onOpenCase:openClassroomCase,onSignIn:()=>show('auth'),onSignUp:()=>show('demo-signup')});return;}
   if(state.screen==='content') return contentView();
   if(state.screen==='join') return joinView();
   return landing();
 }
-function localContentPreview(screen){return screen==='content'&&isAdminPath()&&isLocalHost()&&state.demo&&state.role==='content_admin';}
 function takeAuthReturn(){let target;try{target=JSON.parse(sessionStorage.getItem(AUTH_RETURN)||'null');}catch{}sessionStorage.removeItem(AUTH_RETURN);return target&&requiresAccount(target.view)?{view:target.view,item:typeof target.item==='string'?target.item:''}:null;}
-function workspace(){return state.canEditContent&&isAdminPath()?'content':'path';}
+function workspace(){return isAdminPath()&&state.role==='content_admin'?'admin-users':state.canEditContent&&isAdminPath()?'content':'path';}
 
 function screenRoute() {
   const screen = state.screen;
@@ -506,6 +554,7 @@ function screenRoute() {
 
 function paintScreen({focus = true, transition = false} = {}) {
   render();
+  queueGuidedTour(state.screen);
   if (transition) $('main')?.classList.add('screen-enter');
   if (focus) {
     const heading = $(state.screen === 'auth' ? '#auth-title' : 'main h1');
@@ -519,7 +568,7 @@ function paintScreen({focus = true, transition = false} = {}) {
 function show(screen, {replace = false, clearClassroom = false} = {}) {
   if(state.screen==='profile'&&screen!=='profile'){profileDraft=null;profilePhotoVersion++;profilePhotoBusy=false;}
   emailCode = null;
-  if(!state.session && requiresAccount(screen)&&!localContentPreview(screen)&&!(screen==='classrooms'&&!clearClassroom&&hasClassroomInvite())){sessionStorage.setItem(AUTH_RETURN,JSON.stringify({view:screen,item:screen==='case'?state.activeCase?.slug||'':''}));screen='auth';}
+  if(!state.session && requiresAccount(screen)&&!(screen==='classrooms'&&!clearClassroom&&hasClassroomInvite())){sessionStorage.setItem(AUTH_RETURN,JSON.stringify({view:screen,item:screen==='case'?state.activeCase?.slug||'':''}));screen='auth';}
   if (state.session && ['auth','demo-signup'].includes(screen)) {
     screen = workspace();
     replace = true;
@@ -544,7 +593,7 @@ function finishEmailReturn() {
 }
 
 async function restoreLocation(initial=false){
- if(isAdminPath()){if((state.demo&&state.role==='content_admin')||(state.session&&state.canEditContent))return show('content',{replace:true});state.screen='admin';return paintScreen({focus:!initial});}
+ if(isAdminPath()){if(state.session?.user?.app_metadata?.role==='content_admin'){if(state.role!=='content_admin')await loadAdminWorkspace(state.session);return show('admin-users',{replace:true});}state.screen='admin';return paintScreen({focus:!initial});}
  const url=new URL(location.href),destination=emailReturnDestination(url)||(initial?emailReturn:'');
  if(destination){if(state.session)return finishEmailReturn();state.authMode='login';state.authError='Request a new sign-in code to continue.';return show('auth',{replace:true});}
  const route=readRoute(url);let {view,item}=route;
@@ -570,9 +619,8 @@ async function restoreLocation(initial=false){
 }
 
 function loadDemo(role, learnerName) {
-  const saved=role==='content_admin'?adminDemoStore():demoStore();
-  if(role==='content_admin'){state.adminDirectory=[];state.adminDirectoryError='';}
-  state.demo=true;state.user=null;state.session=null;state.role=role;state.canEditContent=role==='content_admin';
+  const saved=demoStore();
+  state.demo=true;state.user=null;state.session=null;state.role=role;state.canEditContent=false;
   state.surpriseRound = [];
   state.surprise = saved?.surprise ?? null;
   state.membership = null;
@@ -622,7 +670,7 @@ async function loadCloudData(){
  savePractice();
  cloudLoadedUserId=state.user.id;
  const code=sessionStorage.getItem(CLASSROOM_CODE);
- if(code){try{await classroomRequest({action:'join',code},{token:getClassroomToken()});sessionStorage.removeItem(CLASSROOM_CODE);state.pendingClassroomJoined=true;}catch(error){state.pendingClassroomError=error.message;}finally{sessionStorage.removeItem(CLASSROOM_CODE);}}
+ if(code){try{await classroomRequest({action:'join',code},{token:getClassroomToken()});sessionStorage.removeItem(CLASSROOM_CODE);state.pendingClassroomJoined=true;}catch(error){state.pendingClassroomError=error.message;}finally{sessionStorage.removeItem(CLASSROOM_CODE);state.pendingClassroomCode='';}}
 }
 async function reloadMemberships(userId) {
   const {data,error}=await supabase.from('bidayaat_institution_members').select('institution_id,role').eq('user_id',userId).order('created_at',{ascending:true});
@@ -670,29 +718,24 @@ async function loadInstitutionData() {
 }
 async function loadAdminWorkspace(session) {
   const user=session.user;
-  state.demo=false;state.session=session;state.user=user;state.role='content_admin';state.canEditContent=true;
+  state.demo=false;state.session=session;state.user=user;state.role='content_admin';state.canEditContent=false;
   state.profile={display_name:user.user_metadata?.display_name||user.email?.split('@')[0]||'Bidayaat admin'};
   state.membership=null;state.institution={name:'Bidayaat content team'};state.progress=[];state.roster=[];state.codes=[];
-  const [{data,error},{data:directory,error:directoryError}]=await Promise.all([
-    supabase.from('bidayaat_case_studies').select('id,slug,title,topic,difficulty,order_index,is_published,content').order('order_index'),
-    supabase.rpc('bidayaat_admin_user_directory'),
-  ]);
-  if(error)throw error;
+  const {data:directory,error:directoryError}=await supabase.rpc('bidayaat_admin_user_directory');
   state.adminDirectory=directory||[];
   state.adminDirectoryError=directoryError?'The user directory needs the latest database migration. Ask the database administrator to apply supabase/migrations/20261212150000_bidayaat_admin_directory.sql.':'';
-  state.cases=(data||[]).map(caseDataFromRow);cloudLoadedUserId=user.id;
+  state.cases=[];cloudLoadedUserId=user.id;
 }
 
 async function signOut() {
   if (state.demo) {
-    if(state.role==='content_admin')sessionStorage.removeItem(ADMIN_DEMO_SESSION);
-    else localStorage.removeItem(STORAGE);
+    localStorage.removeItem(STORAGE);
   } else if (supabase) {
     const {error} = await supabase.auth.signOut();
     if (error) return toast(error.message);
   }
   Object.assign(state, {demo:false, user:null, session:null, role:null, canEditContent:false,
-    profile:null, membership:null, institution:null, progress:[], learner:{}, editorCase:null, editorOpen:false, activeCase:null});
+    profile:null, membership:null, institution:null, progress:[], learner:{}, editorCase:null, editorOpen:false, activeCase:null,adminDirectory:[],adminDirectoryError:''});
   cloudLoadedUserId = '';
   accountProfile=null;profileDraft=null;profileLoadError='';profileDirectoryPending=false;profilePhotoVersion++;profilePhotoBusy=false;
   show(isAdminPath()?'admin':'landing', {replace: true});
@@ -700,15 +743,7 @@ async function signOut() {
 async function submitAdminLogin(form) {
   state.authError='';state.authNotice='';
   const values=new FormData(form),email=String(values.get('email')||'').trim(),password=String(values.get('password')||'');
-  if(email.toLowerCase()===ADMIN_DEMO_EMAIL){
-    if(isLocalHost()&&password===ADMIN_DEMO_PASSWORD){
-      if(state.session&&supabase)await supabase.auth.signOut();
-      sessionStorage.setItem(ADMIN_DEMO_SESSION,'1');loadDemo('content_admin');state.importPreview=null;return show('content',{replace:true});
-    }
-    state.authError=isLocalHost()?'The local demo password is incorrect.':'Local demo credentials are available only on this computer.';
-    return render();
-  }
-  if(!supabase){state.authError='Supabase sign in is not configured. On this computer, use the local demo credentials below.';return render()}
+  if(!supabase){state.authError='Administrator sign in is unavailable right now. Please try again later.';return render()}
   try{
     const {data,error}=await supabase.auth.signInWithPassword({email,password});if(error)throw error;
     await finishAdminSignIn(data.session);
@@ -722,8 +757,7 @@ async function finishAdminSignIn(session) {
     throw new Error('This account is not approved for content-admin access.');
   }
   await loadAdminWorkspace(session);
-  state.importPreview = null;
-  show('content', {replace:true});
+  show('admin-users', {replace:true});
 }
 
 async function submitAuth(form) {
@@ -969,6 +1003,7 @@ async function saveCaseProgress() {
 app.addEventListener('click',async event=>{
   const button=event.target.closest('[data-action]');if(!button)return;const action=button.dataset.action,value=button.dataset.value;
   try{
+    if(action==='start-tour'){queueGuidedTour(state.screen,true);return;}
     if(action==='close-case-reward'){button.closest('dialog')?.close();return;}
     if(action==='redo-case'){button.closest('dialog')?.close();replayingCase=true;caseRunId=crypto.randomUUID();state.caseFeedback='';state.selectedChoice='';render();const question=$('.lesson-question')||$('.case-prompt');if(question){question.tabIndex=-1;question.focus({preventScroll:true});question.scrollIntoView({block:'center'});}return;}
     if(action==='home'){event.preventDefault();return show('landing')}
@@ -1085,13 +1120,11 @@ async function init() {
   const adminRoute=isAdminPath();
   await supabaseReady;
   if(adminRoute){
-    const localSession=isLocalHost()&&sessionStorage.getItem(ADMIN_DEMO_SESSION)==='1'&&adminDemoStore();
-    if(localSession){loadDemo('content_admin');return show('content',{replace:true})}
     if(supabase){
       try{
         state.session=await currentSession();
         if(state.session?.user?.app_metadata?.role==='content_admin'){
-          await loadAdminWorkspace(state.session);return show('content',{replace:true});
+          await loadAdminWorkspace(state.session);return show('admin-users',{replace:true});
         }
       }catch(error){state.authError=error.message||'The admin account could not be loaded.'}
     }

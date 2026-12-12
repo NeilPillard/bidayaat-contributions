@@ -27,6 +27,22 @@
 .workspace .form-success { background: var(--workspace-tint); }
 .workspace .fine { font-size: 13px; }
 
+body.guided-tour-open { overflow: hidden; }
+.guided-tour-layer { position: fixed; inset: 0; z-index: 1200; pointer-events: none; font-family: "Poppins", sans-serif; }
+.guided-tour-shade { position: absolute; background: rgba(18, 27, 21, .68); pointer-events: auto; }
+.guided-tour-hole { position: fixed; z-index: 1; border: 2px solid #18b852; box-shadow: 0 0 0 3px rgba(255,255,255,.9), 0 0 24px rgba(24,184,82,.3); pointer-events: auto; }
+.guided-tour-card { position: fixed; z-index: 2; width: min(420px, calc(100vw - 24px)); max-height: min(42vh, 300px); overflow: auto; padding: 19px 20px 17px; border: 1px solid #e3e9e4; border-radius: 18px; background: #fff; color: #202a23; box-shadow: 0 18px 54px rgba(0,0,0,.25); pointer-events: auto; }
+.guided-tour-card-head,.guided-tour-actions,.guided-tour-actions>div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.guided-tour-count { color: #617067; font-size: 12px; font-weight: 600; }
+.guided-tour-close { width: 30px; height: 30px; border: 0; border-radius: 50%; background: #f1f4f2; color: #34443a; font-size: 20px; line-height: 1; cursor: pointer; }
+.guided-tour-title { margin: 8px 0 7px; color: #173b26; font-size: 20px; line-height: 1.25; letter-spacing: -.03em; }
+.guided-tour-copy { margin: 0 0 16px; color: #58675d; font-size: 13px; line-height: 1.6; }
+.guided-tour-actions { padding-top: 12px; border-top: 1px solid #edf0ed; }
+.guided-tour-actions>div { justify-content: flex-end; }
+.guided-tour-card .btn { min-height: 38px; }
+.guided-tour-target { scroll-margin: 20px; }
+@media(max-width:600px) { .guided-tour-card { padding: 16px; border-radius: 16px; } .guided-tour-title { font-size: 18px; } .guided-tour-copy { font-size: 12px; } .guided-tour-actions .btn { min-height: 36px; padding-inline: 10px; } }
+
 .workspace .auth-shell {
   width: min(920px, calc(100% - 44px));
   min-height: 0;
@@ -340,3 +356,53 @@
 .workspace .signup-path-heading p { margin: 0 0 6px; font-size: 13px; color: var(--muted); }
 .workspace .signup-path-heading h1 { margin: 0; font-size: clamp(28px, 4vw, 36px); line-height: 1.25; }
 .workspace .signup-card h2 { margin: 0; font-size: clamp(23px, 3vw, 28px); font-weight: 600; line-height: 1.3; letter-spacing: -.03em; }
+
+/* Compact classroom market competition panels. */
+.workspace .live-market-competition,
+.workspace .live-market-finish { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(280px, .75fr); gap: 18px; align-items: start; }
+.workspace .live-market-summary { grid-column: 1 / -1; }
+.workspace .live-market-summary h2 { margin: 8px 0; }
+.workspace .live-market-scenario,
+.workspace .live-market-intro { color: var(--muted); }
+.workspace .live-market-stats,
+.workspace .live-market-portfolio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 18px 0; }
+.workspace .live-market-stats > div,
+.workspace .live-market-portfolio > div { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); }
+.workspace .live-market-stats small,
+.workspace .live-market-portfolio small { color: var(--muted); font-size: 12px; }
+.workspace .live-market-stats strong,
+.workspace .live-market-portfolio strong { font-size: 16px; font-variant-numeric: tabular-nums; }
+.workspace .live-market-disclaimer { margin: 12px 0 0; color: var(--muted); font-size: 12px; }
+.workspace .live-market-watch { min-width: 0; padding: clamp(16px, 2vw, 24px); }
+.workspace .live-market-company-list { display: grid; gap: 8px; max-height: 660px; overflow: auto; }
+.workspace .live-market-company { display: grid; grid-template-columns: minmax(115px, 1fr) 100px auto; gap: 8px 12px; align-items: center; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); }
+.workspace .live-market-company-name,
+.workspace .live-market-price { display: grid; gap: 3px; }
+.workspace .live-market-company-name small,
+.workspace .live-market-price small,
+.workspace .live-market-quotes { color: var(--muted); font-size: 12px; }
+.workspace .live-market-price { text-align: right; font-variant-numeric: tabular-nums; }
+.workspace .live-market-sparkline { width: 100%; height: 32px; }
+.workspace .live-market-quotes { grid-column: 1 / 3; display: flex; flex-wrap: wrap; gap: 8px 14px; }
+.workspace .live-market-order { grid-column: 3; grid-row: 2; display: flex; gap: 6px; align-items: center; }
+.workspace .live-market-order input { width: 62px; min-width: 0; min-height: 38px; padding: 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink); }
+.workspace .live-market-order .btn { min-height: 36px; padding: 6px 10px; }
+.workspace .live-market-competition .live-leaderboard,
+.workspace .live-market-finish .live-leaderboard { position: sticky; top: 16px; }
+.workspace .live-member-email { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
+.workspace .live-rank-change { display: block; margin-top: 2px; font-size: 12px; font-weight: 500; }
+.workspace .live-positive { color: #168b42; }
+.workspace .live-negative { color: #c43d48; }
+.workspace .live-market-account-required { max-width: 680px; padding: clamp(22px, 4vw, 36px); }
+.workspace .live-market-account-required p { color: var(--muted); }
+@media (max-width: 860px) {
+  .workspace :is(.live-market-competition, .live-market-finish) { grid-template-columns: minmax(0, 1fr); }
+  .workspace .live-market-competition .live-leaderboard,
+  .workspace .live-market-finish .live-leaderboard { position: static; }
+}
+@media (max-width: 560px) {
+  .workspace :is(.live-market-stats, .live-market-portfolio) { grid-template-columns: 1fr; }
+  .workspace .live-market-company { grid-template-columns: minmax(95px, 1fr) 72px auto; gap: 8px; }
+  .workspace .live-market-order { grid-column: 1 / -1; grid-row: auto; }
+  .workspace .live-market-quotes { grid-column: 1 / -1; }
+}
