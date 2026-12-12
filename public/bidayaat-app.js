@@ -102,7 +102,11 @@ function positionGuidedTour(){
   const left=Math.max(0,rect.left-pad),top=Math.max(0,rect.top-pad),right=Math.min(innerWidth,rect.right+pad),bottom=Math.min(innerHeight,rect.bottom+pad);
   const radius=getComputedStyle(target).borderTopLeftRadius;
   const hole=layer.querySelector('.guided-tour-hole');
-  Object.assign(hole.style,{left:left+'px',top:top+'px',width:Math.max(0,right-left)+'px',height:Math.max(0,bottom-top)+'px',borderRadius:radius==='0px'?'18px':radius});
+  const box={left,top,width:Math.max(0,right-left),height:Math.max(0,bottom-top),borderRadius:radius==='0px'?'18px':radius};
+  const old=guidedTour.lastHole;
+  Object.assign(hole.style,{left:box.left+'px',top:box.top+'px',width:box.width+'px',height:box.height+'px',borderRadius:box.borderRadius});
+  if(old&&!matchMedia('(prefers-reduced-motion: reduce)').matches)hole.animate([{left:old.left+'px',top:old.top+'px',width:old.width+'px',height:old.height+'px',borderRadius:old.borderRadius},{left:box.left+'px',top:box.top+'px',width:box.width+'px',height:box.height+'px',borderRadius:box.borderRadius}],{duration:650,easing:'cubic-bezier(.2,.75,.25,1)'});
+  guidedTour.lastHole=box;
   const phone=innerWidth<=600,width=Math.min(phone?420:360,innerWidth-margin*2);
   card.style.width=width+'px';
   const height=card.offsetHeight;
@@ -121,7 +125,7 @@ function showGuidedStep(){
  if(!guidedTour)return;
  const {steps,layer}=guidedTour;
  const current=steps[guidedTour.index];
- if(current?.screen&&state.screen!==current.screen){const nextIndex=guidedTour.index;clearGuidedTour(false);show(current.screen);guidedTourWait=setTimeout(()=>startGuidedTour('all',nextIndex),350);return;}
+ if(current?.screen&&state.screen!==current.screen){guidedTour.target?.classList.remove('guided-tour-target');guidedTour.target=null;app.inert=false;show(current.screen);app.inert=true;requestAnimationFrame(()=>requestAnimationFrame(showGuidedStep));return;}
  let step=steps[guidedTour.index],target;
  while(step&&!(target=findTourTarget(step))){guidedTour.index++;step=steps[guidedTour.index];}
  if(!step){clearGuidedTour(true);return;}
