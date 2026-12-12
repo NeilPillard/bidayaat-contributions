@@ -66,19 +66,19 @@ const guidedSteps={
     {targets:['.path-progress'],title:'Track your progress',body:'This shows how many cases you have completed in this level. You can change your starting level at any time.'},
   ],
   market:[
-    {targets:['.market-pulse'],title:'Read the market snapshot',body:'Check the index and the market clock here. Conditions change as the simulation runs.'},
-    {targets:['.market-watch'],title:'Choose a company',body:'Search or select a company to see its details. All companies, prices, news, and trades here are part of a practice simulation.'},
-    {targets:['#market-trading'],title:'Explore the chart',body:'Review the company update, chart, price history, and figures. You can pause the chart and inspect individual moves.'},
+    {targets:['.market-snapshot-tile'],title:'Read the market snapshot',body:'The index starts at 100. Check the market clock and changing conditions in the tiles beside it.'},
+    {targets:['.market-watch .market-search'],title:'Choose a company',body:'Search by name or symbol, then select a company from the list to see its details.'},
+    {targets:['.market-chart-controls'],title:'Explore the chart',body:'Switch between candles and a line, change the time window, or pause the chart to inspect a move.'},
     {targets:['.market-order'],title:'Place a practice order',body:'Choose Buy or Sell, set a whole number of shares, and review the estimate before submitting. Orders use virtual QAR.'},
-    {targets:['.market-account'],title:'Keep track of your portfolio',body:'Available cash, total value, and profit or loss update as your simulated holdings change. Your balance has no real-world cash value.'},
+    {targets:['.market-cash-card'],title:'Keep track of your portfolio',body:'Available cash, total value, and profit or loss update as your simulated holdings change. Your balance has no real-world cash value.'},
   ],
   classrooms:[
     {targets:['.live-heading'],title:'Learn together',body:'Classrooms let teachers host live quizzes and give students a place to join and play.'},
-    {targets:['.live-create-form[data-form="create"]','.live-create-grid'],title:'Create a classroom',body:'Teachers can create a room here, then share its join code or link with students.'},
-    {targets:['.live-create-form[data-form="join"]','.live-join-form'],title:'Join with a code',body:'Use a code or invite link to join. For a market competition, sign in with your student email.'},
-    {targets:['.live-existing-rooms','.live-lobby-main'],title:'Open a classroom',body:'Your rooms appear here. Open one to see who has joined, share its link, and prepare the quiz.'},
-    {targets:['.live-setup'],title:'Set up an activity',body:'Choose a live quiz or a Bidayaat Market competition. Quizzes can use existing questions or your own; market competitions let you set the market direction, interest rate, starting balance, and duration.'},
-    {targets:['.live-market-competition','.live-game','.live-leaderboard'],title:'Play and follow the scores',body:'Quiz scores reward faster correct answers. In a market competition, students trade with virtual QAR and compare portfolio values on the live leaderboard.'},
+    {targets:['.live-create-form[data-form="create"] h2','.live-create-grid'],title:'Create a classroom',body:'Teachers can create a room here, then share its join code or link with students.'},
+    {targets:['.live-create-form[data-form="join"] h2','.live-join-form button[type="submit"]'],title:'Join with a code',body:'Use a code or invite link to join. For a market competition, sign in with your student email.'},
+    {targets:['.live-existing-rooms .live-section-head','.live-lobby-main .live-section-head'],title:'Open a classroom',body:'Your rooms appear here. Open one to see who has joined, share its link, and prepare the quiz.'},
+    {targets:['.live-setup-modes','.live-game-top','.live-market-summary .live-game-top'],title:'Set up an activity',body:'Choose a live quiz or a Bidayaat Market competition. Quizzes can use existing questions or your own; market competitions let you set the market direction, interest rate, starting balance, and duration.'},
+    {targets:['.live-leaderboard .live-section-head','.live-market-stats','.live-game-top'],title:'Play and follow the scores',body:'Quiz scores reward faster correct answers. In a market competition, students trade with virtual QAR and compare portfolio values on the live leaderboard.'},
   ],
 };
 let guidedTour=null,guidedTourWait=0,guidedTourAttempt=0;
@@ -94,31 +94,28 @@ function findTourTarget(step){
 }
 function clearGuidedTour(markSeen=false){clearTimeout(guidedTourWait);guidedTourWait=0;guidedTourAttempt++;if(!guidedTour)return;const {area,target,layer,onKey,trigger}=guidedTour;if(markSeen){try{localStorage.setItem(TOUR_SEEN+area,'1');}catch{}}target?.classList.remove('guided-tour-target');document.body.classList.remove('guided-tour-open');app.inert=false;const footer=document.querySelector('.site-footer');if(footer)footer.inert=false;document.removeEventListener('keydown',onKey);window.removeEventListener('resize',positionGuidedTour);window.removeEventListener('scroll',positionGuidedTour,true);layer.remove();guidedTour=null;if(trigger?.isConnected)trigger.focus({preventScroll:true});}
 function positionGuidedTour(){
-  if(!guidedTour)return;
-  const {target,layer,card}=guidedTour;
-  if(!target?.isConnected){showGuidedStep();return;}
-  const rect=target.getBoundingClientRect(),pad=8,gap=18,margin=16;
-  const left=Math.max(0,rect.left-pad),top=Math.max(0,rect.top-pad),right=Math.min(innerWidth,rect.right+pad),bottom=Math.min(innerHeight,rect.bottom+pad);
-  const radius=getComputedStyle(target).borderTopLeftRadius;
-  const hole=layer.querySelector('.guided-tour-hole');
-  const box={left,top,width:Math.max(0,right-left),height:Math.max(0,bottom-top),borderRadius:radius==='0px'?'18px':radius};
-  const old=guidedTour.lastHole;
-  Object.assign(hole.style,{left:box.left+'px',top:box.top+'px',width:box.width+'px',height:box.height+'px',borderRadius:box.borderRadius});
-  if(old&&!matchMedia('(prefers-reduced-motion: reduce)').matches)hole.animate([{left:old.left+'px',top:old.top+'px',width:old.width+'px',height:old.height+'px',borderRadius:old.borderRadius},{left:box.left+'px',top:box.top+'px',width:box.width+'px',height:box.height+'px',borderRadius:box.borderRadius}],{duration:650,easing:'cubic-bezier(.2,.75,.25,1)'});
-  guidedTour.lastHole=box;
-  const phone=innerWidth<=600,width=Math.min(phone?420:360,innerWidth-margin*2);
-  card.style.width=width+'px';
-  const height=card.offsetHeight;
-  let cardTop,cardLeft;
-  if(phone){cardLeft=(innerWidth-width)/2;cardTop=bottom+gap+height<=innerHeight-margin?bottom+gap:Math.max(margin,top-height-gap);}
-  else{
-    const below=bottom+gap+height<=innerHeight-margin,above=top-height-gap>=margin;
-    if(below||above){cardTop=below?bottom+gap:top-height-gap;cardLeft=(left+right-width)/2;}
-    else{cardLeft=right+gap+width<=innerWidth-margin?right+gap:left-width-gap;cardTop=Math.max(margin,Math.min(innerHeight-height-margin,(top+bottom-height)/2));}
-  }
-  cardTop=Math.max(margin,Math.min(innerHeight-height-margin,cardTop));
-  cardLeft=Math.max(margin,Math.min(innerWidth-width-margin,cardLeft));
-  Object.assign(card.style,{top:cardTop+'px',left:cardLeft+'px'});
+ if(!guidedTour)return;
+ const {target,layer,card}=guidedTour;
+ if(!target?.isConnected){showGuidedStep();return;}
+ const bounds=target.getBoundingClientRect();
+ const pad=7,gap=16,edge=16;
+ const left=Math.max(0,bounds.left-pad),top=Math.max(0,bounds.top-pad);
+ const right=Math.min(innerWidth,bounds.right+pad),bottom=Math.min(innerHeight,bounds.bottom+pad);
+ const radius=getComputedStyle(target).borderTopLeftRadius;
+ const hole=layer.querySelector('.guided-tour-hole');
+ Object.assign(hole.style,{left:left+'px',top:top+'px',width:Math.max(0,right-left)+'px',height:Math.max(0,bottom-top)+'px',borderRadius:radius==='0px'?'16px':radius});
+ const width=Math.min(innerWidth<=600?420:360,innerWidth-edge*2);
+ card.style.width=width+'px';
+ const height=card.offsetHeight;
+ const available={below:innerHeight-bottom-edge,above:top-edge,right:innerWidth-right-edge,left:left-edge};
+ let x,y;
+ if(available.below>=height+gap){x=(left+right-width)/2;y=bottom+gap;}
+ else if(available.above>=height+gap){x=(left+right-width)/2;y=top-height-gap;}
+ else if(innerWidth>600&&available.right>=width+gap){x=right+gap;y=(top+bottom-height)/2;}
+ else if(innerWidth>600&&available.left>=width+gap){x=left-width-gap;y=(top+bottom-height)/2;}
+ else {x=(innerWidth-width)/2;y=available.below>=available.above?innerHeight-height-edge:edge;}
+ Object.assign(card.style,{left:Math.max(edge,Math.min(innerWidth-width-edge,x))+'px',top:Math.max(edge,Math.min(innerHeight-height-edge,y))+'px'});
+ layer.classList.add('is-ready');
 }
 function showGuidedStep(){
  if(!guidedTour)return;
@@ -137,7 +134,7 @@ function showGuidedStep(){
  previous.style.visibility=previous.disabled?'hidden':'visible';
  layer.querySelector('[data-tour="next"]').textContent=guidedTour.index===steps.length-1?'Finish':'Next';
  target.scrollIntoView({block:'center',inline:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
- requestAnimationFrame(()=>{positionGuidedTour();setTimeout(()=>{if(guidedTour?.target===target)positionGuidedTour();},420);});
+ requestAnimationFrame(positionGuidedTour);
  layer.querySelector('[data-tour="next"]').focus({preventScroll:true});
 }
 function moveGuidedTour(direction){if(!guidedTour)return;if(direction>0&&guidedTour.index===guidedTour.steps.length-1){clearGuidedTour(true);return;}guidedTour.index=Math.max(0,guidedTour.index+direction);showGuidedStep();}

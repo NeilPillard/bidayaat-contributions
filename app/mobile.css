@@ -309,8 +309,6 @@
 @keyframes tour-copy-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 @media(prefers-reduced-motion:reduce) { .guided-tour-hole,.guided-tour-card { transition:none; } .guided-tour-card :is(.guided-tour-title,.guided-tour-copy,.guided-tour-count) { animation:none; } }
 
-.guided-tour-card { transition: left 360ms ease, top 360ms ease; }
-
 .live-custom-questions { overflow-anchor: none; }
 .live-custom-question { gap: 18px; padding: 24px; border-radius: 22px; }
 .live-builder-label { display:grid; gap:8px; font-weight:650; }
@@ -334,3 +332,8 @@
 .live-answer-explanation { border:1px solid var(--line); border-radius:14px; }
 .live-answer-explanation textarea { width:calc(100% - 24px); margin:0 12px 12px; }
 @media(max-width:620px){.live-custom-question{padding:16px}.live-answer-builder{padding:12px}.live-custom-option{grid-template-columns:1fr}.live-points-field{align-items:flex-start}.live-points-field input{width:100px!important}}
+
+/* Start at the first target, then interpolate between steps and during scrolling. */
+.guided-tour-layer.is-ready .guided-tour-hole { transition: left 170ms ease-out, top 170ms ease-out, width 170ms ease-out, height 170ms ease-out, border-radius 170ms ease-out; }
+.guided-tour-layer.is-ready .guided-tour-card { transition: left 210ms ease-out, top 210ms ease-out; }
+@media(prefers-reduced-motion:reduce){.guided-tour-hole,.guided-tour-card{transition:none}}
