@@ -337,3 +337,20 @@
 .guided-tour-layer.is-ready .guided-tour-hole { transition: left 170ms ease-out, top 170ms ease-out, width 170ms ease-out, height 170ms ease-out, border-radius 170ms ease-out; }
 .guided-tour-layer.is-ready .guided-tour-card { transition: left 210ms ease-out, top 210ms ease-out; }
 @media(prefers-reduced-motion:reduce){.guided-tour-hole,.guided-tour-card{transition:none}}
+
+/* The question editor scrolls with the page, with one clear answer row per choice. */
+.live-page:has(>.live-back) .live-custom-question { padding: 20px; gap: 12px; }
+.live-custom-option { grid-template-columns: minmax(0,1fr) auto auto; align-items: end; }
+.live-custom-option .live-option-entry { grid-column: 1; grid-row: 1; }
+.live-custom-option .live-correct-toggle { grid-column: 2; grid-row: 1; }
+.live-custom-option .live-remove-option { grid-column: 3; grid-row: 1; }
+.live-exhibits-builder { padding: 16px !important; gap: 12px; background: var(--surface-subtle,#f8f9fb); }
+.live-material-choice { min-height: 74px; }
+.live-no-exhibits { margin: 0; background: transparent; padding: 0; }
+@media(max-width:620px) {
+  .live-page:has(>.live-back) .live-custom-question { padding: 16px; }
+  .live-custom-option { grid-template-columns: minmax(0,1fr) auto; }
+  .live-custom-option .live-option-entry { grid-column: 1 / -1; grid-row: 1; }
+  .live-custom-option .live-correct-toggle { grid-column: 1; grid-row: 2; }
+  .live-custom-option .live-remove-option { grid-column: 2; grid-row: 2; }
+}
