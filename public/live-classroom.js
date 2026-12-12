@@ -32,7 +32,7 @@ export function mountLiveClassroom(root,{getToken,onSignIn}={}){
 
  function refreshEditor(trigger){
   const editor=root.querySelector('.live-custom-questions');
-  const position=window.scrollY;
+  const originalTop=trigger.getBoundingClientRect().top;
   const selector=Object.entries(trigger.dataset).map(([key,value])=>{
    const attr=key.replace(/[A-Z]/g,letter=>'-'+letter.toLowerCase());
    return '[data-'+attr+'="'+CSS.escape(value)+'"]';
@@ -41,7 +41,11 @@ export function mountLiveClassroom(root,{getToken,onSignIn}={}){
   const replacement=root.querySelector('.live-custom-questions');
   const focusTarget=replacement.querySelector(selector)||replacement.querySelector('[data-live="add-question"]');
   focusTarget?.focus({preventScroll:true});
-  window.scrollTo({top:position,behavior:'instant'});
+  const preserveAnchor=()=>{
+   const updated=replacement.querySelector(selector);
+   if(updated)window.scrollBy(0,updated.getBoundingClientRect().top-originalTop);
+  };
+  requestAnimationFrame(()=>{preserveAnchor();requestAnimationFrame(preserveAnchor);});
  }
  function deleteDialog(){return deleteTarget?`<div class="live-confirm-backdrop"><section class="live-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="live-delete-title"><span class="live-confirm-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3.5 5.5h13M8 5.5V3.7h4v1.8m-6.5 0 .7 11h7.6l.7-11M8.3 8.5v5.3m3.4-5.3v5.3"/></svg></span><h2 id="live-delete-title">Delete classroom?</h2><p>Do you want to delete <strong>${esc(deleteTarget.name)}</strong>? This also removes its members, questions, and progress.</p>${busyMessage?`<p class="live-pending" role="status">${esc(busyMessage)}</p>`:''}<div class="live-confirm-actions"><button class="btn btn-outline" data-live="cancel-delete" ${actionPending?'disabled':''}>Cancel</button><button class="btn btn-small live-delete-confirm" data-live="confirm-delete" ${actionPending?'disabled':''}>${actionPending?'Deleting…':'Delete classroom'}</button></div></section></div>`:'';}
  function validExhibit(ex){if(!['chart','table','market'].includes(ex.type)||!ex.title.trim()||!ex.rows.length||ex.rows.length>12)return false;if(ex.type==='market')return ex.rows.every(row=>row.company.trim()&&String(row.price).trim()!==''&&String(row.changePercent).trim()!==''&&Number.isFinite(Number(row.price))&&Number(row.price)>=0&&Number.isFinite(Number(row.changePercent)));return ex.rows.length>=2&&ex.rows.every(row=>row.label.trim()&&String(row.value).trim()!==''&&Number.isFinite(Number(row.value)));}

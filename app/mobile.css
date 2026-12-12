@@ -310,3 +310,5 @@
 @media(prefers-reduced-motion:reduce) { .guided-tour-hole,.guided-tour-card { transition:none; } .guided-tour-card :is(.guided-tour-title,.guided-tour-copy,.guided-tour-count) { animation:none; } }
 
 .guided-tour-card { transition: left 360ms ease, top 360ms ease; }
+
+.live-custom-questions { overflow-anchor: none; }
