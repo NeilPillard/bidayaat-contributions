@@ -54,6 +54,11 @@ function demoStore() { try { return JSON.parse(localStorage.getItem(STORAGE) || 
 function isAdminPath() { return location.pathname.replace(/\/+$/, '') === '/admin'; }
 function hasClassroomInvite(){const url=new URL(location.href);return url.searchParams.get('view')==='classrooms'&&Boolean(url.searchParams.get('classroom'));}
 const guidedSteps={
+  landing:[
+    {targets:['.investment-budget'],title:'Start with 100 QAR',body:'Use this virtual budget to make your first investment decision.'},
+    {targets:['.investment-chart-head'],title:'Compare the share prices',body:'Follow both companies over 30 days. Pause the chart to compare their prices on the same day.'},
+    {targets:['.investment-news-item'],title:'Choose a company',body:'Read both headlines, then select the company you would invest in to see the outcome.'},
+  ],
   path:[
     {targets:['.learn-head'],title:'Your learning path',body:'Choose a level to see its case studies.'},
     {targets:['.path-feature','.path-library'],title:'Start with a case',body:'Open the next case, read the situation, choose what you would do, then review the explanation. Your decisions are for learning, not grades.'},
@@ -77,7 +82,7 @@ const guidedSteps={
   ],
 };
 let guidedTour=null,guidedTourWait=0,guidedTourAttempt=0;
-function tourAreaForScreen(screen){return screen==='path'?'path':screen==='market'?'market':screen==='classrooms'?'classrooms':'';}
+function tourAreaForScreen(screen){return Object.hasOwn(guidedSteps,screen)?screen:'';}
 function tourSeen(area){try{return localStorage.getItem(TOUR_SEEN+area)==='1';}catch{return false;}}
 function findTourTarget(step){for(const selector of step.targets){const target=document.querySelector(selector);if(target && target.getClientRects().length){if(target.offsetHeight>innerHeight*.42)return target.querySelector('h1,h2,h3,label,summary')||target;return target;}}return null;}
 function clearGuidedTour(markSeen=false){clearTimeout(guidedTourWait);guidedTourWait=0;guidedTourAttempt++;if(!guidedTour)return;const {area,target,layer,onKey,trigger}=guidedTour;if(markSeen){try{localStorage.setItem(TOUR_SEEN+area,'1');}catch{}}target?.classList.remove('guided-tour-target');document.body.classList.remove('guided-tour-open');app.inert=false;const footer=document.querySelector('.site-footer');if(footer)footer.inert=false;document.removeEventListener('keydown',onKey);window.removeEventListener('resize',positionGuidedTour);window.removeEventListener('scroll',positionGuidedTour,true);layer.remove();guidedTour=null;if(trigger?.isConnected)trigger.focus({preventScroll:true});}
@@ -91,7 +96,7 @@ function positionGuidedTour() {
   const right = Math.min(innerWidth, rect.right + 4), bottom = Math.min(innerHeight, rect.bottom + 4);
   const hole = layer.querySelector('.guided-tour-hole');
   Object.assign(hole.style, {left: left+'px', top: top+'px', width: Math.max(0,right-left)+'px',
-    height: Math.max(0,bottom-top)+'px', borderRadius: getComputedStyle(target).borderRadius});
+    height: Math.max(0,bottom-top)+'px', borderRadius: 'max(var(--radius-control), '+getComputedStyle(target).borderTopLeftRadius+')'});
   const phone = innerWidth <= 600;
   const width = phone ? innerWidth-inset*2 : Math.min(380, innerWidth-inset*2);
   card.style.width = width+'px';
@@ -126,7 +131,7 @@ function header() {
   const admin=isAdminPath()||state.role==='content_admin';
   const links=admin?'':[ ['path','Practice'],['market-surprises','Bidayaat Market'],['classrooms','Classrooms']].map(([action,label])=>`<button class="nav-link" data-action="${action}" ${active===(action==='market-surprises'?'market':action)?'aria-current="page"':''}><span>${label}</span></button>`).join('');
   const tourArea=tourAreaForScreen(state.screen);
-  return `<header class="topbar ${state.screen==='landing'?'landing-nav':'workspace-nav'}">${brand()}<nav class="topnav" aria-label="Main navigation">${links}</nav><div class="topbar-end">${themeToggleMarkup}${tourArea?`<button class="btn btn-small btn-quiet" data-action="start-tour" data-value="${tourArea}" aria-label="Take a tour of ${tourArea==='path'?'Practice':tourArea==='market'?'Bidayaat Market':'Classrooms'}">Tour</button>`:''}${signed?`${admin?`<span class="user-chip">${avatarMarkup(accountProfile||state.profile,'user-dot')}<span>${esc(name)}</span></span>`:`<button type="button" class="user-chip profile-trigger" data-action="profile" aria-label="Edit profile for ${esc(name)}" ${active==='profile'?'aria-current="page"':''}>${avatarMarkup(accountProfile||state.profile,'user-dot')}<span>${esc(name)}</span></button>`}<button class="btn btn-small btn-quiet" data-action="signout">Sign out</button>`:'<button class="btn btn-small btn-quiet" data-action="login">Sign in</button><button class="btn btn-small btn-primary" data-action="demo-student" aria-label="Explore the demo"><span class="nav-demo-full">Explore the demo</span><span class="nav-demo-short" aria-hidden="true">Explore</span></button>'}</div></header>`;
+  return `<header class="topbar ${state.screen==='landing'?'landing-nav':'workspace-nav'}">${brand()}<nav class="topnav" aria-label="Main navigation">${links}</nav><div class="topbar-end">${tourArea?`<button class="btn btn-small btn-quiet" data-action="start-tour" data-value="${tourArea}" aria-label="Take a tour of ${tourArea==='landing'?'the home page':tourArea==='path'?'Practice':tourArea==='market'?'Bidayaat Market':'Classrooms'}">Tour</button>`:''}${themeToggleMarkup}${signed?`${admin?`<span class="user-chip">${avatarMarkup(accountProfile||state.profile,'user-dot')}<span>${esc(name)}</span></span>`:`<button type="button" class="user-chip profile-trigger" data-action="profile" aria-label="Edit profile for ${esc(name)}" ${active==='profile'?'aria-current="page"':''}>${avatarMarkup(accountProfile||state.profile,'user-dot')}<span>${esc(name)}</span></button>`}<button class="btn btn-small btn-quiet" data-action="signout">Sign out</button>`:'<button class="btn btn-small btn-quiet" data-action="login">Sign in</button><button class="btn btn-small btn-primary" data-action="demo-student" aria-label="Explore the demo"><span class="nav-demo-full">Explore the demo</span><span class="nav-demo-short" aria-hidden="true">Explore</span></button>'}</div></header>`;
 }
 function shell(content, className='page-wrap') { app.innerHTML = `${header()}<main class="workspace ${className}">${content}</main>`; }
 function profileView(){
