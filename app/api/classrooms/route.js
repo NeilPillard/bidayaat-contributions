@@ -42,12 +42,13 @@ async function identity(request,preview,command){
    const response=await fetch(SUPABASE_URL+'/auth/v1/user',{headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:bearer},cache:'no-store',signal:AbortSignal.timeout(10000)});
    if(!response.ok)throw new ClassroomError('Your session has expired. Sign in again.',401);
    const data=await response.json();if(!data.id||data.is_anonymous||!data.email_confirmed_at)throw new ClassroomError('Verify your email to use classrooms.',401);
-   user={id:data.id,name:data.user_metadata?.display_name||'Learner',expires:Date.now()+30000};cache.set(hash,user);if(cache.size>1000)cache.delete(cache.keys().next().value);
+   user={id:data.id,name:data.user_metadata?.display_name||'Learner',email:data.email||'',expires:Date.now()+30000};cache.set(hash,user);if(cache.size>1000)cache.delete(cache.keys().next().value);
   }
   account=user;
-  if(!['teacher','student'].includes(preview)){const profile=await readProfile(profileDirectory(),user.id);return{actor:{id:user.id,name:profile?.full_name||user.name,space:'accounts'},authenticated:true};}
+  if(!['teacher','student'].includes(preview)){const profile=await readProfile(profileDirectory(),user.id);return{actor:{id:user.id,name:profile?.full_name||user.name,email:user.email,space:'accounts'},authenticated:true};}
  }
  if(!['teacher','student'].includes(preview)){
+  if(command?.action==='inspect')return{actor:{id:'invite-inspector',name:'',space:'accounts',isGuest:true},authenticated:false};
   const existing=request.cookies.get('bidayaat-classroom-guest')?.value;
   if(existing&&/^[a-f0-9]{48}$/.test(existing))return{actor:{id:'guest-'+createHash('sha256').update(existing).digest('hex'),name:'',space:'accounts',isGuest:true},authenticated:false};
   if(command?.action==='join'||command?.action==='list'){

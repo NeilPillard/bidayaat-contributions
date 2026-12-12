@@ -26,6 +26,7 @@ const AUTH_RETURN='bidayaat-auth-return';
 const LEVEL_INTENT='bidayaat-selected-level';
 const CLASSROOM_CODE='bidayaat-pending-classroom';
 const STORAGE = 'bidayaat-demo-v1';
+const TOUR_SEEN='bidayaat-onboarding-v1:';
 const PENDING = 'bidayaat-pending-signup-v2';
 const DEMO_SIGNUP = 'bidayaat-demo-signup';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -43,7 +44,7 @@ const supabaseReady = import('https://esm.sh/@supabase/supabase-js@2').then(({cr
   console.warn('Supabase client unavailable; student and educator previews remain available.', error);
 });
 
-const state = {caseFeedback:'',investmentOutcome:0,investmentCompany:'',screen:'landing',authMode:'login',passwordSignIn:false,user:null,session:null,profile:null,membership:null,institution:null,role:null,canEditContent:false,cases:withCurriculum(seedCases),progress:[],learner:{},surprise:null,surpriseRound:[],selectedChoice:'',activeCase:null,authError:'',authNotice:'',demo:false,toastTimer:0,codes:[],roster:[],editorCase:null,editorOpen:false,adminDirectory:[],adminDirectoryError:''};
+const state = {caseFeedback:'',investmentOutcome:0,investmentCompany:'',screen:'landing',authMode:'login',passwordSignIn:false,user:null,session:null,profile:null,membership:null,institution:null,role:null,canEditContent:false,cases:withCurriculum(seedCases),progress:[],learner:{},surprise:null,surpriseRound:[],selectedChoice:'',activeCase:null,authError:'',authNotice:'',demo:false,toastTimer:0,codes:[],roster:[],editorCase:null,editorOpen:false,adminDirectory:[],adminDirectoryError:'',pendingClassroomCode:''};
 let cloudLoading=false, cloudLoadedUserId='';
 let emailReturn = '';
 let emailCode = null;
@@ -52,6 +53,41 @@ let accountProfile=null,profileDraft=null,profileLoadError='',profileDirectoryPe
 function demoStore() { try { return JSON.parse(localStorage.getItem(STORAGE) || 'null'); } catch { return null; } }
 function isAdminPath() { return location.pathname.replace(/\/+$/, '') === '/admin'; }
 function hasClassroomInvite(){const url=new URL(location.href);return url.searchParams.get('view')==='classrooms'&&Boolean(url.searchParams.get('classroom'));}
+const guidedSteps={
+  path:[
+    {targets:['.learn-head'],title:'Your learning path',body:'Practice is organized into levels and short case studies. Your starting level sets the cases you see here.'},
+    {targets:['.path-feature','.path-library'],title:'Start with a case',body:'Open the next case, read the situation, choose what you would do, then review the explanation. Your decisions are for learning, not grades.'},
+    {targets:['.path-library'],title:'Browse the cases',body:'The case list is grouped into modules. Open a module to see its lessons and your completion progress.'},
+    {targets:['.path-progress'],title:'Track your progress',body:'This shows how many cases you have completed in this level. You can change your starting level at any time.'},
+  ],
+  market:[
+    {targets:['.market-pulse'],title:'Read the market snapshot',body:'The index and company count summarize the simulated market. Trading conditions and the clock provide context for its movement.'},
+    {targets:['.market-watch'],title:'Choose a company',body:'Search or select a company to see its details. All companies, prices, news, and trades here are part of a practice simulation.'},
+    {targets:['#market-trading'],title:'Explore the chart',body:'Review the company update, chart, price history, and figures. You can pause the chart and inspect individual moves.'},
+    {targets:['.market-order'],title:'Place a practice order',body:'Choose Buy or Sell, set a whole number of shares, and review the estimate before submitting. Orders use virtual QAR.'},
+    {targets:['.market-account'],title:'Keep track of your portfolio',body:'Available cash, total value, and profit or loss update as your simulated holdings change. Your balance has no real-world cash value.'},
+  ],
+  classrooms:[
+    {targets:['.live-heading'],title:'Learn together',body:'Classrooms let teachers host live quizzes and give students a place to join and play.'},
+    {targets:['.live-create-form[data-form="create"]','.live-create-grid'],title:'Create a classroom',body:'Teachers can create a room here, then share its join code or link with students.'},
+    {targets:['.live-create-form[data-form="join"]','.live-join-form'],title:'Join with a code',body:'Students can enter the classroom code from their teacher. Guests can join a live game by entering their name and the code.'},
+    {targets:['.live-existing-rooms','.live-lobby-main'],title:'Open a classroom',body:'Your rooms appear here. Open one to see who has joined, share its link, and prepare the quiz.'},
+    {targets:['.live-setup'],title:'Build the quiz',body:'Teachers can choose existing finance questions or write their own with answer choices, explanations, points, and market materials.'},
+    {targets:['.live-game','.live-leaderboard'],title:'Play and follow the scores',body:'Students answer before the timer ends. Faster correct answers earn more points, and the leaderboard updates during the game.'},
+  ],
+};
+let guidedTour=null,guidedTourWait=0,guidedTourAttempt=0;
+function tourAreaForScreen(screen){return screen==='path'?'path':screen==='market'?'market':screen==='classrooms'?'classrooms':'';}
+function tourSeen(area){try{return localStorage.getItem(TOUR_SEEN+area)==='1';}catch{return false;}}
+function findTourTarget(step){for(const selector of step.targets){const target=document.querySelector(selector);if(target)return target;}return null;}
+function clearGuidedTour(markSeen=false){clearTimeout(guidedTourWait);guidedTourWait=0;guidedTourAttempt++;if(!guidedTour)return;const {area,target,layer,onKey,trigger}=guidedTour;if(markSeen){try{localStorage.setItem(TOUR_SEEN+area,'1');}catch{}}target?.classList.remove('guided-tour-target');document.body.classList.remove('guided-tour-open');app.inert=false;const footer=document.querySelector('.site-footer');if(footer)footer.inert=false;document.removeEventListener('keydown',onKey);window.removeEventListener('resize',positionGuidedTour);window.removeEventListener('scroll',positionGuidedTour,true);layer.remove();guidedTour=null;if(trigger?.isConnected)trigger.focus({preventScroll:true});}
+function positionGuidedTour(){if(!guidedTour)return;if(!guidedTour.target?.isConnected){showGuidedStep();return;}const {target,layer,card}=guidedTour;const rect=target.getBoundingClientRect(),pad=7,w=innerWidth,h=innerHeight,x=Math.max(4,rect.left-pad),y=Math.max(4,rect.top-pad),right=Math.min(w-4,rect.right+pad),bottom=Math.min(h-4,rect.bottom+pad);const shade=(name,top,left,width,height)=>Object.assign(layer.querySelector(`[data-shade="${name}"]`).style,{top:`${top}px`,left:`${left}px`,width:`${Math.max(0,width)}px`,height:`${Math.max(0,height)}px`});shade('top',0,0,w,y);shade('left',y,x,0,bottom-y);shade('right',y,right,w-right,bottom-y);shade('bottom',bottom,0,w,h-bottom);Object.assign(layer.querySelector('.guided-tour-hole').style,{top:`${y}px`,left:`${x}px`,width:`${right-x}px`,height:`${bottom-y}px`,borderRadius:getComputedStyle(target).borderRadius||'12px'});card.style.left=`${Math.max(12,Math.min(w-432,(w-Math.min(420,w-24))/2))}px`;card.style.top='12px';const cardHeight=card.offsetHeight;card.style.top=`${bottom+cardHeight+20<=h?Math.min(h-cardHeight-12,bottom+14):Math.max(12,y-cardHeight-14)}px`;}
+function showGuidedStep(){if(!guidedTour)return;const {steps,area,layer}=guidedTour;let step=steps[guidedTour.index],target;while(step&&!(target=findTourTarget(step))){guidedTour.index++;step=steps[guidedTour.index];}if(!step){clearGuidedTour(true);return;}guidedTour.target?.classList.remove('guided-tour-target');guidedTour.target=target;target.classList.add('guided-tour-target');target.scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'});layer.querySelector('.guided-tour-count').textContent=`${guidedTour.index+1} of ${steps.length}`;layer.querySelector('.guided-tour-title').textContent=step.title;layer.querySelector('.guided-tour-copy').textContent=step.body;const previous=layer.querySelector('[data-tour="previous"]');previous.disabled=guidedTour.index===0;layer.querySelector('[data-tour="next"]').textContent=guidedTour.index===steps.length-1?'Finish':'Next';requestAnimationFrame(positionGuidedTour);layer.querySelector('[data-tour="next"]').focus({preventScroll:true});}
+function moveGuidedTour(direction){if(!guidedTour)return;if(direction>0&&guidedTour.index===guidedTour.steps.length-1){clearGuidedTour(true);return;}guidedTour.index=Math.max(0,guidedTour.index+direction);showGuidedStep();}
+function startGuidedTour(area){const steps=guidedSteps[area]?.filter(step=>findTourTarget(step));if(!steps?.length)return;const trigger=document.activeElement;clearGuidedTour(false);const layer=document.createElement('div');layer.className='guided-tour-layer';layer.innerHTML='<div class="guided-tour-shade" data-shade="top"></div><div class="guided-tour-shade" data-shade="left"></div><div class="guided-tour-shade" data-shade="right"></div><div class="guided-tour-shade" data-shade="bottom"></div><div class="guided-tour-hole" aria-hidden="true"></div><section class="guided-tour-card" role="dialog" aria-modal="true" aria-labelledby="guided-tour-title"><div class="guided-tour-card-head"><span class="guided-tour-count"></span><button type="button" class="guided-tour-close" data-tour="skip" aria-label="Skip tour">×</button></div><h2 class="guided-tour-title" id="guided-tour-title"></h2><p class="guided-tour-copy"></p><div class="guided-tour-actions"><button type="button" class="btn btn-quiet btn-small" data-tour="previous">Back</button><div><button type="button" class="btn btn-quiet btn-small" data-tour="skip">Skip tour</button><button type="button" class="btn btn-primary btn-small" data-tour="next">Next</button></div></div></section>';
+ const onKey=event=>{if(!guidedTour)return;if(event.key==='Escape'){event.preventDefault();clearGuidedTour(true);}else if(event.key==='ArrowRight'){event.preventDefault();moveGuidedTour(1);}else if(event.key==='ArrowLeft'){event.preventDefault();moveGuidedTour(-1);}};
+ layer.addEventListener('click',event=>{const button=event.target.closest('[data-tour]');if(!button)return;if(button.dataset.tour==='skip')clearGuidedTour(true);else moveGuidedTour(button.dataset.tour==='next'?1:-1);});document.body.append(layer);document.body.classList.add('guided-tour-open');app.inert=true;const footer=document.querySelector('.site-footer');if(footer)footer.inert=true;document.addEventListener('keydown',onKey);window.addEventListener('resize',positionGuidedTour);window.addEventListener('scroll',positionGuidedTour,true);guidedTour={area,screen:state.screen,steps,index:0,target:null,layer,card:layer.querySelector('.guided-tour-card'),onKey,trigger:trigger instanceof HTMLElement&&trigger!==document.body?trigger:null};showGuidedStep();}
+function queueGuidedTour(screen,force=false){const area=tourAreaForScreen(screen);clearTimeout(guidedTourWait);if(!area){if(guidedTour&&guidedTour.screen!==screen)clearGuidedTour(false);return;}if(guidedTour)return;if(!force&&tourSeen(area))return;const attempt=++guidedTourAttempt;let tries=0;const wait=()=>{if(attempt!==guidedTourAttempt||state.screen!==screen)return;if(findTourTarget(guidedSteps[area][0])){startGuidedTour(area);return;}if(++tries<80)guidedTourWait=setTimeout(wait,150);};guidedTourWait=setTimeout(wait,180);}
 function saveDemo() {
   if (!state.demo) return;
   const learnerName = state.role === 'student' ? state.profile.display_name : demoStore()?.learnerName;
@@ -71,7 +107,8 @@ function header() {
   const admin=isAdminPath()||state.role==='content_admin';
   const navIcons={path:'<path d="M4 5h6a3 3 0 0 1 3 3v12a4 4 0 0 0-4-2H4z"/><path d="M13 8a3 3 0 0 1 3-3h4v13h-4a4 4 0 0 0-3 2"/>','market-surprises':'<path d="M4 4v16h16M7 15l4-5 4 3 5-7"/>',classrooms:'<circle cx="9" cy="8" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M17 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 5"/>'};
   const links=admin?'':[ ['path','Practice'],['market-surprises','Bidayaat Market'],['classrooms','Classrooms']].map(([action,label])=>`<button class="nav-link" data-action="${action}" ${active===(action==='market-surprises'?'market':action)?'aria-current="page"':''}><svg class="mobile-nav-icon" viewBox="0 0 24 24" aria-hidden="true">${navIcons[action]}</svg><span>${label}</span></button>`).join('');
-  return `<header class="topbar ${state.screen==='landing'?'landing-nav':'workspace-nav'}">${brand()}<nav class="topnav" aria-label="Main navigation">${links}</nav><div class="topbar-end">${themeToggleMarkup}${signed?`${admin?`<span class="user-chip">${avatarMarkup(accountProfile||state.profile,'user-dot')}<span>${esc(name)}</span></span>`:`<button type="button" class="user-chip profile-trigger" data-action="profile" aria-label="Edit profile for ${esc(name)}" ${active==='profile'?'aria-current="page"':''}>${avatarMarkup(accountProfile||state.profile,'user-dot')}<span>${esc(name)}</span></button>`}<button class="btn btn-small btn-quiet" data-action="signout">Sign out</button>`:'<button class="btn btn-small btn-quiet" data-action="login">Sign in</button><button class="btn btn-small btn-primary" data-action="demo-student" aria-label="Explore the demo"><span class="nav-demo-full">Explore the demo</span><span class="nav-demo-short" aria-hidden="true">Explore</span></button>'}</div></header>`;
+  const tourArea=tourAreaForScreen(state.screen);
+  return `<header class="topbar ${state.screen==='landing'?'landing-nav':'workspace-nav'}">${brand()}<nav class="topnav" aria-label="Main navigation">${links}</nav><div class="topbar-end">${themeToggleMarkup}${tourArea?`<button class="btn btn-small btn-quiet" data-action="start-tour" data-value="${tourArea}" aria-label="Take a tour of ${tourArea==='path'?'Practice':tourArea==='market'?'Bidayaat Market':'Classrooms'}">Tour</button>`:''}${signed?`${admin?`<span class="user-chip">${avatarMarkup(accountProfile||state.profile,'user-dot')}<span>${esc(name)}</span></span>`:`<button type="button" class="user-chip profile-trigger" data-action="profile" aria-label="Edit profile for ${esc(name)}" ${active==='profile'?'aria-current="page"':''}>${avatarMarkup(accountProfile||state.profile,'user-dot')}<span>${esc(name)}</span></button>`}<button class="btn btn-small btn-quiet" data-action="signout">Sign out</button>`:'<button class="btn btn-small btn-quiet" data-action="login">Sign in</button><button class="btn btn-small btn-primary" data-action="demo-student" aria-label="Explore the demo"><span class="nav-demo-full">Explore the demo</span><span class="nav-demo-short" aria-hidden="true">Explore</span></button>'}</div></header>`;
 }
 function shell(content, className='page-wrap') { app.innerHTML = `${header()}<main class="workspace ${className}">${content}</main>`; }
 function profileView(){
@@ -186,7 +223,7 @@ function authView() {
   const passwordField = emailOnly ? '' : `<div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" minlength="8" required placeholder="At least 8 characters"></div>`;
   const options = emailOnly ? '<button type="button" data-action="login-method" data-value="password">Use a password instead</button>'
     : '<button type="button" data-action="login-method" data-value="email">Use an email code instead</button>';
-  shell(`<div class="auth-shell"><aside class="auth-side"><div><div class="eyebrow">Learn by deciding</div><h1>Practice first.<br>Understand why.</h1><p>Sign in to practice the case studies, trade in Bidayaat Market, and join your classroom. Your starting point will be ready when you arrive.</p></div><div class="fine">For schools and universities</div></aside><section class="auth-panel" aria-labelledby="auth-title"><div class="form-card"><h2 id="auth-title">Welcome back</h2><p>${message}</p>${state.authError ? `<div class="form-error" role="alert">${esc(state.authError)}</div>` : ''}${state.authNotice ? `<div class="form-success" role="status">${esc(state.authNotice)}</div>` : ''}<form data-form="auth"><div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="email" required placeholder="you@example.com"></div>${passwordField}<div class="field"><label for="login-classroom-code">Classroom code (optional)</label><input id="login-classroom-code" name="classroom_code" maxlength="32" placeholder="Code from your teacher"></div><p class="form-error hidden" role="alert" data-code-error></p><button class="btn btn-primary btn-block" type="submit">${submitLabel}</button></form><div class="form-note auth-method">${options}</div><div class="form-note preview-links"><button type="button" data-action="create-account">Create account</button><button type="button" data-action="educator-preview">View educator preview</button></div></div></section></div>`);
+  shell(`<div class="auth-shell"><aside class="auth-side"><div><div class="eyebrow">Learn by deciding</div><h1>Practice first.<br>Understand why.</h1><p>Sign in to practice the case studies, trade in Bidayaat Market, and join your classroom. Your starting point will be ready when you arrive.</p></div><div class="fine">For schools and universities</div></aside><section class="auth-panel" aria-labelledby="auth-title"><div class="form-card"><h2 id="auth-title">Welcome back</h2><p>${message}</p>${state.authError ? `<div class="form-error" role="alert">${esc(state.authError)}</div>` : ''}${state.authNotice ? `<div class="form-success" role="status">${esc(state.authNotice)}</div>` : ''}<form data-form="auth"><div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="email" required placeholder="you@example.com"></div>${passwordField}<div class="field"><label for="login-classroom-code">Classroom code (optional)</label><input id="login-classroom-code" name="classroom_code" maxlength="32" value="${esc(state.pendingClassroomCode||'')}" placeholder="Code from your teacher"></div><p class="form-error hidden" role="alert" data-code-error></p><button class="btn btn-primary btn-block" type="submit">${submitLabel}</button></form><div class="form-note auth-method">${options}</div><div class="form-note preview-links"><button type="button" data-action="create-account">Create account</button><button type="button" data-action="educator-preview">View educator preview</button></div></div></section></div>`);
 }
 function refreshAuth(control) {
   const fields = ['#email', '#password', '#admin-email', '#login-classroom-code'];
@@ -266,7 +303,7 @@ function demoSignupView() {
       <div class="field"><label for="signup-password-confirm">Confirm password</label>
         <input id="signup-password-confirm" name="password_confirm" type="password" autocomplete="new-password" minlength="8" required placeholder="Enter your password again">
       </div>
-      <div class="field"><label for="signup-classroom-code">Classroom code (optional)</label><input id="signup-classroom-code" name="classroom_code" maxlength="32" placeholder="Code from your teacher"></div><p class="form-error hidden" role="alert" data-code-error></p>
+      <div class="field"><label for="signup-classroom-code">Classroom code (optional)</label><input id="signup-classroom-code" name="classroom_code" maxlength="32" value="${esc(state.pendingClassroomCode||'')}" placeholder="Code from your teacher"></div><p class="form-error hidden" role="alert" data-code-error></p>
       <button class="btn btn-primary btn-block" type="submit">Send verification code</button>
     </form><div class="form-note"><button data-action="login">Already have an account? Sign in</button><button data-action="change-level">Change starting point</button></div>
   </div></div></div></section>`);
@@ -474,7 +511,7 @@ function render() {
     return;
   }
   if(state.screen==='case') return caseView();
-  if(state.screen==='classrooms') {shell('<div id="classrooms-root"></div>');disposeClassrooms=mountLiveClassroom($('#classrooms-root'),{getToken:getClassroomToken,onSignIn:()=>show('auth')});return;}
+  if(state.screen==='classrooms') {shell('<div id="classrooms-root"></div>');disposeClassrooms=mountLiveClassroom($('#classrooms-root'),{getToken:getClassroomToken,onSignIn:code=>{state.pendingClassroomCode=code||'';if(code)sessionStorage.setItem(CLASSROOM_CODE,code);show('auth');}});return;}
   if(state.screen==='educator') {shell('<div id="classrooms-root"></div>');disposeClassrooms=mountClassrooms($('#classrooms-root'),{preview:true,getToken:getClassroomToken,onOpenCase:openClassroomCase,onSignIn:()=>show('auth'),onSignUp:()=>show('demo-signup')});return;}
   if(state.screen==='content') return contentView();
   if(state.screen==='join') return joinView();
@@ -494,6 +531,7 @@ function screenRoute() {
 
 function paintScreen({focus = true, transition = false} = {}) {
   render();
+  queueGuidedTour(state.screen);
   if (transition) $('main')?.classList.add('screen-enter');
   if (focus) {
     const heading = $(state.screen === 'auth' ? '#auth-title' : 'main h1');
@@ -609,7 +647,7 @@ async function loadCloudData(){
  savePractice();
  cloudLoadedUserId=state.user.id;
  const code=sessionStorage.getItem(CLASSROOM_CODE);
- if(code){try{await classroomRequest({action:'join',code},{token:getClassroomToken()});sessionStorage.removeItem(CLASSROOM_CODE);state.pendingClassroomJoined=true;}catch(error){state.pendingClassroomError=error.message;}finally{sessionStorage.removeItem(CLASSROOM_CODE);}}
+ if(code){try{await classroomRequest({action:'join',code},{token:getClassroomToken()});sessionStorage.removeItem(CLASSROOM_CODE);state.pendingClassroomJoined=true;}catch(error){state.pendingClassroomError=error.message;}finally{sessionStorage.removeItem(CLASSROOM_CODE);state.pendingClassroomCode='';}}
 }
 async function reloadMemberships(userId) {
   const {data,error}=await supabase.from('bidayaat_institution_members').select('institution_id,role').eq('user_id',userId).order('created_at',{ascending:true});
@@ -942,6 +980,7 @@ async function saveCaseProgress() {
 app.addEventListener('click',async event=>{
   const button=event.target.closest('[data-action]');if(!button)return;const action=button.dataset.action,value=button.dataset.value;
   try{
+    if(action==='start-tour'){queueGuidedTour(state.screen,true);return;}
     if(action==='close-case-reward'){button.closest('dialog')?.close();return;}
     if(action==='redo-case'){button.closest('dialog')?.close();replayingCase=true;caseRunId=crypto.randomUUID();state.caseFeedback='';state.selectedChoice='';render();const question=$('.lesson-question')||$('.case-prompt');if(question){question.tabIndex=-1;question.focus({preventScroll:true});question.scrollIntoView({block:'center'});}return;}
     if(action==='home'){event.preventDefault();return show('landing')}

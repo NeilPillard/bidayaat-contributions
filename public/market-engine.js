@@ -65,7 +65,7 @@ export function createMarket(now=Date.now(),random=Math.random) {
  });
  const narrative={lastTickAt:now,tick:0,companies};ensureStoryState(narrative);narrative.storyState.rng=(Math.floor(random()*4294967295)^(now>>>0)^0x9e3779b9)>>>0||123456789;
  const news=[companies[0],companies[2],companies[6]].map((company,i)=>{const event=makeNews(company,-i-1,now-i*MARKET_INTERVAL,random,narrative);company.pressure=event.pressure;company.pressureSource={headline:event.headline,body:event.body};company.pressureTicks=18;return event;});
- return ensureFutureEvents({storyState:narrative.storyState,version:3,currency:'QAR',conditionMode:'auto',startingCash:MARKET_START_CASH,revision:0,tick:0,lastTickAt:now,cash:MARKET_START_CASH,holdings:{},realized:0,trades:[],companies,news,regime:0,index:10000,indexOpen:10000,sectorMoves:{},nextNewsTick:1});
+ return ensureFutureEvents({storyState:narrative.storyState,version:3,currency:'QAR',conditionMode:'auto',interestRatePercent:4,startingCash:MARKET_START_CASH,revision:0,tick:0,lastTickAt:now,cash:MARKET_START_CASH,holdings:{},realized:0,trades:[],companies,news,regime:0,index:10000,indexOpen:10000,sectorMoves:{},nextNewsTick:1});
 }
 export function validMarket(state) {
  return state?.version===3&&state.currency==='QAR'&&Number.isSafeInteger(state.cash)&&state.cash>=0
@@ -108,7 +108,8 @@ export function advanceMarket(current,now=Date.now(),random=Math.random) {
   const regime=regimes[state.regime];
   const broad=(random()-.5)*.002*regime.vol+regime.drift;
   const sectorMoves={};for(const company of state.companies) if(!(company.sector in sectorMoves)) sectorMoves[company.sector]=(random()-.5)*.002*regime.vol+(stories.sectorTrend[company.sector]||0);
-  state.index=Math.max(100,Math.round(state.index*(1+broad)));
+  const rate=(Number.isFinite(state.interestRatePercent)?state.interestRatePercent:4),ratePressure=(4-rate)*.0001;
+  state.index=Math.max(100,Math.round(state.index*(1+broad+ratePressure)));
   for(const company of state.companies) {
    company.previous=company.price;
    const eventMove=company.pressureTicks>0?company.pressure/18:0;
@@ -116,7 +117,7 @@ export function advanceMarket(current,now=Date.now(),random=Math.random) {
    company.momentum=company.momentum*.6+(random()-.5)*company.volatility*.5;
    const reversion=-Math.log(company.price/company.referencePrice)*.00045;
    const tradingNoise=(random()-.5)*company.volatility*2*regime.vol;
-   const movement=clamp(broad*company.beta+sectorMoves[company.sector]+tradingNoise+company.momentum+eventMove+jump+reversion,-.065,.065);
+   const movement=clamp(broad*company.beta+sectorMoves[company.sector]+tradingNoise+company.momentum+eventMove+jump+reversion+ratePressure,-.065,.065);
    const planned=scheduled.find(e=>e.symbol===company.symbol);
    company.price=Math.max(100,Math.round(company.price*(1+movement)*(planned?1+planned.shock:1)));
    company.history=[...company.history.slice(-(MARKET_HISTORY-1)),company.price];
