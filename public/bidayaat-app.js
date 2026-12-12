@@ -70,10 +70,10 @@ const guidedSteps={
   classrooms:[
     {targets:['.live-heading'],title:'Learn together',body:'Classrooms let teachers host live quizzes and give students a place to join and play.'},
     {targets:['.live-create-form[data-form="create"]','.live-create-grid'],title:'Create a classroom',body:'Teachers can create a room here, then share its join code or link with students.'},
-    {targets:['.live-create-form[data-form="join"]','.live-join-form'],title:'Join with a code',body:'Students can enter the classroom code from their teacher. Guests can join a live game by entering their name and the code.'},
+    {targets:['.live-create-form[data-form="join"]','.live-join-form'],title:'Join with a code',body:'Quiz students can join with a name and code or link. Market competitors sign in with a verified email so each portfolio and result stays attached to their account.'},
     {targets:['.live-existing-rooms','.live-lobby-main'],title:'Open a classroom',body:'Your rooms appear here. Open one to see who has joined, share its link, and prepare the quiz.'},
-    {targets:['.live-setup'],title:'Build the quiz',body:'Teachers can choose existing finance questions or write their own with answer choices, explanations, points, and market materials.'},
-    {targets:['.live-game','.live-leaderboard'],title:'Play and follow the scores',body:'Students answer before the timer ends. Faster correct answers earn more points, and the leaderboard updates during the game.'},
+    {targets:['.live-setup'],title:'Set up an activity',body:'Choose a live quiz or a Bidayaat Market competition. Quizzes can use existing questions or your own; market competitions let you set the market direction, interest rate, starting balance, and duration.'},
+    {targets:['.live-market-competition','.live-game','.live-leaderboard'],title:'Play and follow the scores',body:'Quiz scores reward faster correct answers. In a market competition, students trade with virtual QAR and compare portfolio values on the live leaderboard.'},
   ],
 };
 let guidedTour=null,guidedTourWait=0,guidedTourAttempt=0;
