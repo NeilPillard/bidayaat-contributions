@@ -101,11 +101,7 @@ function positionGuidedTour(){
   const left=Math.max(0,rect.left-pad),top=Math.max(0,rect.top-pad),right=Math.min(innerWidth,rect.right+pad),bottom=Math.min(innerHeight,rect.bottom+pad);
   const radius=getComputedStyle(target).borderTopLeftRadius;
   const hole=layer.querySelector('.guided-tour-hole');
-  const nextBox={left,top,width:Math.max(0,right-left),height:Math.max(0,bottom-top),borderRadius:radius==='0px'?'18px':radius};
-  const previous=guidedTour.lastHole;
-  Object.assign(hole.style,{left:nextBox.left+'px',top:nextBox.top+'px',width:nextBox.width+'px',height:nextBox.height+'px',borderRadius:nextBox.borderRadius});
-  if(previous && !matchMedia('(prefers-reduced-motion: reduce)').matches){hole.animate([{left:previous.left+'px',top:previous.top+'px',width:previous.width+'px',height:previous.height+'px',borderRadius:previous.borderRadius},{left:nextBox.left+'px',top:nextBox.top+'px',width:nextBox.width+'px',height:nextBox.height+'px',borderRadius:nextBox.borderRadius}],{duration:520,easing:'cubic-bezier(.22,.75,.25,1)'});}
-  guidedTour.lastHole=nextBox;
+  Object.assign(hole.style,{left:left+'px',top:top+'px',width:Math.max(0,right-left)+'px',height:Math.max(0,bottom-top)+'px',borderRadius:radius==='0px'?'18px':radius});
   const phone=innerWidth<=600,width=Math.min(phone?420:360,innerWidth-margin*2);
   card.style.width=width+'px';
   const height=card.offsetHeight;
@@ -137,7 +133,7 @@ function showGuidedStep(){
  previous.style.visibility=previous.disabled?'hidden':'visible';
  layer.querySelector('[data-tour="next"]').textContent=guidedTour.index===steps.length-1?'Finish':'Next';
  target.scrollIntoView({block:'center',inline:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
- requestAnimationFrame(positionGuidedTour);
+ requestAnimationFrame(()=>{positionGuidedTour();setTimeout(()=>{if(guidedTour?.target===target)positionGuidedTour();},420);});
  layer.querySelector('[data-tour="next"]').focus({preventScroll:true});
 }
 function moveGuidedTour(direction){if(!guidedTour)return;if(direction>0&&guidedTour.index===guidedTour.steps.length-1){clearGuidedTour(true);return;}guidedTour.index=Math.max(0,guidedTour.index+direction);showGuidedStep();}
