@@ -312,3 +312,25 @@
 .guided-tour-card { transition: left 360ms ease, top 360ms ease; }
 
 .live-custom-questions { overflow-anchor: none; }
+.live-custom-question { gap: 18px; padding: 24px; border-radius: 22px; }
+.live-builder-label { display:grid; gap:8px; font-weight:650; }
+.live-answer-builder { display:grid; gap:12px; padding:18px; border:1px solid var(--line); border-radius:18px; background:var(--surface-subtle,#f8f9fb); }
+.live-builder-section-head h4 { margin:0; font-size:16px; }
+.live-builder-section-head p,.live-option-entry span,.live-points-field small { color:var(--muted); font-size:12px; }
+.live-custom-option { grid-template-columns:minmax(0,1fr) auto; align-items:center; padding:12px; border-radius:14px; }
+.live-option-entry { display:grid; gap:6px; }
+.live-correct-toggle { padding:8px 10px; border:1px solid var(--line); border-radius:12px; background:var(--surface); white-space:nowrap; }
+.live-points-field { display:flex; justify-content:space-between; gap:16px; padding:14px 16px; border-radius:16px; background:var(--surface-subtle,#f8f9fb); }
+.live-points-field span { display:grid; gap:4px; }
+.live-points-field input { width:110px!important; }
+.live-exhibits-builder { border:1px solid var(--line)!important; border-radius:16px!important; padding:0!important; overflow:hidden; }
+.live-exhibits-builder > summary,.live-answer-explanation > summary { display:flex; justify-content:space-between; align-items:center; gap:14px; padding:16px; cursor:pointer; list-style:none; }
+.live-exhibits-builder > summary::-webkit-details-marker,.live-answer-explanation > summary::-webkit-details-marker { display:none; }
+.live-exhibits-builder > summary span:first-child { display:grid; gap:4px; }
+.live-exhibits-builder > summary small,.live-answer-explanation summary span { color:var(--muted); font-size:12px; }
+.live-material-summary-action { color:var(--leaf); font-weight:650; }
+.live-exhibits-content { padding:0 16px 16px; }
+.live-exhibits-content > p { color:var(--muted); font-size:13px; }
+.live-answer-explanation { border:1px solid var(--line); border-radius:14px; }
+.live-answer-explanation textarea { width:calc(100% - 24px); margin:0 12px 12px; }
+@media(max-width:620px){.live-custom-question{padding:16px}.live-answer-builder{padding:12px}.live-custom-option{grid-template-columns:1fr}.live-points-field{align-items:flex-start}.live-points-field input{width:100px!important}}
