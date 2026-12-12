@@ -7,6 +7,11 @@ import './mobile.css';
 export const metadata = {
   title: 'Bidayaat - THE MARKET, YOUR CLASSROOM',
   description: 'Learn investing through real-world case studies, clear explanations, and a virtual practice market.',
+  icons: {
+    icon: '/favicon.png',
+    shortcut: '/favicon.png',
+    apple: '/favicon.png',
+  },
 };
 
 export default function RootLayout({ children }) {

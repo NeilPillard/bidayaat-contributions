@@ -1,4 +1,5 @@
 import {syncLearningRewards,restoreLearningCredits} from './learning-rewards.js';
+import {appLoadingMarkup} from './app-loading.js';
 import {qatarTime,qatarDate,qatarTimestamp} from './market-time.js';
 import {createOrderProcessing,limitSellQuantity} from './order-processing.js';
 import {companyMarketNews} from './market-news.js';
@@ -48,7 +49,7 @@ export function mountMarket(root, userId, completedCaseIds=[]) {
   async function read(){return readSaved(await readMarketSnapshot(key));}
   state = readLegacy();
   root.classList.add('market-is-loading');root.setAttribute('aria-busy','true');
-  root.innerHTML = `<p class="container market-loading-message" data-market-loading role="status">Loading your saved market…</p><section class="market-page" aria-live="off"><div class="container">
+  root.innerHTML = `${appLoadingMarkup()}<section class="market-page" aria-live="off"><div class="container">
     <header class="market-page-heading"><div><p class="eyebrow">Practice market</p><h1>Bidayaat Market</h1><p>Follow companies, read the news, and manage your investments.</p></div><div class="market-header-actions"><button class="btn btn-outline" data-market-action="news">Company news</button><button class="btn btn-quiet" data-market-action="reset">Reset market</button></div></header>
     <section class="market-pulse" aria-label="Market snapshot">
       <div class="market-snapshot-tile"><span class="snapshot-label">Market index</span><strong class="snapshot-value" data-market-index></strong><small class="snapshot-caption">Bidayaat 20 · starts at 100</small></div>
@@ -80,7 +81,7 @@ export function mountMarket(root, userId, completedCaseIds=[]) {
     </div>
     <section class="panel market-portfolio"><h2>Your holdings</h2><div data-market-holdings></div></section>
     <details class="lesson-detail market-reference-help"><summary>About this market</summary><p>Practice prices use either a dated market reference converted to QAR or a fictional starting price. Trading, company updates, and earnings inputs are simulated.</p><div data-market-references></div></details><details class="lesson-detail market-trade-history"><summary>Trade history</summary><div data-market-trades></div></details>
-    <dialog class="market-processing-dialog" aria-labelledby="order-processing-title"><p class="eyebrow">Practice order</p><div class="order-processing-spinner" aria-hidden="true"></div><h2 id="order-processing-title">Purchasing your shares</h2><p data-order-processing-details></p><div class="order-processing-bar" aria-hidden="true"><span></span></div><p class="fine">Your order completes at the available quote. Prices may move while it processes.</p><button class="btn btn-outline" data-market-action="cancel-order">Cancel order</button></dialog>
+    <dialog class="market-processing-dialog" aria-label="Processing practice order">${appLoadingMarkup({extra:'<button class="btn btn-outline" data-market-action="cancel-order">Cancel order</button>'})}</dialog>
     <dialog class="market-news-dialog" aria-labelledby="market-news-title"><header><div><p class="eyebrow">Fictional company updates</p><h2 id="market-news-title">Company news</h2></div><button class="btn btn-outline btn-small" data-market-action="close-news">Close</button></header><div class="market-news-tabs" role="group" aria-label="Company news view"><button class="btn btn-small btn-outline" data-market-action="news-tab" data-tab="latest" aria-pressed="true">Latest news</button><button class="btn btn-small btn-quiet" data-market-action="news-tab" data-tab="future" aria-pressed="false">Look ahead</button></div><section data-news-latest><label class="market-news-filter-label" for="market-news-company">News for</label><select id="market-news-company" data-market-news-filter><option value="all">All companies</option>${state.companies.map(c=>`<option value="${c.symbol}" ${c.symbol===newsFilter?'selected':''}>${esc(c.name)}</option>`).join('')}</select><p class="market-news-intro">Company announcements and the same trading updates shown behind each chart move.</p><button class="btn btn-outline btn-small market-news-refresh" data-market-action="refresh-news">Show latest updates</button><article class="market-latest-news market-live-news"><span>Latest update · live</span><strong data-market-live-headline></strong></article><div data-market-news></div></section><section data-news-future hidden><div class="future-intro"><p class="eyebrow">Learning aid · scripted future</p><h3>See the next moves.</h3><p>See scheduled rises and drops before they happen. Review a company to decide what to buy, hold, or sell.</p><small>A scripted learning aid. Real market moves remain uncertain.</small></div><div class="market-future-horizons" role="group" aria-label="Look-ahead window"><button class="btn btn-small btn-outline" data-market-action="future-window" data-hours="1" aria-pressed="true">Next hour</button><button class="btn btn-small btn-quiet" data-market-action="future-window" data-hours="3" aria-pressed="false">1–3 hours</button><button class="btn btn-small btn-quiet" data-market-action="future-window" data-hours="5" aria-pressed="false">3–5 hours</button></div><p class="future-time-help">1 market hour = 1 minute here. Prices still move between events.</p><h4 class="future-window-title" data-future-window-title>Events in the next market hour</h4><div data-market-future></div></section></dialog><dialog class="market-reset-dialog" aria-labelledby="market-reset-title"><p class="eyebrow">A fresh practice round</p><h2 id="market-reset-title">Start again with 10,000 QAR?</h2><p>Your current shares and trades will clear. Prices, news, and the market clock start fresh, with Automatic conditions.</p><p class="fine">Your lessons, classrooms and reward history stay saved. You can restore your previous market from the cash card.</p><p class="market-order-message" data-reset-error role="alert"></p><div class="market-reset-actions"><button class="btn btn-outline" data-market-action="cancel-reset">Cancel</button><button class="btn btn-primary" data-market-action="confirm-reset">Start fresh</button></div></dialog>
   </div></section>`;
 
@@ -236,8 +237,6 @@ export function mountMarket(root, userId, completedCaseIds=[]) {
     update();
     try {
       executeTrade(state,order); // Reject invalid orders before showing a processing animation.
-      find('#order-processing-title').textContent=order.side==='buy'?'Purchasing your shares':'Selling your shares';
-      find('[data-order-processing-details]').textContent=`${order.quantity} ${order.symbol} ${order.quantity===1?'share':'shares'}`;
       orderDialog.showModal();
       const ready=await orderProcessing.start();
       if(!ready||disposed){if(!disposed)message.textContent='Order cancelled. No shares were traded.';return;}
@@ -336,7 +335,7 @@ export function mountMarket(root, userId, completedCaseIds=[]) {
   find('[data-market-references]').innerHTML=state.companies.map(c=>`<p><strong>${esc(c.name)}</strong> · starting reference ${money(c.referencePrice)} QAR</p>`).join('');
   find('[data-reset-notice]').hidden=!hasBackup;
   update();
-  syncLearningRewards(userId,completedCaseIds).then(()=>transact(latest => latest)).catch(error => { message.textContent = `Saving is unavailable. ${error.message}`; }).finally(()=>{root.classList.remove('market-is-loading');root.removeAttribute('aria-busy');find('[data-market-loading]')?.remove();});
+  syncLearningRewards(userId,completedCaseIds).then(()=>transact(latest => latest)).catch(error => { message.textContent = `Saving is unavailable. ${error.message}`; }).finally(()=>{root.classList.remove('market-is-loading');root.removeAttribute('aria-busy');find('[data-app-loading]')?.remove();});
   const timer = setInterval(() => {
     if (!document.hidden && (!busy||orderDialog.open&&!executingOrder)) transact(latest => latest).catch(error => { message.textContent = error.message; });
   }, MARKET_INTERVAL);
