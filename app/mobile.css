@@ -294,3 +294,12 @@
 .guided-tour-actions { border-color: var(--line); }
 .guided-tour-card .btn { min-height: 44px; padding-inline: 16px; }
 .guided-tour-card-head [data-tour="skip"] { color: var(--muted); }
+.guided-tour-hole { border-radius: 16px; border: 2px solid #fff; box-shadow: 0 0 0 200vmax rgb(20 25 30 / 64%); }
+.guided-tour-card { border-radius: 22px; }
+.guided-tour-actions .btn { min-width: 76px; }
+.guided-tour-card-head [data-tour="skip"] { min-height: 40px; }
+@media(max-width:600px) {
+  .guided-tour-card { padding: 18px; max-height: 44dvh; }
+  .guided-tour-title { font-size: 19px; }
+  .guided-tour-copy { font-size: 13px; line-height: 1.55; }
+}

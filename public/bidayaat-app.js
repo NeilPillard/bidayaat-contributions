@@ -84,27 +84,30 @@ const guidedSteps={
 let guidedTour=null,guidedTourWait=0,guidedTourAttempt=0;
 function tourAreaForScreen(screen){return Object.hasOwn(guidedSteps,screen)?screen:'';}
 function tourSeen(area){try{return localStorage.getItem(TOUR_SEEN+area)==='1';}catch{return false;}}
-function findTourTarget(step){for(const selector of step.targets){const target=document.querySelector(selector);if(target && target.getClientRects().length){if(target.offsetHeight>innerHeight*.42)return target.querySelector('h1,h2,h3,label,summary')||target;return target;}}return null;}
+function findTourTarget(step){
+  for(const selector of step.targets){
+    const targets=[...document.querySelectorAll(selector)].filter(node=>node.getClientRects().length);
+    const target=targets.find(node=>node.offsetHeight<innerHeight*.42)||targets[0];
+    if(target)return target;
+  }
+  return null;
+}
 function clearGuidedTour(markSeen=false){clearTimeout(guidedTourWait);guidedTourWait=0;guidedTourAttempt++;if(!guidedTour)return;const {area,target,layer,onKey,trigger}=guidedTour;if(markSeen){try{localStorage.setItem(TOUR_SEEN+area,'1');}catch{}}target?.classList.remove('guided-tour-target');document.body.classList.remove('guided-tour-open');app.inert=false;const footer=document.querySelector('.site-footer');if(footer)footer.inert=false;document.removeEventListener('keydown',onKey);window.removeEventListener('resize',positionGuidedTour);window.removeEventListener('scroll',positionGuidedTour,true);layer.remove();guidedTour=null;if(trigger?.isConnected)trigger.focus({preventScroll:true});}
-function positionGuidedTour() {
-  if (!guidedTour) return;
-  const {target, layer, card} = guidedTour;
-  if (!target?.isConnected) { showGuidedStep(); return; }
-  const rect = target.getBoundingClientRect();
-  const inset = 12, gap = 12;
-  const left = Math.max(0, rect.left - 4), top = Math.max(0, rect.top - 4);
-  const right = Math.min(innerWidth, rect.right + 4), bottom = Math.min(innerHeight, rect.bottom + 4);
-  const hole = layer.querySelector('.guided-tour-hole');
-  Object.assign(hole.style, {left: left+'px', top: top+'px', width: Math.max(0,right-left)+'px',
-    height: Math.max(0,bottom-top)+'px', borderRadius: 'max(var(--radius-control), '+getComputedStyle(target).borderTopLeftRadius+')'});
-  const phone = innerWidth <= 600;
-  const width = phone ? innerWidth-inset*2 : Math.min(380, innerWidth-inset*2);
-  card.style.width = width+'px';
-  const height = card.offsetHeight;
-  const below = innerHeight - bottom, above = top;
-  const preferred = phone ? (below >= height + gap || below >= above ? innerHeight-height-inset : inset) : below >= height + inset + gap || below >= above ? bottom + gap : top - height - gap;
-  card.style.top = Math.max(inset, Math.min(innerHeight-height-inset, preferred))+'px';
-  card.style.left = Math.max(inset, Math.min(innerWidth-width-inset,(left+right-width)/2))+'px';
+function positionGuidedTour(){
+  if(!guidedTour)return;
+  const {target,layer,card}=guidedTour;
+  if(!target?.isConnected){showGuidedStep();return;}
+  const rect=target.getBoundingClientRect(),inset=16,gap=14;
+  const left=Math.max(0,rect.left-4),top=Math.max(0,rect.top-4);
+  const right=Math.min(innerWidth,rect.right+4),bottom=Math.min(innerHeight,rect.bottom+4);
+  const radius=getComputedStyle(target).borderTopLeftRadius;
+  Object.assign(layer.querySelector('.guided-tour-hole').style,{left:left+'px',top:top+'px',width:Math.max(0,right-left)+'px',height:Math.max(0,bottom-top)+'px',borderRadius:radius==='0px'?'16px':radius});
+  const phone=innerWidth<=600,width=Math.min(phone?440:380,innerWidth-inset*2);
+  card.style.width=width+'px';
+  const height=card.offsetHeight,below=innerHeight-bottom,above=top;
+  const placeBelow=below>=height+gap||below>=above;
+  const position=phone?(placeBelow?innerHeight-height-inset:inset):(placeBelow?bottom+gap:top-height-gap);
+  Object.assign(card.style,{top:Math.max(inset,Math.min(innerHeight-height-inset,position))+'px',left:Math.max(inset,Math.min(innerWidth-width-inset,(left+right-width)/2))+'px'});
 }
 function showGuidedStep(){if(!guidedTour)return;const {steps,area,layer}=guidedTour;let step=steps[guidedTour.index],target;while(step&&!(target=findTourTarget(step))){guidedTour.index++;step=steps[guidedTour.index];}if(!step){clearGuidedTour(true);return;}guidedTour.target?.classList.remove('guided-tour-target');guidedTour.target=target;target.classList.add('guided-tour-target');target.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});layer.querySelector('.guided-tour-count').textContent=`${guidedTour.index+1} of ${steps.length}`;layer.querySelector('.guided-tour-title').textContent=step.title;layer.querySelector('.guided-tour-copy').textContent=step.body;const previous=layer.querySelector('[data-tour="previous"]');previous.disabled=guidedTour.index===0;previous.style.visibility=previous.disabled?"hidden":"visible";layer.querySelector('[data-tour="next"]').textContent=guidedTour.index===steps.length-1?'Finish':'Next';requestAnimationFrame(positionGuidedTour);layer.querySelector('[data-tour="next"]').focus({preventScroll:true});}
 function moveGuidedTour(direction){if(!guidedTour)return;if(direction>0&&guidedTour.index===guidedTour.steps.length-1){clearGuidedTour(true);return;}guidedTour.index=Math.max(0,guidedTour.index+direction);showGuidedStep();}
