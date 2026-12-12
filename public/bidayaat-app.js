@@ -120,7 +120,26 @@ function positionGuidedTour(){
   cardLeft=Math.max(margin,Math.min(innerWidth-width-margin,cardLeft));
   Object.assign(card.style,{top:cardTop+'px',left:cardLeft+'px'});
 }
-function showGuidedStep(){if(!guidedTour)return;const {steps,area,layer}=guidedTour;let step=steps[guidedTour.index],target;while(step&&!(target=findTourTarget(step))){guidedTour.index++;step=steps[guidedTour.index];}if(!step){clearGuidedTour(true);return;}guidedTour.target?.classList.remove('guided-tour-target');guidedTour.target=target;target.classList.add('guided-tour-target');layer.querySelector('.guided-tour-count').textContent=`${guidedTour.index+1} of ${steps.length}`;layer.querySelector('.guided-tour-title').textContent=step.title;layer.querySelector('.guided-tour-copy').textContent=step.body;const previous=layer.querySelector('[data-tour="previous"]');previous.disabled=guidedTour.index===0;previous.style.visibility=previous.disabled?"hidden":"visible";layer.querySelector('[data-tour="next"]').textContent=guidedTour.index===steps.length-1?'Finish':'Next';requestAnimationFrame(positionGuidedTour);layer.querySelector('[data-tour="next"]').focus({preventScroll:true});}
+function showGuidedStep(){
+ if(!guidedTour)return;
+ const {steps,layer}=guidedTour;
+ let step=steps[guidedTour.index],target;
+ while(step&&!(target=findTourTarget(step))){guidedTour.index++;step=steps[guidedTour.index];}
+ if(!step){clearGuidedTour(true);return;}
+ guidedTour.target?.classList.remove('guided-tour-target');
+ guidedTour.target=target;
+ target.classList.add('guided-tour-target');
+ layer.querySelector('.guided-tour-count').textContent=`${guidedTour.index+1} of ${steps.length}`;
+ layer.querySelector('.guided-tour-title').textContent=step.title;
+ layer.querySelector('.guided-tour-copy').textContent=step.body;
+ const previous=layer.querySelector('[data-tour="previous"]');
+ previous.disabled=guidedTour.index===0;
+ previous.style.visibility=previous.disabled?'hidden':'visible';
+ layer.querySelector('[data-tour="next"]').textContent=guidedTour.index===steps.length-1?'Finish':'Next';
+ target.scrollIntoView({block:'center',inline:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+ requestAnimationFrame(positionGuidedTour);
+ layer.querySelector('[data-tour="next"]').focus({preventScroll:true});
+}
 function moveGuidedTour(direction){if(!guidedTour)return;if(direction>0&&guidedTour.index===guidedTour.steps.length-1){clearGuidedTour(true);return;}guidedTour.index=Math.max(0,guidedTour.index+direction);showGuidedStep();}
 function startGuidedTour(area){const steps=guidedSteps[area]?.filter(step=>findTourTarget(step));if(!steps?.length)return;const trigger=document.activeElement;clearGuidedTour(false);const layer=document.createElement('div');layer.className='guided-tour-layer';layer.innerHTML='<div class="guided-tour-hole" aria-hidden="true"></div><section class="guided-tour-card" role="dialog" aria-modal="true" aria-labelledby="guided-tour-title"><div class="guided-tour-card-head"><span class="guided-tour-count"></span><button type="button" class="btn btn-quiet btn-small" data-tour="skip">Skip tour</button></div><h2 class="guided-tour-title" id="guided-tour-title"></h2><p class="guided-tour-copy"></p><div class="guided-tour-actions"><button type="button" class="btn btn-quiet btn-small" data-tour="previous">Back</button><button type="button" class="btn btn-primary btn-small" data-tour="next">Next</button></div></section>';
  const onKey=event=>{if(!guidedTour)return;if(event.key==='Escape'){event.preventDefault();clearGuidedTour(true);}else if(event.key==='ArrowRight'){event.preventDefault();moveGuidedTour(1);}else if(event.key==='ArrowLeft'){event.preventDefault();moveGuidedTour(-1);}};
