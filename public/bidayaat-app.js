@@ -66,52 +66,82 @@ const guidedSteps={
     {targets:['.path-progress'],title:'Track your progress',body:'This shows how many cases you have completed in this level. You can change your starting level at any time.'},
   ],
   market:[
-    {targets:['.market-pulse'],title:'Read the market snapshot',body:'Check the index and the market clock here. Conditions change as the simulation runs.'},
-    {targets:['.market-watch'],title:'Choose a company',body:'Search or select a company to see its details. All companies, prices, news, and trades here are part of a practice simulation.'},
-    {targets:['#market-trading'],title:'Explore the chart',body:'Review the company update, chart, price history, and figures. You can pause the chart and inspect individual moves.'},
+    {targets:['.market-snapshot-tile'],title:'Read the market snapshot',body:'The index starts at 100. Check the market clock and changing conditions in the tiles beside it.'},
+    {targets:['.market-watch .market-search'],title:'Choose a company',body:'Search by name or symbol, then select a company from the list to see its details.'},
+    {targets:['.market-chart-controls'],title:'Explore the chart',body:'Switch between candles and a line, change the time window, or pause the chart to inspect a move.'},
     {targets:['.market-order'],title:'Place a practice order',body:'Choose Buy or Sell, set a whole number of shares, and review the estimate before submitting. Orders use virtual QAR.'},
-    {targets:['.market-account'],title:'Keep track of your portfolio',body:'Available cash, total value, and profit or loss update as your simulated holdings change. Your balance has no real-world cash value.'},
+    {targets:['.market-cash-card'],title:'Keep track of your portfolio',body:'Available cash, total value, and profit or loss update as your simulated holdings change. Your balance has no real-world cash value.'},
   ],
   classrooms:[
     {targets:['.live-heading'],title:'Learn together',body:'Classrooms let teachers host live quizzes and give students a place to join and play.'},
-    {targets:['.live-create-form[data-form="create"]','.live-create-grid'],title:'Create a classroom',body:'Teachers can create a room here, then share its join code or link with students.'},
-    {targets:['.live-create-form[data-form="join"]','.live-join-form'],title:'Join with a code',body:'Use a code or invite link to join. For a market competition, sign in with your student email.'},
-    {targets:['.live-existing-rooms','.live-lobby-main'],title:'Open a classroom',body:'Your rooms appear here. Open one to see who has joined, share its link, and prepare the quiz.'},
-    {targets:['.live-setup'],title:'Set up an activity',body:'Choose a live quiz or a Bidayaat Market competition. Quizzes can use existing questions or your own; market competitions let you set the market direction, interest rate, starting balance, and duration.'},
-    {targets:['.live-market-competition','.live-game','.live-leaderboard'],title:'Play and follow the scores',body:'Quiz scores reward faster correct answers. In a market competition, students trade with virtual QAR and compare portfolio values on the live leaderboard.'},
+    {targets:['.live-create-form[data-form="create"] h2','.live-create-grid'],title:'Create a classroom',body:'Teachers can create a room here, then share its join code or link with students.'},
+    {targets:['.live-create-form[data-form="join"] h2','.live-join-form button[type="submit"]'],title:'Join with a code',body:'Use a code or invite link to join. For a market competition, sign in with your student email.'},
+    {targets:['.live-existing-rooms .live-section-head','.live-lobby-main .live-section-head'],title:'Open a classroom',body:'Your rooms appear here. Open one to see who has joined, share its link, and prepare the quiz.'},
+    {targets:['.live-setup-modes','.live-game-top','.live-market-summary .live-game-top'],title:'Set up an activity',body:'Choose a live quiz or a Bidayaat Market competition. Quizzes can use existing questions or your own; market competitions let you set the market direction, interest rate, starting balance, and duration.'},
+    {targets:['.live-leaderboard .live-section-head','.live-market-stats','.live-game-top'],title:'Play and follow the scores',body:'Quiz scores reward faster correct answers. In a market competition, students trade with virtual QAR and compare portfolio values on the live leaderboard.'},
   ],
 };
 let guidedTour=null,guidedTourWait=0,guidedTourAttempt=0;
 function tourAreaForScreen(screen){return Object.hasOwn(guidedSteps,screen)?screen:'';}
 function tourSeen(area){try{return localStorage.getItem(TOUR_SEEN+area)==='1';}catch{return false;}}
-function findTourTarget(step){for(const selector of step.targets){const target=document.querySelector(selector);if(target && target.getClientRects().length){if(target.offsetHeight>innerHeight*.42)return target.querySelector('h1,h2,h3,label,summary')||target;return target;}}return null;}
-function clearGuidedTour(markSeen=false){clearTimeout(guidedTourWait);guidedTourWait=0;guidedTourAttempt++;if(!guidedTour)return;const {area,target,layer,onKey,trigger}=guidedTour;if(markSeen){try{localStorage.setItem(TOUR_SEEN+area,'1');}catch{}}target?.classList.remove('guided-tour-target');document.body.classList.remove('guided-tour-open');app.inert=false;const footer=document.querySelector('.site-footer');if(footer)footer.inert=false;document.removeEventListener('keydown',onKey);window.removeEventListener('resize',positionGuidedTour);window.removeEventListener('scroll',positionGuidedTour,true);layer.remove();guidedTour=null;if(trigger?.isConnected)trigger.focus({preventScroll:true});}
-function positionGuidedTour() {
-  if (!guidedTour) return;
-  const {target, layer, card} = guidedTour;
-  if (!target?.isConnected) { showGuidedStep(); return; }
-  const rect = target.getBoundingClientRect();
-  const inset = 12, gap = 12;
-  const left = Math.max(0, rect.left - 4), top = Math.max(0, rect.top - 4);
-  const right = Math.min(innerWidth, rect.right + 4), bottom = Math.min(innerHeight, rect.bottom + 4);
-  const hole = layer.querySelector('.guided-tour-hole');
-  Object.assign(hole.style, {left: left+'px', top: top+'px', width: Math.max(0,right-left)+'px',
-    height: Math.max(0,bottom-top)+'px', borderRadius: 'max(var(--radius-control), '+getComputedStyle(target).borderTopLeftRadius+')'});
-  const phone = innerWidth <= 600;
-  const width = phone ? innerWidth-inset*2 : Math.min(380, innerWidth-inset*2);
-  card.style.width = width+'px';
-  const height = card.offsetHeight;
-  const below = innerHeight - bottom, above = top;
-  const preferred = phone ? (below >= height + gap || below >= above ? innerHeight-height-inset : inset) : below >= height + inset + gap || below >= above ? bottom + gap : top - height - gap;
-  card.style.top = Math.max(inset, Math.min(innerHeight-height-inset, preferred))+'px';
-  card.style.left = Math.max(inset, Math.min(innerWidth-width-inset,(left+right-width)/2))+'px';
+function findTourTarget(step){
+  for(const selector of step.targets){
+    const targets=[...document.querySelectorAll(selector)].filter(node=>node.getClientRects().length);
+    const target=targets.find(node=>node.offsetHeight<innerHeight*.42)||targets[0];
+    if(target)return target;
+  }
+  return null;
 }
-function showGuidedStep(){if(!guidedTour)return;const {steps,area,layer}=guidedTour;let step=steps[guidedTour.index],target;while(step&&!(target=findTourTarget(step))){guidedTour.index++;step=steps[guidedTour.index];}if(!step){clearGuidedTour(true);return;}guidedTour.target?.classList.remove('guided-tour-target');guidedTour.target=target;target.classList.add('guided-tour-target');target.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});layer.querySelector('.guided-tour-count').textContent=`${guidedTour.index+1} of ${steps.length}`;layer.querySelector('.guided-tour-title').textContent=step.title;layer.querySelector('.guided-tour-copy').textContent=step.body;const previous=layer.querySelector('[data-tour="previous"]');previous.disabled=guidedTour.index===0;previous.style.visibility=previous.disabled?"hidden":"visible";layer.querySelector('[data-tour="next"]').textContent=guidedTour.index===steps.length-1?'Finish':'Next';requestAnimationFrame(positionGuidedTour);layer.querySelector('[data-tour="next"]').focus({preventScroll:true});}
+function clearGuidedTour(markSeen=false){clearTimeout(guidedTourWait);guidedTourWait=0;guidedTourAttempt++;if(!guidedTour)return;const {area,target,layer,onKey,trigger}=guidedTour;if(markSeen){try{localStorage.setItem(TOUR_SEEN+area,'1');}catch{}}target?.classList.remove('guided-tour-target');document.body.classList.remove('guided-tour-open');app.inert=false;const footer=document.querySelector('.site-footer');if(footer)footer.inert=false;document.removeEventListener('keydown',onKey);window.removeEventListener('resize',positionGuidedTour);window.removeEventListener('scroll',positionGuidedTour,true);layer.remove();guidedTour=null;if(trigger?.isConnected)trigger.focus({preventScroll:true});}
+function positionGuidedTour(){
+ if(!guidedTour)return;
+ const {target,layer,card}=guidedTour;
+ if(!target?.isConnected){showGuidedStep();return;}
+ const bounds=target.getBoundingClientRect();
+ const pad=7,gap=16,edge=16;
+ const left=Math.max(0,bounds.left-pad),top=Math.max(0,bounds.top-pad);
+ const right=Math.min(innerWidth,bounds.right+pad),bottom=Math.min(innerHeight,bounds.bottom+pad);
+ const radius=getComputedStyle(target).borderTopLeftRadius;
+ const hole=layer.querySelector('.guided-tour-hole');
+ Object.assign(hole.style,{left:left+'px',top:top+'px',width:Math.max(0,right-left)+'px',height:Math.max(0,bottom-top)+'px',borderRadius:radius==='0px'?'16px':radius});
+ const width=Math.min(innerWidth<=600?420:360,innerWidth-edge*2);
+ card.style.width=width+'px';
+ const height=card.offsetHeight;
+ const available={below:innerHeight-bottom-edge,above:top-edge,right:innerWidth-right-edge,left:left-edge};
+ let x,y;
+ if(available.below>=height+gap){x=(left+right-width)/2;y=bottom+gap;}
+ else if(available.above>=height+gap){x=(left+right-width)/2;y=top-height-gap;}
+ else if(innerWidth>600&&available.right>=width+gap){x=right+gap;y=(top+bottom-height)/2;}
+ else if(innerWidth>600&&available.left>=width+gap){x=left-width-gap;y=(top+bottom-height)/2;}
+ else {x=(innerWidth-width)/2;y=available.below>=available.above?innerHeight-height-edge:edge;}
+ Object.assign(card.style,{left:Math.max(edge,Math.min(innerWidth-width-edge,x))+'px',top:Math.max(edge,Math.min(innerHeight-height-edge,y))+'px'});
+ layer.classList.add('is-ready');
+}
+function showGuidedStep(){
+ if(!guidedTour)return;
+ const {steps,layer}=guidedTour;
+ let step=steps[guidedTour.index],target;
+ while(step&&!(target=findTourTarget(step))){guidedTour.index++;step=steps[guidedTour.index];}
+ if(!step){clearGuidedTour(true);return;}
+ guidedTour.target?.classList.remove('guided-tour-target');
+ guidedTour.target=target;
+ target.classList.add('guided-tour-target');
+ layer.querySelector('.guided-tour-count').textContent=`${guidedTour.index+1} of ${steps.length}`;
+ layer.querySelector('.guided-tour-title').textContent=step.title;
+ layer.querySelector('.guided-tour-copy').textContent=step.body;
+ const previous=layer.querySelector('[data-tour="previous"]');
+ previous.disabled=guidedTour.index===0;
+ previous.style.visibility=previous.disabled?'hidden':'visible';
+ layer.querySelector('[data-tour="next"]').textContent=guidedTour.index===steps.length-1?'Finish':'Next';
+ target.scrollIntoView({block:'center',inline:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+ requestAnimationFrame(positionGuidedTour);
+ layer.querySelector('[data-tour="next"]').focus({preventScroll:true});
+}
 function moveGuidedTour(direction){if(!guidedTour)return;if(direction>0&&guidedTour.index===guidedTour.steps.length-1){clearGuidedTour(true);return;}guidedTour.index=Math.max(0,guidedTour.index+direction);showGuidedStep();}
-function startGuidedTour(area){const steps=guidedSteps[area]?.filter(step=>findTourTarget(step));if(!steps?.length)return;const trigger=document.activeElement;clearGuidedTour(false);const layer=document.createElement('div');layer.className='guided-tour-layer';layer.innerHTML='<div class="guided-tour-hole" aria-hidden="true"></div><section class="guided-tour-card" role="dialog" aria-modal="true" aria-labelledby="guided-tour-title"><div class="guided-tour-card-head"><span class="guided-tour-count"></span><button type="button" class="btn btn-quiet btn-small" data-tour="skip">Skip tour</button></div><h2 class="guided-tour-title" id="guided-tour-title"></h2><p class="guided-tour-copy"></p><div class="guided-tour-actions"><button type="button" class="btn btn-quiet btn-small" data-tour="previous">Back</button><button type="button" class="btn btn-primary btn-small" data-tour="next">Next</button></div></section>';
+function startGuidedTour(area=state.screen,startIndex=0){const steps=guidedSteps[area]?.filter(step=>findTourTarget(step));if(!steps?.length)return;const trigger=document.activeElement;clearGuidedTour(false);const layer=document.createElement('div');layer.className='guided-tour-layer';layer.innerHTML='<div class="guided-tour-hole" aria-hidden="true"></div><section class="guided-tour-card" role="dialog" aria-modal="true" aria-labelledby="guided-tour-title"><div class="guided-tour-card-head"><span class="guided-tour-count"></span><button type="button" class="btn btn-quiet btn-small" data-tour="skip">Skip tour</button></div><h2 class="guided-tour-title" id="guided-tour-title"></h2><p class="guided-tour-copy"></p><div class="guided-tour-actions"><button type="button" class="btn btn-quiet btn-small" data-tour="previous">Back</button><button type="button" class="btn btn-primary btn-small" data-tour="next">Next</button></div></section>';
  const onKey=event=>{if(!guidedTour)return;if(event.key==='Escape'){event.preventDefault();clearGuidedTour(true);}else if(event.key==='ArrowRight'){event.preventDefault();moveGuidedTour(1);}else if(event.key==='ArrowLeft'){event.preventDefault();moveGuidedTour(-1);}};
- layer.addEventListener('click',event=>{const button=event.target.closest('[data-tour]');if(!button)return;if(button.dataset.tour==='skip')clearGuidedTour(true);else moveGuidedTour(button.dataset.tour==='next'?1:-1);});document.body.append(layer);document.body.classList.add('guided-tour-open');app.inert=true;const footer=document.querySelector('.site-footer');if(footer)footer.inert=true;document.addEventListener('keydown',onKey);window.addEventListener('resize',positionGuidedTour);window.addEventListener('scroll',positionGuidedTour,true);guidedTour={area,screen:state.screen,steps,index:0,target:null,layer,card:layer.querySelector('.guided-tour-card'),onKey,trigger:trigger instanceof HTMLElement&&trigger!==document.body?trigger:null};showGuidedStep();}
-function queueGuidedTour(screen,force=false){const area=tourAreaForScreen(screen);clearTimeout(guidedTourWait);if(!area){if(guidedTour&&guidedTour.screen!==screen)clearGuidedTour(false);return;}if(guidedTour)return;if(!force&&tourSeen(area))return;const attempt=++guidedTourAttempt;let tries=0;const wait=()=>{if(attempt!==guidedTourAttempt||state.screen!==screen)return;if(findTourTarget(guidedSteps[area][0])){startGuidedTour(area);return;}if(++tries<80)guidedTourWait=setTimeout(wait,150);};guidedTourWait=setTimeout(wait,180);}
+ layer.addEventListener('click',event=>{const button=event.target.closest('[data-tour]');if(!button)return;if(button.dataset.tour==='skip')clearGuidedTour(true);else moveGuidedTour(button.dataset.tour==='next'?1:-1);});document.body.append(layer);document.body.classList.add('guided-tour-open');app.inert=true;const footer=document.querySelector('.site-footer');if(footer)footer.inert=true;document.addEventListener('keydown',onKey);window.addEventListener('resize',positionGuidedTour);window.addEventListener('scroll',positionGuidedTour,true);guidedTour={area,screen:state.screen,steps,index:startIndex,target:null,layer,card:layer.querySelector('.guided-tour-card'),onKey,trigger:trigger instanceof HTMLElement&&trigger!==document.body?trigger:null};showGuidedStep();}
+function queueGuidedTour(screen,force=false){clearTimeout(guidedTourWait);if(guidedTour||!force||!guidedSteps[screen])return;guidedTourWait=setTimeout(()=>startGuidedTour(screen),180);}
 function saveDemo() {
   if (!state.demo) return;
   const learnerName = state.role === 'student' ? state.profile.display_name : demoStore()?.learnerName;
@@ -131,7 +161,7 @@ function header() {
   const admin=isAdminPath()||state.role==='content_admin';
   const links=admin?'':[ ['path','Practice'],['market-surprises','Bidayaat Market'],['classrooms','Classrooms']].map(([action,label])=>`<button class="nav-link" data-action="${action}" ${active===(action==='market-surprises'?'market':action)?'aria-current="page"':''}><span>${label}</span></button>`).join('');
   const tourArea=tourAreaForScreen(state.screen);
-  return `<header class="topbar ${state.screen==='landing'?'landing-nav':'workspace-nav'}">${brand()}<nav class="topnav" aria-label="Main navigation">${links}</nav><div class="topbar-end">${tourArea?`<button class="btn btn-small btn-quiet" data-action="start-tour" data-value="${tourArea}" aria-label="Take a tour of ${tourArea==='landing'?'the home page':tourArea==='path'?'Practice':tourArea==='market'?'Bidayaat Market':'Classrooms'}">Tour</button>`:''}${themeToggleMarkup}${signed?`${admin?`<span class="user-chip">${avatarMarkup(accountProfile||state.profile,'user-dot')}<span>${esc(name)}</span></span>`:`<button type="button" class="user-chip profile-trigger" data-action="profile" aria-label="Edit profile for ${esc(name)}" ${active==='profile'?'aria-current="page"':''}>${avatarMarkup(accountProfile||state.profile,'user-dot')}<span>${esc(name)}</span></button>`}<button class="btn btn-small btn-quiet" data-action="signout">Sign out</button>`:'<button class="btn btn-small btn-quiet" data-action="login">Sign in</button><button class="btn btn-small btn-primary" data-action="demo-student" aria-label="Explore the demo"><span class="nav-demo-full">Explore the demo</span><span class="nav-demo-short" aria-hidden="true">Explore</span></button>'}</div></header>`;
+  return `<header class="topbar ${state.screen==='landing'?'landing-nav':'workspace-nav'}">${brand()}<nav class="topnav" aria-label="Main navigation">${links}</nav><div class="topbar-end">${tourArea?`<button class="btn btn-small btn-quiet" data-action="start-tour" data-value="${tourArea}" aria-label="Take a tour of ${tourArea==='landing'?'Home':tourArea==='path'?'Practice':tourArea==='market'?'Bidayaat Market':'Classrooms'}">Tour this section</button>`:''}${themeToggleMarkup}${signed?`${admin?`<span class="user-chip">${avatarMarkup(accountProfile||state.profile,'user-dot')}<span>${esc(name)}</span></span>`:`<button type="button" class="user-chip profile-trigger" data-action="profile" aria-label="Edit profile for ${esc(name)}" ${active==='profile'?'aria-current="page"':''}>${avatarMarkup(accountProfile||state.profile,'user-dot')}<span>${esc(name)}</span></button>`}<button class="btn btn-small btn-quiet" data-action="signout">Sign out</button>`:'<button class="btn btn-small btn-quiet" data-action="login">Sign in</button><button class="btn btn-small btn-primary" data-action="demo-student" aria-label="Explore the demo"><span class="nav-demo-full">Explore the demo</span><span class="nav-demo-short" aria-hidden="true">Explore</span></button>'}</div></header>`;
 }
 function shell(content, className='page-wrap') { app.innerHTML = `${header()}<main class="workspace ${className}">${content}</main>`; }
 function profileView(){

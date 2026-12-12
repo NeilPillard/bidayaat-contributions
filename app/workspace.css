@@ -27,7 +27,7 @@
 .workspace .form-success { background: var(--workspace-tint); }
 .workspace .fine { font-size: 13px; }
 
-body.guided-tour-open { overflow: hidden; }
+body.guided-tour-open { overflow-x: clip; }
 .guided-tour-layer { position: fixed; inset: 0; z-index: 1200; pointer-events: none; font-family: "Poppins", sans-serif; }
 .guided-tour-shade { position: absolute; background: rgba(18, 27, 21, .68); pointer-events: auto; }
 .guided-tour-hole { position: fixed; z-index: 1; border: 2px solid #18b852; box-shadow: 0 0 0 3px rgba(255,255,255,.9), 0 0 24px rgba(24,184,82,.3); pointer-events: auto; }
