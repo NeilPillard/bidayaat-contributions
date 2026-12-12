@@ -277,15 +277,20 @@
   .live-points-field small { grid-column: 1; }
 }
 
-/* Coach marks sit beside the item they explain and use the app's softer slate palette. */
-.guided-tour-shade { background: rgba(24,32,43,.58); backdrop-filter: blur(1px); }
-.guided-tour-hole { border: 2px solid #94a3b8; box-shadow: 0 0 0 3px rgba(255,255,255,.92), 0 8px 28px rgba(15,23,42,.18); }
-.guided-tour-card { width: min(380px,calc(100vw - 24px)); max-height: min(320px,calc(100vh - 24px)); padding: 20px; border-color: #dfe3e8; border-radius: 20px; box-shadow: 0 16px 48px rgba(15,23,42,.2); }
-.guided-tour-title { color: #273444; }
-.guided-tour-count,.guided-tour-copy { color: #5f6d7d; }
-.guided-tour-close { background: #f1f3f5; color: #344256; border-radius: 12px; }
-.guided-tour-card .btn { border-radius: 12px; }
-@media (max-width: 600px) {
-  .guided-tour-card { top: auto !important; left: 12px !important; right: 12px; bottom: calc(var(--mobile-nav-height,72px) + 10px); width: auto !important; max-height: min(280px,55vh); border-radius: 20px; }
-  .guided-tour-hole { max-width: calc(100vw - 12px); }
+/* One shadow follows the highlighted element's rounded outline. */
+.guided-tour-layer { overflow: hidden; pointer-events: auto; }
+.guided-tour-hole { border: 2px solid white; box-shadow: 0 0 0 200vmax rgb(20 25 30 / 62%); }
+.guided-tour-card { border-radius: var(--radius-card); background: var(--surface); color: var(--ink); border-color: var(--line); max-height: calc(100dvh - 24px); }
+.guided-tour-card .btn, .guided-tour-close { border-radius: var(--radius-control); }
+.guided-tour-card :is(.guided-tour-copy,.guided-tour-count) { color: var(--muted); }
+@media (max-width: 760px) {
+  .workspace-nav .topnav .nav-link { min-height: 44px; font-size: 12px; border-radius: 999px; }
+  .guided-tour-card { max-height: 48dvh; }
+  .workspace .live-market-order .btn { min-height: 44px; }
 }
+
+.guided-tour-card { padding: 20px; box-shadow: var(--shadow); }
+.guided-tour-title { color: var(--ink); margin: 6px 0; }
+.guided-tour-actions { border-color: var(--line); }
+.guided-tour-card .btn { min-height: 44px; padding-inline: 16px; }
+.guided-tour-card-head [data-tour="skip"] { color: var(--muted); }
