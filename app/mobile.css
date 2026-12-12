@@ -308,3 +308,5 @@
 .guided-tour-card :is(.guided-tour-title,.guided-tour-copy,.guided-tour-count) { animation: tour-copy-in 220ms ease-out both; }
 @keyframes tour-copy-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 @media(prefers-reduced-motion:reduce) { .guided-tour-hole,.guided-tour-card { transition:none; } .guided-tour-card :is(.guided-tour-title,.guided-tour-copy,.guided-tour-count) { animation:none; } }
+.guided-tour-hole { transition: none; }
+.guided-tour-card { transition: left 420ms cubic-bezier(.22,.75,.25,1), top 420ms cubic-bezier(.22,.75,.25,1); }
