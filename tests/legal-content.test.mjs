@@ -11,7 +11,7 @@ test('terms distinguish virtual balances and debts from mandatory legal rights',
 });
 test('privacy accurately describes local, provider, classroom, reset and contact limitations',()=>{
  const html=renderLegalContent('privacy');
- for(const text of ['Supabase','Google Fonts','esm.sh','classroom teacher','previous-market backup','no automatic server-side deletion schedule','no verified guardian-consent process','dedicated privacy contact'])assert.ok(html.includes(text),text);
+ for(const text of ['Supabase','Google Fonts','esm.sh','listed institution','authorised Bidayaat administrators','classroom teacher','previous-market backup','no automatic server-side deletion schedule','no verified guardian-consent process','dedicated privacy contact'])assert.ok(html.includes(text),text);
  for(const kind of ['terms','privacy']){
   const page=renderLegalContent(kind),targets=[...page.matchAll(/href="#([^"]+)"/g)].map(m=>m[1]);
   assert.ok(targets.length>=10);for(const id of targets)assert.ok(page.includes('id="'+id+'"'));

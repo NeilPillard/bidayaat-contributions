@@ -18,6 +18,20 @@ test('create, join, assign, attempt and teacher participation work end to end',(
  const result=classroomCommand(db,student,{action:'attempt',roomId:room.id,assignmentId:a.id,choiceId:right.id},300);assert.equal(result.progress.completed,true);assert.equal(result.progress.attempts,2);
  const staff=classroomCommand(db,teacher,{action:'list'}).rooms[0];assert.equal(staff.members[0].displayName,'Student One');assert.equal(staff.progress[student.id+':'+a.id].completedAt,300);
 });
+
+test('guests join quiz and market classrooms by name, including after a game starts',()=>{
+ const db={rooms:[]},first=create(db),market=classroomCommand(db,teacher,{action:'create',name:'Market class'}).room;
+ classroomCommand(db,teacher,{action:'set-game-mode',roomId:market.id,mode:'market'});
+ const guest={id:'guest-shared-browser',name:'',space:'accounts',isGuest:true};
+ const joinedMarket=classroomCommand(db,guest,{action:'join',code:market.code,name:'Guest learner'},10).room;
+ assert.equal(joinedMarket.role,'student');assert.equal(db.rooms.find(r=>r.id===market.id).members[0].isGuest,true);
+ const quiz=classroomCommand(db,teacher,{action:'create',name:'Quiz class'}).room;
+ classroomCommand(db,teacher,{action:'start-game',roomId:quiz.id,caseSlugs:['enron-diversification'],timerSeconds:30},20);
+ const joinedLive=classroomCommand(db,guest,{action:'join',code:quiz.code,name:'Guest learner'},21).room;
+ assert.equal(joinedLive.liveGame.status,'question');
+ assert.equal(classroomCommand(db,guest,{action:'list'}).rooms.length,2);
+ assert.throws(()=>classroomCommand(db,guest,{action:'market-trade',roomId:market.id,symbol:'QE',side:'buy',quantity:1}),/Sign in/);
+});
 test('drafts and attachments stay private; publishing exposes only safe file metadata',()=>{
  const db={rooms:[]},room=create(db);classroomCommand(db,student,{action:'join',code:room.code});
  const {assignmentId}=classroomCommand(db,teacher,{action:'save-case',roomId:room.id,lesson:input(),attachment:{name:'notes.txt',type:'text/plain',data:Buffer.from('Class notes').toString('base64')}});
@@ -45,7 +59,7 @@ test('invalid lesson imports cannot publish malformed decisions or unsafe source
 });
 test('server records persist across requests and concurrent joins do not lose students',async()=>{
  const dir=await mkdtemp(path.join(os.tmpdir(),'bidayaat-classrooms-')),file=path.join(dir,'classrooms.json');
- try{const {room}=await withClassroomStore(file,db=>classroomCommand(db,teacher,{action:'create',name:'Saved class'}));await Promise.all(Array.from({length:10},(_,i)=>withClassroomStore(file,db=>classroomCommand(db,{...student,id:'student-'+i},{action:'join',code:room.code}))));const stored=JSON.parse(await readFile(file,'utf8'));assert.equal(stored.rooms[0].members.length,10);const list=await withClassroomStore(file,db=>classroomCommand(db,teacher,{action:'list'}));assert.equal(list.rooms[0].members.length,10);}finally{await rm(dir,{recursive:true,force:true});}
+ try{const {room}=await withClassroomStore(file,db=>classroomCommand(db,teacher,{action:'create',name:'Saved class'}));await Promise.all(Array.from({length:50},(_,i)=>withClassroomStore(file,db=>classroomCommand(db,{...student,id:'student-'+i},{action:'join',code:room.code}))));const stored=JSON.parse(await readFile(file,'utf8'));assert.equal(stored.rooms[0].members.length,50);const list=await withClassroomStore(file,db=>classroomCommand(db,teacher,{action:'list'}));assert.equal(list.rooms[0].members.length,50);}finally{await rm(dir,{recursive:true,force:true});}
 });
 
 test('teacher form preserves imported options and validates the selected right answer',async()=>{

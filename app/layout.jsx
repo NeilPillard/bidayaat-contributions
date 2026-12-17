@@ -3,6 +3,7 @@ import './workspace.css';
 import './learning.css';
 import './theme.css';
 import './mobile.css';
+import './phone-refresh.css';
 
 export const metadata = {
   title: 'Bidayaat - THE MARKET, YOUR CLASSROOM',

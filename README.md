@@ -1,6 +1,6 @@
 # Bidayaat
 
-Bidayaat teaches investing through decisions, explanations, graphs, and a QAR practice market. The opening Company A/B decision is public. An email-verified account is required for all 150 practice cases, market trading, and real classroom membership.
+Bidayaat teaches investing through decisions, explanations, graphs, and a QAR practice market. The opening Company A/B decision is public. An email-verified account is required for the 150 practice cases and market trading. Anyone with a classroom invite can join by entering a name; accounts are needed to create classrooms and use other account features.
 
 ## Run locally
 
@@ -53,7 +53,7 @@ Open **Classrooms** while signed in to:
 
 A teacher can both teach their own classes and join someone else’s class as a student. Classroom membership is independent of the older institution-role system. A teacher can unassign a case; edits after students start require a new version to preserve their records.
 
-Signup and sign-in include an optional classroom-code field. After email verification or password sign-in, a supplied code joins that classroom. Students can also enter the code later on the Classrooms page. An invalid code does not prevent independent practice.
+Classroom links open a name-only join form, including market-classroom invitations. Guests can open classroom activities without an account; a verified account is required to trade in a market competition or use other account features. Guests can join multiple classrooms in the same browser. Sign-in still supports joining with a code when needed.
 
 ## Educator preview
 
@@ -65,7 +65,7 @@ This is a working preview, with separate teacher and student identities inside a
 
 Existing Supabase email-code and password authentication is configured in `public/supabase-config.js`. The browser includes its existing access token in classroom requests. The local API verifies registered users with Supabase before accessing real classroom records. No service-role key is used.
 
-With the local Next.js server, classrooms, custom cases, attachments, membership, and classroom participation persist in `.data/classrooms.json`, which is excluded from Git. The Cloudflare Worker persists them in Durable Objects. Writes are serialized and atomic. Classroom reads and writes enforce ownership and membership, and students receive only their own participation. Preview sessions use an HTTP-only cookie and a separate data namespace.
+With the local Next.js server, classrooms, custom cases, attachments, membership, and classroom participation persist in `.data/classrooms.json`, which is excluded from Git. The Cloudflare Worker persists them in Durable Objects. Writes are serialized and atomic. Classroom reads and writes enforce ownership and membership, and students receive only their own participation. Guest classroom identities use a random HTTP-only cookie and can only access rooms they joined. Preview sessions use a separate data namespace.
 
 ## Legacy content administration
 

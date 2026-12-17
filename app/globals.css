@@ -794,3 +794,13 @@ button:not(:disabled):active { transform: scale(.985); }
 .live-exhibit-preview .live-question-material{padding:12px}
 .live-exhibit-preview .live-market-table,.live-exhibit-preview .live-reference-table{font-size:.86rem}
 .live-final-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:9px;margin-top:18px}
+
+.admin-institutions { margin-bottom: 18px; overflow: hidden; }
+.admin-institution-form { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px 12px; align-items: end; padding: 0 24px 18px; }
+.admin-institution-form label { grid-column: 1 / -1; font-size: .85rem; font-weight: 650; }
+.admin-institution-form input { width: 100%; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--line,#dfe3e8); border-radius: 10px; font: inherit; }
+.admin-institution-form .btn { min-height: 44px; }
+.admin-institutions-list { display: grid; grid-template-columns: repeat(auto-fill,minmax(220px,1fr)); gap: 8px; list-style: none; margin: 0; padding: 0 24px 22px; }
+.admin-institutions-list li { min-width: 0; padding: 11px 13px; border: 1px solid var(--line,#e1e5e9); border-radius: 10px; overflow-wrap: anywhere; }
+.admin-institutions-list .admin-institutions-empty { color: var(--muted,#667085); }
+@media(max-width:560px){.admin-institution-form{grid-template-columns:minmax(0,1fr);padding-inline:18px}.admin-institution-form label{grid-column:auto}.admin-institutions-list{grid-template-columns:minmax(0,1fr);padding-inline:18px}}
