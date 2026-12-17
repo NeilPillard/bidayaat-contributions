@@ -1,4 +1,4 @@
-import {syncLearningRewards} from './learning-rewards.js';
+import {syncLearningRewards,currentRewardRound,completionClaimId} from './learning-rewards.js';
 import {investmentIntroMarkup,investmentIntroFrame} from './investment-intro.js';
 import {joinPhone} from './country-codes.js';
 import {themeToggleMarkup} from './theme-toggle.js';
@@ -6,11 +6,11 @@ import {renderLevelPicker,renderLevelSelection,renderLevelSkills,completedAtLeve
 import {levelSyllabus} from './syllabus.js';
 import {profileRequest,renderProfile,avatarMarkup,prepareProfilePhoto} from './profile.js';
 import {mountClassrooms,classroomRequest} from './classrooms.js';
-import {mountLiveClassroom} from './live-classroom.js';
+import {appLoadingMarkup} from './app-loading.js';
 import {renderStockLessonChart} from './stock-lesson-chart.js';
 import {learningLevels, clampLevel, difficultyFor, learningLevelLabel} from './learning-levels.js';
 import {renderCaseGraph} from './case-graph.js';
-import { mountMarket } from './bidayaat-market.js';
+
 import { curriculumCases, withCurriculum } from './curriculum.js';
 import { renderCaseStudy } from './case-study.js';
 import { investmentOutcomes, nextInvestmentOutcome } from './investment-outcomes.js';
@@ -56,91 +56,122 @@ function hasClassroomInvite(){const url=new URL(location.href);return url.search
 const guidedSteps={
   landing:[
     {targets:['.investment-budget'],title:'Start with 100 QAR',body:'Use this virtual budget to make your first investment decision.'},
-    {targets:['.investment-chart-head'],title:'Compare the share prices',body:'Follow both companies over 30 days. Pause the chart to compare their prices on the same day.'},
-    {targets:['.investment-news-item'],title:'Choose a company',body:'Read both headlines, then select the company you would invest in to see the outcome.'},
+    {targets:['.investment-chart','.investment-chart-head'],title:'Compare the share prices',body:'Follow both companies over 30 days. Pause the chart to compare their prices on the same day.'},
+    {targets:['.investment-news','.investment-news-item'],title:'Choose a company',body:'Read both headlines, then select the company you would invest in to see the outcome.'},
   ],
   path:[
     {targets:['.learn-head'],title:'Your learning path',body:'Choose a level to see its case studies.'},
-    {targets:['.path-feature','.path-library'],title:'Start with a case',body:'Open the next case, read the situation, choose what you would do, then review the explanation. Your decisions are for learning, not grades.'},
-    {targets:['.path-library'],title:'Browse the cases',body:'The case list is grouped into modules. Open a module to see its lessons and your completion progress.'},
+    {targets:['.path-feature .btn','.path-feature','.path-library .panel-head'],title:'Start with a case',body:'Open the next case, read the situation, choose what you would do, then review the explanation. Your decisions are for learning, not grades.'},
+    {targets:['.path-library .panel-head','.path-library'],title:'Browse the cases',body:'The case list is grouped into modules. Open a module to see its lessons and your completion progress.'},
     {targets:['.path-progress'],title:'Track your progress',body:'This shows how many cases you have completed in this level. You can change your starting level at any time.'},
   ],
   market:[
     {targets:['.market-snapshot-tile'],title:'Read the market snapshot',body:'The index starts at 100. Check the market clock and changing conditions in the tiles beside it.'},
     {targets:['.market-watch .market-search'],title:'Choose a company',body:'Search by name or symbol, then select a company from the list to see its details.'},
     {targets:['.market-chart-controls'],title:'Explore the chart',body:'Switch between candles and a line, change the time window, or pause the chart to inspect a move.'},
-    {targets:['.market-order'],title:'Place a practice order',body:'Choose Buy or Sell, set a whole number of shares, and review the estimate before submitting. Orders use virtual QAR.'},
-    {targets:['.market-cash-card'],title:'Keep track of your portfolio',body:'Available cash, total value, and profit or loss update as your simulated holdings change. Your balance has no real-world cash value.'},
+    {targets:['.market-order h2','.market-order'],title:'Place a practice order',body:'Choose Buy or Sell, set a whole number of shares, and review the estimate before submitting. Orders use virtual QAR.'},
+    {targets:['.market-cash-card h2','.market-cash-card'],title:'Keep track of your portfolio',body:'Available cash, total value, and profit or loss update as your simulated holdings change. Your balance has no real-world cash value.'},
   ],
   classrooms:[
     {targets:['.live-heading'],title:'Learn together',body:'Classrooms let teachers host live quizzes and give students a place to join and play.'},
-    {targets:['.live-create-form[data-form="create"] h2','.live-create-grid'],title:'Create a classroom',body:'Teachers can create a room here, then share its join code or link with students.'},
-    {targets:['.live-create-form[data-form="join"] h2','.live-join-form button[type="submit"]'],title:'Join with a code',body:'Use a code or invite link to join. For a market competition, sign in with your student email.'},
+    {targets:['.live-create-form[data-form="create"] h2','.live-desktop-note'],title:'Create a classroom',body:'Teachers can create a room on a laptop, then share its join code or link with students.'},
+    {targets:['.live-create-form[data-form="join"] h2','.live-join-form','.live-join-form button[type="submit"]'],title:'Join with a code',body:'Use a code or invite link to join. For a market competition, sign in with your student email.'},
     {targets:['.live-existing-rooms .live-section-head','.live-lobby-main .live-section-head'],title:'Open a classroom',body:'Your rooms appear here. Open one to see who has joined, share its link, and prepare the quiz.'},
     {targets:['.live-setup-modes','.live-game-top','.live-market-summary .live-game-top'],title:'Set up an activity',body:'Choose a live quiz or a Bidayaat Market competition. Quizzes can use existing questions or your own; market competitions let you set the market direction, interest rate, starting balance, and duration.'},
     {targets:['.live-leaderboard .live-section-head','.live-market-stats','.live-game-top'],title:'Play and follow the scores',body:'Quiz scores reward faster correct answers. In a market competition, students trade with virtual QAR and compare portfolio values on the live leaderboard.'},
   ],
 };
-let guidedTour=null,guidedTourWait=0,guidedTourAttempt=0;
+let guidedTour=null,guidedTourWait=0;
+const tourNames={landing:'Home',path:'Practice',market:'Bidayaat Market',classrooms:'Classrooms'};
 function tourAreaForScreen(screen){return Object.hasOwn(guidedSteps,screen)?screen:'';}
 function tourSeen(area){try{return localStorage.getItem(TOUR_SEEN+area)==='1';}catch{return false;}}
 function findTourTarget(step){
-  for(const selector of step.targets){
-    const targets=[...document.querySelectorAll(selector)].filter(node=>node.getClientRects().length);
-    const target=targets.find(node=>node.offsetHeight<innerHeight*.42)||targets[0];
-    if(target)return target;
-  }
-  return null;
+ const isPhone=matchMedia('(max-width:760px)').matches;
+ const dockTop=isPhone?innerHeight-Math.min(innerHeight*.42,310):innerHeight-270;
+ const maxScroll=Math.max(0,document.documentElement.scrollHeight-innerHeight);
+ const candidates=step.targets.flatMap(selector=>[...document.querySelectorAll(selector)]).filter(node=>node.getClientRects().length&&getComputedStyle(node).visibility!=='hidden');
+ return candidates.find(node=>{
+  const b=node.getBoundingClientRect();
+  return b.height<innerHeight*.55&&b.bottom-Math.max(0,maxScroll-scrollY)<dockTop-16;
+ })||candidates.find(node=>node.offsetHeight<innerHeight*.3)||candidates[0]||null;
 }
-function clearGuidedTour(markSeen=false){clearTimeout(guidedTourWait);guidedTourWait=0;guidedTourAttempt++;if(!guidedTour)return;const {area,target,layer,onKey,trigger}=guidedTour;if(markSeen){try{localStorage.setItem(TOUR_SEEN+area,'1');}catch{}}target?.classList.remove('guided-tour-target');document.body.classList.remove('guided-tour-open');app.inert=false;const footer=document.querySelector('.site-footer');if(footer)footer.inert=false;document.removeEventListener('keydown',onKey);window.removeEventListener('resize',positionGuidedTour);window.removeEventListener('scroll',positionGuidedTour,true);layer.remove();guidedTour=null;if(trigger?.isConnected)trigger.focus({preventScroll:true});}
-function positionGuidedTour(){
+function clearGuidedTour(markSeen=false){
+ clearTimeout(guidedTourWait);guidedTourWait=0;
  if(!guidedTour)return;
- const {target,layer,card}=guidedTour;
- if(!target?.isConnected){showGuidedStep();return;}
- const bounds=target.getBoundingClientRect();
- const pad=7,gap=16,edge=16;
- const left=Math.max(0,bounds.left-pad),top=Math.max(0,bounds.top-pad);
- const right=Math.min(innerWidth,bounds.right+pad),bottom=Math.min(innerHeight,bounds.bottom+pad);
- const radius=getComputedStyle(target).borderTopLeftRadius;
- const hole=layer.querySelector('.guided-tour-hole');
- Object.assign(hole.style,{left:left+'px',top:top+'px',width:Math.max(0,right-left)+'px',height:Math.max(0,bottom-top)+'px',borderRadius:radius==='0px'?'16px':radius});
- const width=Math.min(innerWidth<=600?420:360,innerWidth-edge*2);
- card.style.width=width+'px';
- const height=card.offsetHeight;
- const available={below:innerHeight-bottom-edge,above:top-edge,right:innerWidth-right-edge,left:left-edge};
- let x,y;
- if(available.below>=height+gap){x=(left+right-width)/2;y=bottom+gap;}
- else if(available.above>=height+gap){x=(left+right-width)/2;y=top-height-gap;}
- else if(innerWidth>600&&available.right>=width+gap){x=right+gap;y=(top+bottom-height)/2;}
- else if(innerWidth>600&&available.left>=width+gap){x=left-width-gap;y=(top+bottom-height)/2;}
- else {x=(innerWidth-width)/2;y=available.below>=available.above?innerHeight-height-edge:edge;}
- Object.assign(card.style,{left:Math.max(edge,Math.min(innerWidth-width-edge,x))+'px',top:Math.max(edge,Math.min(innerHeight-height-edge,y))+'px'});
- layer.classList.add('is-ready');
+ const {area,layer,onKey,trigger,frame}=guidedTour;
+ if(frame)cancelAnimationFrame(frame);
+ if(markSeen){try{localStorage.setItem(TOUR_SEEN+area,'1');}catch{}}
+ document.body.classList.remove('guided-tour-open');app.inert=false;
+ const footer=document.querySelector('.site-footer');if(footer)footer.inert=false;
+ document.removeEventListener('keydown',onKey);
+ layer.remove();guidedTour=null;
+ if(trigger?.isConnected)trigger.focus({preventScroll:true});
+}
+function showTourSpotlight(target){
+ if(!guidedTour||guidedTour.target!==target)return;
+ const b=target.getBoundingClientRect(),pad=5;
+ const radius=parseFloat(getComputedStyle(target).borderTopLeftRadius)||12;
+ const focus=guidedTour.focus;
+ Object.assign(focus.style,{left:b.left-pad+'px',top:b.top-pad+'px',width:b.width+pad*2+'px',height:b.height+pad*2+'px',borderRadius:radius+pad+'px',visibility:'visible'});
+ requestAnimationFrame(()=>{if(guidedTour?.target===target)focus.classList.add('is-visible');});
+}
+function scrollGuidedTour(target){
+ if(!guidedTour)return;
+ if(guidedTour.frame)cancelAnimationFrame(guidedTour.frame);
+ guidedTour.frame=0;
+ const dockTop=guidedTour.card.getBoundingClientRect().top;
+ const b=target.getBoundingClientRect();
+ const available=Math.max(110,dockTop-90);
+ const desiredTop=Math.max(84,Math.min(160,(available-Math.min(b.height,available))/2+68));
+ const maxScroll=Math.max(0,document.documentElement.scrollHeight-innerHeight);
+ const startY=scrollY,endY=Math.max(0,Math.min(maxScroll,startY+b.top-desiredTop));
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches||Math.abs(endY-startY)<2){scrollTo({top:endY,behavior:'instant'});showTourSpotlight(target);return;}
+ const started=performance.now(),duration=480;
+ const frame=now=>{
+  if(!guidedTour||guidedTour.target!==target)return;
+  const t=Math.min(1,(now-started)/duration),ease=1-Math.pow(1-t,3);
+  scrollTo({top:startY+(endY-startY)*ease,behavior:'instant'});
+  if(t<1)guidedTour.frame=requestAnimationFrame(frame);
+  else {guidedTour.frame=0;showTourSpotlight(target);}
+ };
+ guidedTour.frame=requestAnimationFrame(frame);
 }
 function showGuidedStep(){
  if(!guidedTour)return;
  const {steps,layer}=guidedTour;
- let step=steps[guidedTour.index],target;
- while(step&&!(target=findTourTarget(step))){guidedTour.index++;step=steps[guidedTour.index];}
- if(!step){clearGuidedTour(true);return;}
- guidedTour.target?.classList.remove('guided-tour-target');
+ const step=steps[guidedTour.index],target=step?.target;
+ if(!target?.isConnected){clearGuidedTour(true);return;}
+ guidedTour.focus.classList.remove('is-visible');
+ guidedTour.focus.style.visibility='hidden';
  guidedTour.target=target;
- target.classList.add('guided-tour-target');
- layer.querySelector('.guided-tour-count').textContent=`${guidedTour.index+1} of ${steps.length}`;
+ layer.querySelector('.guided-tour-count').textContent=`${String(guidedTour.index+1).padStart(2,'0')} / ${String(steps.length).padStart(2,'0')}`;
  layer.querySelector('.guided-tour-title').textContent=step.title;
  layer.querySelector('.guided-tour-copy').textContent=step.body;
- const previous=layer.querySelector('[data-tour="previous"]');
- previous.disabled=guidedTour.index===0;
- previous.style.visibility=previous.disabled?'hidden':'visible';
- layer.querySelector('[data-tour="next"]').textContent=guidedTour.index===steps.length-1?'Finish':'Next';
- target.scrollIntoView({block:'center',inline:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
- requestAnimationFrame(positionGuidedTour);
+ layer.querySelector('.guided-tour-progress').style.width=((guidedTour.index+1)/steps.length*100)+'%';
+ const back=layer.querySelector('[data-tour="previous"]');back.disabled=guidedTour.index===0;
+ layer.querySelector('[data-tour="next"]').textContent=guidedTour.index===steps.length-1?'Done':'Next';
+ scrollGuidedTour(target);
  layer.querySelector('[data-tour="next"]').focus({preventScroll:true});
 }
-function moveGuidedTour(direction){if(!guidedTour)return;if(direction>0&&guidedTour.index===guidedTour.steps.length-1){clearGuidedTour(true);return;}guidedTour.index=Math.max(0,guidedTour.index+direction);showGuidedStep();}
-function startGuidedTour(area=state.screen,startIndex=0){const steps=guidedSteps[area]?.filter(step=>findTourTarget(step));if(!steps?.length)return;const trigger=document.activeElement;clearGuidedTour(false);const layer=document.createElement('div');layer.className='guided-tour-layer';layer.innerHTML='<div class="guided-tour-hole" aria-hidden="true"></div><section class="guided-tour-card" role="dialog" aria-modal="true" aria-labelledby="guided-tour-title"><div class="guided-tour-card-head"><span class="guided-tour-count"></span><button type="button" class="btn btn-quiet btn-small" data-tour="skip">Skip tour</button></div><h2 class="guided-tour-title" id="guided-tour-title"></h2><p class="guided-tour-copy"></p><div class="guided-tour-actions"><button type="button" class="btn btn-quiet btn-small" data-tour="previous">Back</button><button type="button" class="btn btn-primary btn-small" data-tour="next">Next</button></div></section>';
+function moveGuidedTour(direction){
+ if(!guidedTour)return;
+ if(direction>0&&guidedTour.index===guidedTour.steps.length-1){clearGuidedTour(true);return;}
+ guidedTour.index=Math.max(0,guidedTour.index+direction);showGuidedStep();
+}
+function startGuidedTour(area=state.screen,startIndex=0){
+ const steps=guidedSteps[area]?.map(step=>({...step,target:findTourTarget(step)})).filter(step=>step.target);
+ if(!steps?.length)return;
+ const trigger=document.activeElement;clearGuidedTour(false);
+ const layer=document.createElement('div');layer.className='guided-tour-layer';
+ layer.innerHTML=`<div class="guided-tour-focus" aria-hidden="true"></div><section class="guided-tour-card" role="dialog" aria-modal="true" aria-labelledby="guided-tour-title" aria-describedby="guided-tour-copy"><div class="guided-tour-inner"><div class="guided-tour-meta"><span class="guided-tour-section">${tourNames[area]}</span><span class="guided-tour-count"></span></div><div class="guided-tour-content"><div class="guided-tour-message"><h2 class="guided-tour-title" id="guided-tour-title"></h2><p class="guided-tour-copy" id="guided-tour-copy"></p></div><div class="guided-tour-actions"><button type="button" data-tour="previous">Back</button><button type="button" data-tour="next">Next</button><button type="button" data-tour="skip" aria-label="Close tour">Close</button></div></div><div class="guided-tour-track"><div class="guided-tour-progress"></div></div></div></section>`;
  const onKey=event=>{if(!guidedTour)return;if(event.key==='Escape'){event.preventDefault();clearGuidedTour(true);}else if(event.key==='ArrowRight'){event.preventDefault();moveGuidedTour(1);}else if(event.key==='ArrowLeft'){event.preventDefault();moveGuidedTour(-1);}};
- layer.addEventListener('click',event=>{const button=event.target.closest('[data-tour]');if(!button)return;if(button.dataset.tour==='skip')clearGuidedTour(true);else moveGuidedTour(button.dataset.tour==='next'?1:-1);});document.body.append(layer);document.body.classList.add('guided-tour-open');app.inert=true;const footer=document.querySelector('.site-footer');if(footer)footer.inert=true;document.addEventListener('keydown',onKey);window.addEventListener('resize',positionGuidedTour);window.addEventListener('scroll',positionGuidedTour,true);guidedTour={area,screen:state.screen,steps,index:startIndex,target:null,layer,card:layer.querySelector('.guided-tour-card'),onKey,trigger:trigger instanceof HTMLElement&&trigger!==document.body?trigger:null};showGuidedStep();}
+ layer.addEventListener('click',event=>{const button=event.target.closest('[data-tour]');if(!button)return;if(button.dataset.tour==='skip')clearGuidedTour(true);else moveGuidedTour(button.dataset.tour==='next'?1:-1);});
+ document.body.append(layer);document.body.classList.add('guided-tour-open');app.inert=true;
+ const footer=document.querySelector('.site-footer');if(footer)footer.inert=true;
+ document.addEventListener('keydown',onKey);
+ guidedTour={area,screen:state.screen,steps,index:Math.min(startIndex,steps.length-1),target:null,layer,card:layer.querySelector('.guided-tour-card'),focus:layer.querySelector('.guided-tour-focus'),onKey,trigger:trigger instanceof HTMLElement&&trigger!==document.body?trigger:null};
+ showGuidedStep();
+}
 function queueGuidedTour(screen,force=false){clearTimeout(guidedTourWait);if(guidedTour||!force||!guidedSteps[screen])return;guidedTourWait=setTimeout(()=>startGuidedTour(screen),180);}
 function saveDemo() {
   if (!state.demo) return;
@@ -152,7 +183,7 @@ function toast(message) {
   if (!el) { el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role','status'); document.body.append(el); }
   el.textContent = message; clearTimeout(state.toastTimer); state.toastTimer = setTimeout(()=>el.remove(),3500);
 }
-const logo = '<img class="brand-light" src="/bidayaat-logo.webp" alt="Bidayaat · بدايات" width="600" height="600"><img class="brand-dark" src="/bidayaat-logo-dark.png" alt="Bidayaat · بدايات" width="2000" height="2000">';
+const logo = '<img class="brand-light" src="/bidayaat-logo.webp" alt="Bidayaat · بدايات" width="600" height="600" decoding="sync" fetchpriority="high"><img class="brand-dark" src="/bidayaat-logo-dark.webp" alt="Bidayaat · بدايات" width="600" height="600" decoding="sync" fetchpriority="high">';
 function brand() { return `<a class="brand" href="/" data-action="home" aria-label="Bidayaat home">${logo}</a>`; }
 
 function header() {
@@ -161,7 +192,8 @@ function header() {
   const admin=isAdminPath()||state.role==='content_admin';
   const links=admin?'':[ ['path','Practice'],['market-surprises','Bidayaat Market'],['classrooms','Classrooms']].map(([action,label])=>`<button class="nav-link" data-action="${action}" ${active===(action==='market-surprises'?'market':action)?'aria-current="page"':''}><span>${label}</span></button>`).join('');
   const tourArea=tourAreaForScreen(state.screen);
-  return `<header class="topbar ${state.screen==='landing'?'landing-nav':'workspace-nav'}">${brand()}<nav class="topnav" aria-label="Main navigation">${links}</nav><div class="topbar-end">${tourArea?`<button class="btn btn-small btn-quiet" data-action="start-tour" data-value="${tourArea}" aria-label="Take a tour of ${tourArea==='landing'?'Home':tourArea==='path'?'Practice':tourArea==='market'?'Bidayaat Market':'Classrooms'}">Tour this section</button>`:''}${themeToggleMarkup}${signed?`${admin?`<span class="user-chip">${avatarMarkup(accountProfile||state.profile,'user-dot')}<span>${esc(name)}</span></span>`:`<button type="button" class="user-chip profile-trigger" data-action="profile" aria-label="Edit profile for ${esc(name)}" ${active==='profile'?'aria-current="page"':''}>${avatarMarkup(accountProfile||state.profile,'user-dot')}<span>${esc(name)}</span></button>`}<button class="btn btn-small btn-quiet" data-action="signout">Sign out</button>`:'<button class="btn btn-small btn-quiet" data-action="login">Sign in</button><button class="btn btn-small btn-primary" data-action="demo-student" aria-label="Explore the demo"><span class="nav-demo-full">Explore the demo</span><span class="nav-demo-short" aria-hidden="true">Explore</span></button>'}</div></header>`;
+  const phoneMore=`<details class="phone-more"><summary>More</summary><nav aria-label="More information">${signed?'<button type="button" data-action="signout">Sign out</button>':''}<a href="/about/">About</a><a href="/terms/">Terms</a><a href="/privacy/">Privacy</a></nav></details>`;
+  return `<header class="topbar ${state.screen==='landing'?'landing-nav':'workspace-nav'}">${brand()}<nav class="topnav" aria-label="Main navigation">${links}</nav><div class="topbar-end">${tourArea?`<button class="btn btn-small btn-quiet" data-action="start-tour" data-value="${tourArea}" aria-label="Take a tour of ${tourArea==='landing'?'Home':tourArea==='path'?'Practice':tourArea==='market'?'Bidayaat Market':'Classrooms'}">Tour this section</button>`:''}${themeToggleMarkup}${signed?`${admin?`<span class="user-chip">${avatarMarkup(accountProfile||state.profile,'user-dot')}<span>${esc(name)}</span></span>`:`<button type="button" class="user-chip profile-trigger" data-action="profile" aria-label="Edit profile for ${esc(name)}" ${active==='profile'?'aria-current="page"':''}>${avatarMarkup(accountProfile||state.profile,'user-dot')}<span>${esc(name)}</span></button>`}<button class="btn btn-small btn-quiet" data-action="signout">Sign out</button>`:'<button class="btn btn-small btn-quiet" data-action="login">Sign in</button><button class="btn btn-small btn-primary" data-action="demo-student" aria-label="Explore the demo"><span class="nav-demo-full">Explore the demo</span><span class="nav-demo-short" aria-hidden="true">Explore</span></button>'}${phoneMore}</div></header>`;
 }
 function shell(content, className='page-wrap') { app.innerHTML = `${header()}<main class="workspace ${className}">${content}</main>`; }
 function profileView(){
@@ -353,7 +385,7 @@ function demoSignupView() {
   const institutionOptions=state.signupInstitutions.map(item=>`<option value="${esc(item.id)}">${esc(item.name)}</option>`).join('');
   const institutionsError=state.signupInstitutionsError?`<small class="field-error" role="alert">${esc(state.signupInstitutionsError)} <button type="button" class="btn btn-quiet btn-small" data-action="retry-institution-list">Try again</button></small>`:'';
   shell(`<section class="level-shell"><div class="container"><div class="signup-stage">
-    <header class="signup-path-heading"><p>Your learning path</p><h1>${esc(learningLevelLabel(state.learner.familiarity))}</h1></header>
+    <header class="signup-path-heading"><div><p>Your learning path</p><h1>${esc(learningLevelLabel(state.learner.familiarity))}</h1></div><button class="btn btn-outline btn-small signup-change-level" data-action="change-level">Change starting point</button></header>
     <div class="level-box form-stage signup-card">
     <h2>Sign up for Bidayaat</h2><p class="signup-help">Create a password and verify your email. You can sign in later with your password or an email code.</p>
     <form class="demo-name-form" data-form="demo-signup">
@@ -377,7 +409,7 @@ function demoSignupView() {
       </div>
       <div class="field"><label for="signup-classroom-code">Classroom code (optional)</label><input id="signup-classroom-code" name="classroom_code" maxlength="32" value="${esc(state.pendingClassroomCode||'')}" placeholder="Code from your teacher"></div><p class="form-error hidden" role="alert" data-code-error></p>
       <button class="btn btn-primary btn-block" type="submit" ${state.signupInstitutionsLoading||state.signupInstitutionsError?'disabled':''}>Send verification code</button>
-    </form><div class="form-note"><button data-action="login">Already have an account? Sign in</button><button data-action="change-level">Change starting point</button></div>
+    </form><div class="form-note"><button data-action="login">Already have an account? Sign in</button><button class="signup-change-desktop" data-action="change-level">Change starting point</button></div>
   </div></div></div></section>`);
 }
 
@@ -449,7 +481,7 @@ function caseView() {
     const record = item.classroom ? classroomRecord(item) : progressFor(item.slug);
     return shell(renderCaseStudy({item, cases:item.classroom ? state.classroomContext.sequence : learnerCases(item.learningLevel || selectedLearningLevel()), completed:slug => item.classroom ? Boolean(classroomRecord(state.classroomContext.sequence.find(c=>c.slug===slug)||{})?.completed) : progressFor(slug)?.is_completed,
       selected:state.selectedChoice, attempt:(record?.is_completed||record?.completed)&&!replayingCase ? (record.selected_choice_id||record.selectedChoice) : state.caseFeedback,
-      levelLabel:levelLabel(item.learningLevel || item.difficulty),backAction:item.classroom?'classroom-return':'path',backLabel:item.classroom?'Back to classroom':'Back to path',canEarn:!item.classroom||(!state.classroomContext?.review&&!state.classroomContext?.preview)}));
+      levelLabel:levelLabel(item.learningLevel || item.difficulty),backAction:item.classroom?'classroom-return':'path',backLabel:item.classroom?'Back to classroom':'Back to path',}));
   }
   const c=contentOf(item),p=progressFor(item.slug),selectedId=state.selectedChoice||(replayingCase?'':p?.selected_choice_id)||'';
   const isDone=!!p?.is_completed&&!replayingCase; const chosen=(c.choices||[]).find(x=>x.id===selectedId);
@@ -458,7 +490,7 @@ function caseView() {
   const showMarketDetails = previousReference?.dataset.case === item.slug
     ? previousReference.open
     : window.matchMedia('(min-width: 701px)').matches;
-  shell(`<section class="learn-shell"><div class="container"><div class="learn-head case-head"><div><div class="eyebrow">${esc(levelLabel(item.learningLevel || item.difficulty))} · ${esc(item.topic)}</div><h1>${esc(item.title)}</h1></div><button class="btn btn-outline btn-small" data-action="path">Back to path</button></div><div class="learn-grid"><section class="lesson-main"><div class="case-layout"><div class="case-story case-intro"><div class="case-meta"><span class="pill pill-citrus">Fictional case</span><span class="fine">Case ${Math.max(index+1,1)} of ${cases.length}</span><span class="fine">· ${esc(c.minutes||5)} min</span></div><p class="case-narrative">${esc(c.story||'Read the case and use the information to decide what to do.')}</p></div><aside class="case-data"><div class="data-head"><div><h3>Market information</h3><p>Fictional figures</p></div></div><div class="chart-box"><strong class="chart-company">${esc(companies[0]?.name || 'Illustrative trend')}</strong><svg viewBox="0 0 280 100" role="img" aria-label="${esc(companies[0]?.name || 'Example')} fictional price chart"><path d="M5 22 H275 M5 49 H275 M5 76 H275" stroke="var(--line)" stroke-width="1"/>${chartPath(companies[0]?.chart,280,100,Number(companies[0]?.change||0)<0?'var(--coral)':'var(--leaf)')}</svg><div class="chart-caption"><span>Earlier</span><span>After the case event</span></div></div><details class="case-reference" data-case="${esc(item.slug)}" ${showMarketDetails ? 'open' : ''}><summary>Company figures and case facts</summary><div class="company-list">${companies.map(co=>`<div class="company-row"><b>${esc(co.name)} <span class="muted">${esc(co.symbol||'')}</span></b><strong style="color:${Number(co.change)<0?'var(--coral)':'var(--leaf)'}">${percent(co.change)}</strong><small>${esc(co.sector||'Company')} · ${esc(co.price||'Virtual price')}</small></div>`).join('')}</div><div class="data-points">${(c.data||[]).map(([label,value])=>`<div class="data-point"><small>${esc(label)}</small><b>${esc(value)}</b></div>`).join('')}</div><p class="source-note">Fictional learning data for this case. No live market prices or orders.</p></details></aside><div class="case-story case-decision"><p class="case-prompt">${esc(c.prompt||'What would you do?')}</p>${isDone && chosen?`<div class="result-bar"><span>Your practice choice</span><strong>${esc(chosen.title)}</strong></div><div class="result-bar"><span>Virtual balance after the case</span><strong>QAR ${esc(chosen.value)}</strong></div><div class="feedback"><h2 id="case-outcome" tabindex="-1">What happened in this case</h2><p>${esc(chosen.explanation)}</p><div class="counterfactual"><b>Another path:</b> ${esc(chosen.alternative||'A different choice would have followed a different fictional path.')}</div></div><div class="case-footer"><span class="fine">This outcome is defined by the fictional case.</span><button class="btn btn-outline" data-action="redo-case">Redo for 500 QAR</button><button class="btn btn-primary" data-action="next-case" data-value="${esc(cases[index+1]?.slug||'')}">${cases[index+1]?'Continue to next case':'Return to your path'}</button></div>`:`<div class="choice-list">${(c.choices||[]).map(ch=>`<button class="choice" data-action="choose" data-value="${esc(ch.id)}" aria-pressed="${selectedId===ch.id}"><span class="choice-radio" aria-hidden="true"></span><span><b>${esc(ch.title)}</b><small>${esc(ch.detail||'')}</small></span></button>`).join('')}</div><button class="btn btn-primary submit-choice" data-action="submit-choice" ${selectedId?'':'disabled'}>See what happens</button><p class="scenario-disclaimer">All company names, prices, charts, and events in this case are fictional. Your choice is not scored.</p>`}</div></div></section><aside class="lesson-rail"><div class="rail-head"><b>Case sequence</b><span class="pill">${progress}%</span></div><div class="rail-list">${cases.map((x,i)=>`<button class="rail-item ${progressFor(x.slug)?.is_completed?'done':''} ${x.slug===item.slug?'current':''}" data-action="open-case" data-value="${esc(x.slug)}"><span class="rail-num">${progressFor(x.slug)?.is_completed?'✓':i+1}</span><span><b>${esc(x.title)}</b><small>${esc(x.topic)}</small></span></button>`).join('')}</div><div class="rail-progress"><span style="width:${progress}%"></span></div><div class="rail-note">Progress is completion only. Bidayaat does not grade your decisions.</div></aside></div></div></section>`);
+  shell(`<section class="learn-shell"><div class="container"><div class="learn-head case-head"><div><div class="eyebrow">${esc(levelLabel(item.learningLevel || item.difficulty))} · ${esc(item.topic)}</div><h1>${esc(item.title)}</h1></div><button class="btn btn-outline btn-small" data-action="path">Back to path</button></div><div class="learn-grid"><section class="lesson-main"><div class="case-layout"><div class="case-story case-intro"><div class="case-meta"><span class="pill pill-citrus">Fictional case</span><span class="fine">Case ${Math.max(index+1,1)} of ${cases.length}</span><span class="fine">· ${esc(c.minutes||5)} min</span></div><p class="case-narrative">${esc(c.story||'Read the case and use the information to decide what to do.')}</p></div><aside class="case-data"><div class="data-head"><div><h3>Market information</h3><p>Fictional figures</p></div></div><div class="chart-box"><strong class="chart-company">${esc(companies[0]?.name || 'Illustrative trend')}</strong><svg viewBox="0 0 280 100" role="img" aria-label="${esc(companies[0]?.name || 'Example')} fictional price chart"><path d="M5 22 H275 M5 49 H275 M5 76 H275" stroke="var(--line)" stroke-width="1"/>${chartPath(companies[0]?.chart,280,100,Number(companies[0]?.change||0)<0?'var(--coral)':'var(--leaf)')}</svg><div class="chart-caption"><span>Earlier</span><span>After the case event</span></div></div><details class="case-reference" data-case="${esc(item.slug)}" ${showMarketDetails ? 'open' : ''}><summary>Company figures and case facts</summary><div class="company-list">${companies.map(co=>`<div class="company-row"><b>${esc(co.name)} <span class="muted">${esc(co.symbol||'')}</span></b><strong style="color:${Number(co.change)<0?'var(--coral)':'var(--leaf)'}">${percent(co.change)}</strong><small>${esc(co.sector||'Company')} · ${esc(co.price||'Virtual price')}</small></div>`).join('')}</div><div class="data-points">${(c.data||[]).map(([label,value])=>`<div class="data-point"><small>${esc(label)}</small><b>${esc(value)}</b></div>`).join('')}</div><p class="source-note">Fictional learning data for this case. No live market prices or orders.</p></details></aside><div class="case-story case-decision"><p class="case-prompt">${esc(c.prompt||'What would you do?')}</p>${isDone && chosen?`<div class="result-bar"><span>Your practice choice</span><strong>${esc(chosen.title)}</strong></div><div class="result-bar"><span>Virtual balance after the case</span><strong>QAR ${esc(chosen.value)}</strong></div><div class="feedback"><h2 id="case-outcome" tabindex="-1">What happened in this case</h2><p>${esc(chosen.explanation)}</p><div class="counterfactual"><b>Another path:</b> ${esc(chosen.alternative||'A different choice would have followed a different fictional path.')}</div></div><div class="case-footer"><span class="fine">This outcome is defined by the fictional case.</span><button class="btn btn-outline" data-action="redo-case">Redo case</button><button class="btn btn-primary" data-action="next-case" data-value="${esc(cases[index+1]?.slug||'')}">${cases[index+1]?'Continue to next case':'Return to your path'}</button></div>`:`<div class="choice-list">${(c.choices||[]).map(ch=>`<button class="choice" data-action="choose" data-value="${esc(ch.id)}" aria-pressed="${selectedId===ch.id}"><span class="choice-radio" aria-hidden="true"></span><span><b>${esc(ch.title)}</b><small>${esc(ch.detail||'')}</small></span></button>`).join('')}</div><button class="btn btn-primary submit-choice" data-action="submit-choice" ${selectedId?'':'disabled'}>See what happens</button><p class="scenario-disclaimer">All company names, prices, charts, and events in this case are fictional. Your choice is not scored.</p>`}</div></div></section><aside class="lesson-rail"><div class="rail-head"><b>Case sequence</b><span class="pill">${progress}%</span></div><div class="rail-list">${cases.map((x,i)=>`<button class="rail-item ${progressFor(x.slug)?.is_completed?'done':''} ${x.slug===item.slug?'current':''}" data-action="open-case" data-value="${esc(x.slug)}"><span class="rail-num">${progressFor(x.slug)?.is_completed?'✓':i+1}</span><span><b>${esc(x.title)}</b><small>${esc(x.topic)}</small></span></button>`).join('')}</div><div class="rail-progress"><span style="width:${progress}%"></span></div><div class="rail-note">Progress is completion only. Bidayaat does not grade your decisions.</div></aside></div></div></section>`);
 }
 
 function educatorView() {
@@ -562,10 +594,22 @@ function joinView() {
   shell(`<section class="level-shell"><div class="container"><div class="level-box form-stage"><div class="eyebrow">Join your institution</div><h1>Enter your invite code</h1><p>Your school or university shares a code so your learning and participation stay with the right institution.</p>${state.authError?`<div class="form-error" role="alert">${esc(state.authError)}</div>`:''}<form class="demo-name-form" data-form="join"><div class="field"><label for="join-code">School or educator code</label><input id="join-code" name="join_code" required maxlength="32" aria-describedby="join-code-help" placeholder="Enter your code"><small id="join-code-help" class="fine">Ask your teacher or school administrator for a code.</small></div><button class="btn btn-primary btn-block" type="submit">Join institution</button></form></div></div></section>`);
 }
 
+function openSection(id,heading,load,mount) {
+  shell(`<div id="${id}">${appLoadingMarkup({heading,message:'Opening this section…'})}</div>`);
+  const root=document.getElementById(id);
+  load().then(module=>{
+    if(root.isConnected)mount(module,root);
+  }).catch(error=>{
+    if(!root.isConnected)return;
+    console.error(error);
+    root.innerHTML='<section class="container"><p role="alert">Could not open this section. Check your connection.</p><button class="btn btn-outline">Retry</button></section>';
+    root.querySelector('button').onclick=render;
+  });
+}
 function render() {
   disposeInvestmentIntro();disposeInvestmentIntro=()=>{};
   disposeMarket();
-  disposeClassrooms();
+  disposeClassrooms();disposeClassrooms=()=>{};
   disposeMarket = () => {};
   disposeLandingMarket();
   disposeLandingMarket = () => {};
@@ -582,12 +626,20 @@ function render() {
   if(state.screen==='path') return pathView();
   if(state.screen==='profile') return profileView();
   if(state.screen==='market') {
-    shell('<div id="market-root"></div>');
-    disposeMarket = mountMarket($('#market-root'), state.user?.id||'guest',completedRewardCases());
-    return;
+    return openSection('market-root','Opening your market',()=>import('./bidayaat-market.js'),({mountMarket},root)=>{
+      disposeMarket=mountMarket(root,state.user?.id||'guest',completedRewardCases());
+    });
   }
   if(state.screen==='case') return caseView();
-  if(state.screen==='classrooms') {shell('<div id="classrooms-root"></div>');disposeClassrooms=mountLiveClassroom($('#classrooms-root'),{getToken:getClassroomToken,onSignIn:code=>{state.pendingClassroomCode=code||'';if(code)sessionStorage.setItem(CLASSROOM_CODE,code);show('auth');}});return;}
+  if(state.screen==='classrooms') {
+    return openSection('classrooms-root','Opening classrooms',()=>import('./live-classroom.js'),({mountLiveClassroom},root)=>{
+      disposeClassrooms=mountLiveClassroom(root,{getToken:getClassroomToken,onSignIn:code=>{
+        state.pendingClassroomCode=code||'';
+        if(code)sessionStorage.setItem(CLASSROOM_CODE,code);
+        show('auth');
+      }});
+    });
+  }
   if(state.screen==='educator') {shell('<div id="classrooms-root"></div>');disposeClassrooms=mountClassrooms($('#classrooms-root'),{preview:true,getToken:getClassroomToken,onOpenCase:openClassroomCase,onSignIn:()=>show('auth'),onSignUp:()=>show('demo-signup')});return;}
   if(state.screen==='content') return contentView();
   if(state.screen==='join') return joinView();
@@ -968,13 +1020,16 @@ async function updateLearner(values){
  state.learner={...state.learner,...values};savePractice();
  if(state.session&&supabase){const {familiarity,level}=state.learner;supabase.from('bidayaat_learner_state').upsert({user_id:state.user.id,familiarity,level},{onConflict:'user_id'}).then(()=>{}).catch(()=>{});}
 }
-async function markCaseComplete(item,choice,runId,userId){
+async function markCaseComplete(item,choice,userId){
  if(!userId||state.session?.user.id!==userId)return 0;
  const latest=savedPractice()?.progress||[];
  const merged=new Map(state.progress.map(p=>[p.case_slug||p.case_id,p]));for(const p of latest)merged.set(p.case_slug||p.case_id,p);state.progress=[...merged.values()];
  const old=state.progress.find(p=>p.case_slug===item.slug),source=item.originalSlug||item.slug;
  const previous=old?.reward_claim_ids|| (old?.is_completed?[old.reward_case_slug||source]:[]);
- const claims=[...new Set([...previous,`${source}:run:${runId}`])];
+ let round=0;try{round=await currentRewardRound(userId);}catch{}
+ // Existing completed cases from earlier versions already earned their first-round reward.
+ const newClaim=completionClaimId(source,round,Boolean(old?.is_completed));
+ const claims=[...new Set([...previous,...(newClaim?[newClaim]:[])])];
  const record={case_slug:item.slug,reward_case_slug:source,reward_claim_ids:claims,selected_choice_id:choice.id,is_completed:true};
  const index=state.progress.findIndex(p=>p.case_slug===item.slug);if(index<0)state.progress.push(record);else state.progress[index]=record;savePractice();
  try{return await syncLearningRewards(userId,completedRewardCases());}
@@ -1036,7 +1091,7 @@ async function rotateCodes() {
 }
 function showCaseReward(amount){
  const dialog=document.createElement('dialog');dialog.className='case-reward-dialog';dialog.setAttribute('aria-labelledby','case-reward-title');
- dialog.innerHTML=`<p class="eyebrow">Learning pays off</p><h2 id="case-reward-title">Case completed!</h2><p class="case-reward-amount">+${new Intl.NumberFormat('en').format(amount/100)} <span>QAR</span></p><p>Added to your Bidayaat Market cash.${amount>50000?' Includes rewards from earlier completed cases.':''}</p><p class="fine">Another round? Complete this case again to earn another 500 QAR.</p><div class="case-reward-actions"><button class="btn btn-primary" data-action="close-case-reward">Keep learning</button><button class="btn btn-outline" data-action="redo-case">Redo for 500 QAR</button><button class="btn btn-quiet" data-action="market-surprises">Open market</button></div>`;
+ dialog.innerHTML=`<p class="eyebrow">Learning pays off</p><h2 id="case-reward-title">Case completed!</h2><p class="case-reward-amount">+${new Intl.NumberFormat('en').format(amount/100)} <span>QAR</span></p><p>Added to your Bidayaat Market cash.${amount>50000?' Includes rewards from earlier completed cases.':''}</p><p class="fine">Each case earns once in this market round. Start a fresh market round to earn again.</p><div class="case-reward-actions"><button class="btn btn-primary" data-action="close-case-reward">Keep learning</button><button class="btn btn-quiet" data-action="market-surprises">Open market</button></div>`;
  app.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
 }
 async function saveCaseProgress() {
@@ -1054,7 +1109,7 @@ async function saveCaseProgress() {
         completed=result.progress.completed&&choice.isCorrect&&!ctx.preview;
       }
     } else completed=item.content.kind!=='historical'||choice.isCorrect;
-    if(completed)reward=await markCaseComplete(item,choice,runId,userId);
+    if(completed)reward=await markCaseComplete(item,choice,userId);
     if(!stillOpen())return;
     if(completed)replayingCase=false;
     state.caseFeedback=choice.id;

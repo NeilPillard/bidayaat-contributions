@@ -19,18 +19,19 @@ test('create, join, assign, attempt and teacher participation work end to end',(
  const staff=classroomCommand(db,teacher,{action:'list'}).rooms[0];assert.equal(staff.members[0].displayName,'Student One');assert.equal(staff.progress[student.id+':'+a.id].completedAt,300);
 });
 
-test('guests join quiz and market classrooms by name, including after a game starts',()=>{
+test('guests join quizzes by name, while market competitions require accounts',()=>{
  const db={rooms:[]},first=create(db),market=classroomCommand(db,teacher,{action:'create',name:'Market class'}).room;
  classroomCommand(db,teacher,{action:'set-game-mode',roomId:market.id,mode:'market'});
  const guest={id:'guest-shared-browser',name:'',space:'accounts',isGuest:true};
- const joinedMarket=classroomCommand(db,guest,{action:'join',code:market.code,name:'Guest learner'},10).room;
- assert.equal(joinedMarket.role,'student');assert.equal(db.rooms.find(r=>r.id===market.id).members[0].isGuest,true);
+ assert.throws(()=>classroomCommand(db,guest,{action:'join',code:market.code,name:'Guest learner'},10),/Sign in with your email/);
  const quiz=classroomCommand(db,teacher,{action:'create',name:'Quiz class'}).room;
  classroomCommand(db,teacher,{action:'start-game',roomId:quiz.id,caseSlugs:['enron-diversification'],timerSeconds:30},20);
  const joinedLive=classroomCommand(db,guest,{action:'join',code:quiz.code,name:'Guest learner'},21).room;
  assert.equal(joinedLive.liveGame.status,'question');
- assert.equal(classroomCommand(db,guest,{action:'list'}).rooms.length,2);
- assert.throws(()=>classroomCommand(db,guest,{action:'market-trade',roomId:market.id,symbol:'QE',side:'buy',quantity:1}),/Sign in/);
+ assert.equal(joinedLive.memberCount,1);
+ assert.equal(joinedLive.members,undefined);
+ assert.equal(classroomCommand(db,guest,{action:'list'}).rooms.length,1);
+ assert.throws(()=>classroomCommand(db,guest,{action:'market-trade',roomId:market.id,symbol:'QE',side:'buy',quantity:1}),/access/);
 });
 test('drafts and attachments stay private; publishing exposes only safe file metadata',()=>{
  const db={rooms:[]},room=create(db);classroomCommand(db,student,{action:'join',code:room.code});
