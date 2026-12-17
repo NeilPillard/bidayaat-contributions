@@ -1,0 +1,67 @@
+.mobile-legal,.live-desktop-note,.market-more-data > summary { display:none; }
+
+@media(max-width:760px) {
+  /* The fixed three-tab navigation is the primary phone footer. Keep legal links in a small disclosure. */
+  .site-footer { min-height:0; padding:0; border-top:0; background:transparent; box-shadow:none; }
+  .site-footer > .container { display:none; }
+  .mobile-legal { display:block; width:calc(100% - 28px); margin:4px auto 10px; border-top:1px solid var(--line); color:var(--muted); font-size:11px; }
+  .mobile-legal > summary { display:flex; align-items:center; min-height:42px; cursor:pointer; list-style:none; }
+  .mobile-legal > summary::-webkit-details-marker { display:none; }
+  .mobile-legal > summary::after { content:'⌄'; margin-left:auto; font-size:16px; }
+  .mobile-legal[open] > summary::after { transform:rotate(180deg); }
+  .mobile-legal nav { display:flex; flex-wrap:wrap; gap:4px 18px; padding:0 0 12px; }
+  .mobile-legal a { display:inline-flex; align-items:center; min-height:40px; color:var(--muted); text-decoration:none; }
+
+  /* The mark stays uncropped and gets enough width at the narrowest breakpoint. */
+  .topbar .brand { width:94px; height:46px; min-width:94px; overflow:hidden; }
+  .topbar .brand img { object-fit:cover; object-position:center 46%; }
+
+  /* Present the two investment choices as one comparison. */
+  .landing .investment-news { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .landing .market-preview .investment-news-item { min-width:0; min-height:148px; padding:11px; border-radius:14px; }
+  .landing .market-preview .investment-news-company { font-size:14px; }
+  .landing .market-preview .investment-news-headline { margin:7px 0 4px; font-size:11px; line-height:1.3; }
+  .landing .market-preview .investment-news-copy { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; font-size:10px; line-height:1.35; }
+
+  /* Keep the selected level at left and the action at right. */
+  .workspace .learn-head:not(.case-head) { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:10px; padding:14px 0 11px; }
+  .workspace .learn-head:not(.case-head) > div:first-child { text-align:left; min-width:0; }
+  .workspace .learn-head:not(.case-head) h1 { font-size:clamp(20px,6vw,26px); line-height:1.12; }
+  .workspace .learn-head:not(.case-head) .btn { width:auto; max-width:128px; min-height:44px; padding:7px 10px; font-size:11px; line-height:1.25; text-align:center; }
+
+  /* Classroom hosting tools stay on desktop; joining and active games stay available. */
+  .live-create-form[data-form="create"],.live-lobby-grid > .live-setup { display:none; }
+  .live-create-form[data-form="join"] { order:0; }
+  .live-desktop-note { display:block; order:1; margin:4px 0 0; padding:10px 12px; border:1px solid var(--line); border-radius:13px; background:var(--surface-subtle); color:var(--muted); font-size:12px; line-height:1.5; }
+  .live-lobby-grid > .live-desktop-note { grid-column:1; }
+
+  /* Show the money and the next action first. Other market figures remain available below. */
+  .market-page-heading p:not(.eyebrow),.market-learning-rewards { display:none; }
+  .market-page .market-pulse { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .market-pulse > :nth-child(2),.market-pulse > :nth-child(3) { display:none; }
+  .market-account { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+  .market-account > div,.market-account > div:last-child { grid-column:auto; min-width:0; padding:11px; }
+  .market-account > div:last-child { grid-column:1/-1; display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .market-account > div:last-child > span { margin:0; }
+  .market-account > div:last-child strong { font-size:15px; text-align:right; }
+  .market-how-to { margin-block:8px 12px; }
+  .market-workspace { gap:9px; }
+  .market-watch-list { max-height:155px; }
+  .market-company-about { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
+  .market-latest-news { padding:10px 12px; }
+  .market-latest-news strong { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
+  .market-more-data { margin:12px 0; border:1px solid var(--line); border-radius:13px; padding:0 11px; }
+  .market-more-data > summary { display:flex; min-height:44px; align-items:center; cursor:pointer; font-weight:600; font-size:12px; list-style:none; }
+  .market-more-data > summary::-webkit-details-marker { display:none; }
+  .market-more-data > summary::after { content:'⌄'; margin-left:auto; font-size:16px; }
+  .market-more-data[open] > summary::after { transform:rotate(180deg); }
+  .market-more-data .market-chart-help { font-size:11px; }
+  .market-order { margin-top:8px; }
+}
+
+@media(max-width:380px) {
+  .topbar-end [data-action="demo-student"] { display:none; }
+  .landing .market-preview .investment-news-item { min-height:158px; padding:9px; }
+  .landing .market-preview .investment-news-copy { -webkit-line-clamp:2; }
+  .workspace .learn-head:not(.case-head) .btn { max-width:112px; }
+}

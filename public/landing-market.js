@@ -3,12 +3,14 @@ const companies = [
     id: 'a', name: 'Company A', color: 'red',
     headline: 'Just made it official.',
     news: 'It merged with a major rival. Investors expect more customers and lower costs. The share price took the lift.',
+    shortNews: 'A merger could bring more customers and lower costs.',
     prices: [64, 58, 72, 49, 24, 38, 68, 91, 77, 83, 110, 225, 244, 198, 151, 179, 235, 266, 223, 209, 252, 294, 271, 230, 249, 306, 322, 281, 303, 327, 340],
   },
   {
     id: 'b', name: 'Company B', color: 'blue',
     headline: 'Big launch. Bigger facepalm.',
     news: 'Its new product flopped. Sales missed expectations. Investors found the exit.',
+    shortNews: 'Its launch flopped and sales missed expectations.',
     prices: [174, 189, 208, 225, 202, 193, 218, 204, 182, 196, 205, 179, 162, 190, 214, 202, 86, 62, 97, 134, 155, 112, 50, 71, 88, 44, 24, 45, 12, 29, 18],
   },
 ];
@@ -32,7 +34,7 @@ const money = value => `${value.toFixed(2)} QAR`;
 
 export function createLandingMarket() {
   return `<div class="investment-news" role="group" aria-label="Choose a company for your 100 QAR">
-    ${companies.map((company, index) => `<button type="button" class="investment-news-item investment-${company.color}" data-investment-company="${index}" aria-label="Choose ${company.name}" aria-describedby="investment-news-${company.id}"><span class="investment-news-company">Company <span class="investment-company-letter">${company.id.toUpperCase()}</span></span><span class="investment-news-headline">${company.headline}</span><span class="investment-news-copy" id="investment-news-${company.id}">${company.news}</span></button>`).join('')}
+    ${companies.map((company, index) => `<button type="button" class="investment-news-item investment-${company.color}" data-investment-company="${index}" aria-label="Choose ${company.name}" aria-describedby="investment-news-${company.id}"><span class="investment-news-company">Company <span class="investment-company-letter">${company.id.toUpperCase()}</span></span><span class="investment-news-headline">${company.headline}</span><span class="investment-news-copy" id="investment-news-${company.id}">${company.news}</span><span class="investment-news-short" aria-hidden="true">${company.shortNews}</span></button>`).join('')}
   </div><div class="market-chart investment-chart">
     <div class="investment-chart-head">
     <div class="investment-prices" role="group" aria-label="Share prices at the displayed day">

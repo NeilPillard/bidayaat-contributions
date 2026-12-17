@@ -27,22 +27,6 @@
 .workspace .form-success { background: var(--workspace-tint); }
 .workspace .fine { font-size: 13px; }
 
-body.guided-tour-open { overflow-x: clip; }
-.guided-tour-layer { position: fixed; inset: 0; z-index: 1200; pointer-events: none; font-family: "Poppins", sans-serif; }
-.guided-tour-shade { position: absolute; background: rgba(18, 27, 21, .68); pointer-events: auto; }
-.guided-tour-hole { position: fixed; z-index: 1; border: 2px solid #18b852; box-shadow: 0 0 0 3px rgba(255,255,255,.9), 0 0 24px rgba(24,184,82,.3); pointer-events: auto; }
-.guided-tour-card { position: fixed; z-index: 2; width: min(420px, calc(100vw - 24px)); max-height: min(42vh, 300px); overflow: auto; padding: 19px 20px 17px; border: 1px solid #e3e9e4; border-radius: 18px; background: #fff; color: #202a23; box-shadow: 0 18px 54px rgba(0,0,0,.25); pointer-events: auto; }
-.guided-tour-card-head,.guided-tour-actions,.guided-tour-actions>div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.guided-tour-count { color: #617067; font-size: 12px; font-weight: 600; }
-.guided-tour-close { width: 30px; height: 30px; border: 0; border-radius: 50%; background: #f1f4f2; color: #34443a; font-size: 20px; line-height: 1; cursor: pointer; }
-.guided-tour-title { margin: 8px 0 7px; color: #173b26; font-size: 20px; line-height: 1.25; letter-spacing: -.03em; }
-.guided-tour-copy { margin: 0 0 16px; color: #58675d; font-size: 13px; line-height: 1.6; }
-.guided-tour-actions { padding-top: 12px; border-top: 1px solid #edf0ed; }
-.guided-tour-actions>div { justify-content: flex-end; }
-.guided-tour-card .btn { min-height: 38px; }
-.guided-tour-target { scroll-margin: 20px; }
-@media(max-width:600px) { .guided-tour-card { padding: 16px; border-radius: 16px; } .guided-tour-title { font-size: 18px; } .guided-tour-copy { font-size: 12px; } .guided-tour-actions .btn { min-height: 36px; padding-inline: 10px; } }
-
 .workspace .auth-shell {
   width: min(920px, calc(100% - 44px));
   min-height: 0;

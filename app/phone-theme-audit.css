@@ -1,0 +1,63 @@
+/* Keep the saved appearance visible in navigation and every loading state. */
+.app-loading-logo { display:block; flex:none; width:min(100%,180px); height:180px; margin:0 auto 12px; background:url('/bidayaat-loading-logo.webp') center / contain no-repeat; mix-blend-mode:multiply; }
+html[data-theme="dark"] .app-loading-logo { height:84px; background-image:url('/bidayaat-logo-dark.webp'); background-size:cover; background-position:center 47%; mix-blend-mode:screen; }
+
+/* A selected destination has a clear pill against its navigation tray. */
+.topbar .topnav .nav-link[aria-current="page"] { border-radius:999px; background:var(--surface) !important; border-color:var(--line) !important; color:var(--ink) !important; }
+html[data-theme="dark"] .topbar .topnav .nav-link[aria-current="page"] { background:#1e4430 !important; border-color:#4c8663 !important; color:#e5f5e9 !important; box-shadow:0 1px 8px #0005 !important; }
+html[data-theme="dark"] .topbar .topnav .nav-link:not([aria-current="page"]) { color:#c6cfda; }
+
+/* Reuse theme surfaces for selected, disabled and data states that had fixed light fills. */
+html[data-theme="dark"] :is(.selected-level-summary,.lesson-skills li,.market-pulse,.market-chart-controls button[aria-pressed="true"],.market-watch-row[aria-pressed="true"],.live-question-number,.live-material-choice,.live-no-exhibits,.live-exhibit-preview,.live-exhibits-builder) { background:var(--surface-subtle); border-color:var(--line); color:var(--ink); }
+html[data-theme="dark"] :is(.level-ticks button,.numbered-level,.level-complete-tag,.case-reference,.case-story,.case-data,.lesson-facts,.lesson-graph,.market-snapshot-tile,.market-account > div) { color:var(--ink); border-color:var(--line); }
+html[data-theme="dark"] :is(.level-ticks button[aria-pressed="true"],.numbered-level.active,.choice[aria-pressed="true"],.rail-item.current) { background:#303943; border-color:#718092; color:#fff; box-shadow:inset 0 0 0 1px #718092; }
+html[data-theme="dark"] :is(.level-ticks button[aria-pressed="true"],.numbered-level.active,.rail-item.current) :is(b,small,span) { color:inherit; }
+html[data-theme="dark"] .rail-item.current .rail-num { color:#17251d; background:#b4e6c2; }
+html[data-theme="dark"] .market-watch-quote [data-flash="up"] { background:#183b2a; color:#a9e9bc; }
+html[data-theme="dark"] .market-watch-quote [data-flash="down"] { background:#482827; color:#ffb5ad; }
+html[data-theme="dark"] .classroom-delete { background:#402727; border-color:#80504e; color:#ffb7b3; }
+html[data-theme="dark"] .classroom-delete:hover { background:#563030; }
+html[data-theme="dark"] .live-page .panel { border-color:var(--line); }
+html[data-theme="dark"] .live-chip { background:#294332; color:#c6f0d2; }
+html[data-theme="dark"] .live-open-classroom { color:var(--ink); }
+html[data-theme="dark"] .live-page .live-room-row .live-room-card:is(:hover,:focus-visible) { background:var(--surface-subtle) !important; border-color:#667282 !important; box-shadow:0 2px 10px #0004 !important; }
+html[data-theme="dark"] .live-leaderboard .live-section-head .eyebrow { color:var(--muted); }
+html[data-theme="dark"] .live-page :is(.live-custom-question-head h3,.live-custom-question > label,.live-points-field label,.live-data-exhibit-head h4,.live-exhibits-heading h4,.live-material-choice) { color:var(--ink); }
+html[data-theme="dark"] .live-page :is(.live-optional-label,.live-points-field small,.live-data-exhibit-head p,.live-data-field,.live-material-choice span,.live-preview-label) { color:var(--muted); }
+html[data-theme="dark"] .live-page :is(.live-custom-question input,.live-custom-question textarea,.live-data-field input) { background:var(--surface); border-color:var(--line); color:var(--ink); }
+
+@media(max-width:760px) {
+  .workspace .auth-shell { border:0; box-shadow:none; overflow:visible; margin-block:14px 24px; }
+  .workspace .auth-panel { border:1px solid var(--line); box-shadow:none; }
+  .legal-contents { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+  .legal-contents a { min-width:0; min-height:44px; padding:8px; }
+  .topbar .topnav { background:#edf0f2; gap:5px; padding-inline:10px; }
+  .topbar .topnav .nav-link { border:1px solid transparent; border-radius:999px; padding-inline:3px; }
+  .topbar .topnav .nav-link[aria-current="page"] { background:#fff !important; border-color:#d5dce2 !important; box-shadow:0 2px 8px #1b2b3618 !important; }
+  html[data-theme="dark"] .topbar .topnav { background:#11171e; border-color:#38424d; }
+  html[data-theme="dark"] .topbar .topnav .nav-link[aria-current="page"] { background:#1e4430 !important; border-color:#4c8663 !important; box-shadow:0 2px 10px #0007 !important; }
+
+  .workspace .learn-head:not(.case-head) { grid-template-columns:minmax(0,1fr) minmax(100px,auto); }
+  .workspace .learn-head:not(.case-head) > .btn { justify-self:end; margin:0; }
+  .workspace .case-head { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:9px; padding:13px 0; }
+  .workspace .case-head > div { min-width:0; text-align:left; }
+  .workspace .case-head h1 { font-size:clamp(20px,6vw,27px); line-height:1.17; }
+  .workspace .case-head .btn { max-width:100px; min-height:44px; padding:7px 9px; font-size:11px; }
+  .workspace .case-layout { border-radius:16px; }
+  .workspace .case-story { padding:13px 14px; }
+  .workspace .case-intro { padding-bottom:7px; }
+  .workspace .case-decision { padding-top:7px; }
+  .workspace .case-data { padding:10px 14px; gap:5px 10px; }
+  .workspace .case-meta { gap:5px; }
+  .workspace .case-meta .fine { font-size:10px; }
+  .workspace .case-narrative { margin:9px 0 0; font-size:13px; line-height:1.56; }
+  .workspace .chart-box { margin-top:5px; padding:9px; }
+  .workspace .case-reference { margin-top:2px; }
+  .workspace .case-reference summary { padding-block:8px; }
+  .workspace .case-prompt { margin:8px 0 9px; font-size:15px; }
+  .workspace .choice-list { gap:7px; }
+  .workspace .choice { padding:10px; }
+  .workspace .case-footer { margin-top:12px; padding-top:10px; }
+  .workspace .lesson-rail { padding:13px; }
+  .workspace .rail-list { max-height:220px; overflow-y:auto; overscroll-behavior:contain; }
+}
