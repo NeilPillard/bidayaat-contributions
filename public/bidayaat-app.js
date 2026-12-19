@@ -56,7 +56,7 @@ function hasClassroomInvite(){const url=new URL(location.href);return url.search
 const guidedSteps={
   landing:[
     {targets:['.investment-heading','.investment-budget'],title:'Start with 100 QAR',body:'Use this virtual budget to make your first investment decision.'},
-    {targets:['.investment-chart','.investment-chart-head'],title:'Compare the share prices',body:'Drag the timeline after the tour to compare both prices on any day.'},
+    {targets:['.investment-chart','.investment-chart-head','.investment-playback'],title:'Compare the share prices',body:'Compare both prices for the same day. Drag the timeline after the tour.'},
     {targets:['.investment-news','.investment-news-item'],title:'Choose a company',body:'Read both headlines, then select the company you would invest in to see the outcome.'},
   ],
   path:[
@@ -66,18 +66,18 @@ const guidedSteps={
     {targets:['.path-progress'],title:'Track your progress',body:'This shows how many cases you have completed in this level. You can change your starting level at any time.'},
   ],
   market:[
-    {targets:['.market-snapshot-tile'],title:'Read the market snapshot',body:'The index starts at 100. It rises or falls as company prices change.'},
+    {targets:['.market-pulse','.market-snapshot-tile'],title:'Read the market snapshot',body:'The index starts at 100. It rises or falls as company prices change.'},
     {targets:['.market-watch .market-search'],title:'Choose a company',body:'Search by name or symbol, then select a company from the list to see its details.'},
     {targets:['.market-chart-controls'],title:'Explore the chart',body:'Switch between candles and a line, change the time window, or pause the chart to inspect a move.'},
-    {targets:['.market-order h2','.market-order'],title:'Place a practice order',body:'Choose Buy or Sell, set a whole number of shares, and review the estimate before submitting. Orders use virtual QAR.'},
-    {targets:['.market-cash-card h2','.market-cash-card'],title:'Keep track of your portfolio',body:'Available cash, total value, and profit or loss update as your simulated holdings change. Your balance has no real-world cash value.'},
+    {targets:['.market-order','.market-order-fields','.market-order-tabs'],title:'Place a practice order',body:'Enter whole shares and check the estimated cost or proceeds before placing a virtual order.'},
+    {targets:['.market-account','.market-cash-card'],title:'Keep track of your portfolio',body:'Available cash, total value, and profit or loss update as your simulated holdings change. Your balance has no real-world cash value.'},
   ],
   classrooms:[
     {targets:['.live-heading'],title:'Learn together',body:'Classrooms let teachers host live quizzes and give students a place to join and play.'},
     {targets:['.live-create-form[data-form="create"] h2','.live-desktop-note'],title:'Create a classroom',body:'Teachers can create a room on a laptop, then share its join code or link with students.'},
-    {targets:['.live-create-form[data-form="join"] h2','.live-join-form','.live-join-form button[type="submit"]'],title:'Join with a code',body:'Use a code or invite link to join. For a market competition, sign in with your student email.'},
+    {targets:['.live-create-form[data-form="join"]','.live-join-form','#join-code-account','#join-code','.live-join-form button[type="submit"]'],title:'Join with a code',body:'Use a code or invite link to join. For a market competition, sign in with your student email.'},
     {targets:['.live-existing-rooms .live-section-head','.live-lobby-main .live-section-head'],title:'Open a classroom',body:'Your rooms appear here. Open one to see who has joined, share its link, and prepare the quiz.'},
-    {targets:['.live-setup-modes','.live-game-top','.live-market-summary .live-game-top'],title:'Set up an activity',body:'Choose a live quiz or a Bidayaat Market competition. Quizzes can use existing questions or your own; market competitions let you set the market direction, interest rate, starting balance, and duration.'},
+    {targets:['.live-setup-modes'],title:'Set up an activity',body:'Choose a live quiz or a Bidayaat Market competition. Quizzes can use existing questions or your own; market competitions let you set the market direction, interest rate, starting balance, and duration.'},
     {targets:['.live-leaderboard .live-section-head','.live-market-stats','.live-game-top'],title:'Play and follow the scores',body:'Quiz scores reward faster correct answers. In a market competition, students trade with virtual QAR and compare portfolio values on the live leaderboard.'},
   ],
 };
@@ -85,21 +85,21 @@ let guidedTour=null,guidedTourWait=0;
 const tourNames={landing:'Home',path:'Practice',market:'Bidayaat Market',classrooms:'Classrooms'};
 function tourAreaForScreen(screen){return Object.hasOwn(guidedSteps,screen)?screen:'';}
 function tourSeen(area){try{return localStorage.getItem(TOUR_SEEN+area)==='1';}catch{return false;}}
-function findTourTarget(step){
- const isPhone=matchMedia('(max-width:760px)').matches;
- const dockTop=isPhone?innerHeight-Math.min(innerHeight*.42,310):innerHeight-270;
- const maxScroll=Math.max(0,document.documentElement.scrollHeight-innerHeight);
- const candidates=step.targets.flatMap(selector=>[...document.querySelectorAll(selector)]).filter(node=>node.getClientRects().length&&getComputedStyle(node).visibility!=='hidden');
- return candidates.find(node=>{
-  const b=node.getBoundingClientRect();
-  return b.height<innerHeight*.55&&b.bottom-Math.max(0,maxScroll-scrollY)<dockTop-16;
- })||candidates.find(node=>node.offsetHeight<innerHeight*.3)||candidates[0]||null;
+function tourTop(){
+ return Math.max(0,document.querySelector('.topbar')?.getBoundingClientRect().bottom||0)+12;
+}
+function findTourTarget(step, available=Infinity){
+ const candidates=step.targets.flatMap(selector=>[...document.querySelectorAll(selector)])
+  .filter(node=>node.offsetWidth&&node.offsetHeight&&getComputedStyle(node).visibility==='visible');
+ return candidates.find(node=>node.getBoundingClientRect().height+10<=available)
+  ||candidates.sort((a,b)=>a.offsetHeight-b.offsetHeight)[0]||null;
 }
 function clearGuidedTour(markSeen=false){
  clearTimeout(guidedTourWait);guidedTourWait=0;
  if(!guidedTour)return;
  const {area,layer,onKey,trigger,frame}=guidedTour;
  if(frame)cancelAnimationFrame(frame);
+ guidedTour.observer?.disconnect();
  if(markSeen){try{localStorage.setItem(TOUR_SEEN+area,'1');}catch{}}
  document.body.classList.remove('guided-tour-open');app.inert=false;
  const footer=document.querySelector('.site-footer');if(footer)footer.inert=false;
@@ -111,11 +111,17 @@ function clearGuidedTour(markSeen=false){
  if(trigger?.isConnected)trigger.focus({preventScroll:true});
 }
 function spotlightBounds(target){
- const rect=target.getBoundingClientRect(),pad=5;
+ const rect=target.getBoundingClientRect();
+ const pad=Math.max(0,Math.min(5,rect.left-4,innerWidth-rect.right-4));
  return {left:rect.left-pad,top:rect.top-pad,width:rect.width+2*pad,height:rect.height+2*pad,
   borderRadius:(parseFloat(getComputedStyle(target).borderTopLeftRadius)||12)+pad};
 }
 function paintSpotlight(tour,bounds){
+ // Limit the aperture throughout the morph, including when the next card is taller.
+ const limit=tour.card.getBoundingClientRect().top-12;
+ const top=tourTop();
+ bounds.height=Math.min(bounds.height,Math.max(0,limit-top));
+ bounds.top=Math.max(top,Math.min(bounds.top,limit-bounds.height));
  tour.bounds=bounds;
  for(const [key,value] of Object.entries(bounds))tour.focus.style[key]=value+'px';
 }
@@ -123,20 +129,23 @@ function alignSpotlight(){
  const tour=guidedTour;
  if(tour && !tour.frame && tour.target?.isConnected)paintSpotlight(tour,spotlightBounds(tour.target));
 }
-function scrollGuidedTour(target){
+function scrollGuidedTour(){
  const tour=guidedTour;
  if(!tour)return;
  cancelAnimationFrame(tour.frame);
  tour.frame=0;
  const dock=tour.card.getBoundingClientRect();
- tour.spacer.style.height=dock.height+'px';
+ const top=tourTop();
+ const target=findTourTarget(tour.steps[tour.index],dock.top-top-12);
+ if(!target){clearGuidedTour();return;}
+ tour.target=target;
+ tour.spacer.style.height=(innerHeight-dock.top+24)+'px';
  const start=spotlightBounds(target),from=tour.bounds||start;
- const top=(document.querySelector('.topbar')?.getBoundingClientRect().bottom||64)+12;
- const desired=top+Math.max(0,(dock.top-top-start.height)/2);
+ const desired=top+Math.max(0,(dock.top-12-top-start.height)/2);
  const maxScroll=Math.max(0,document.documentElement.scrollHeight-innerHeight);
  const startY=scrollY,endY=Math.max(0,Math.min(maxScroll,startY+start.top-desired));
  const instant=matchMedia('(prefers-reduced-motion: reduce)').matches;
- if(instant||(!tour.bounds && Math.abs(endY-startY)<2)){
+ if(instant||!tour.bounds){
   scrollTo({top:endY,behavior:'instant'});
   alignSpotlight();
   return;
@@ -161,7 +170,7 @@ function scrollGuidedTour(target){
  tour.frame=requestAnimationFrame(frame);
 }
 function resizeTour(){
- if(guidedTour)scrollGuidedTour(guidedTour.target);
+ if(guidedTour)scrollGuidedTour();
 }
 function showGuidedStep(){
  if(!guidedTour)return;
@@ -175,7 +184,8 @@ function showGuidedStep(){
  layer.querySelector('.guided-tour-progress').style.width=((guidedTour.index+1)/steps.length*100)+'%';
  const back=layer.querySelector('[data-tour="previous"]');back.disabled=guidedTour.index===0;
  layer.querySelector('[data-tour="next"]').textContent=guidedTour.index===steps.length-1?'Done':'Next';
- scrollGuidedTour(target);
+ guidedTour.card.scrollTop=0;
+ scrollGuidedTour();
  layer.querySelector('[data-tour="next"]').focus({preventScroll:true});
 }
 function moveGuidedTour(direction){
@@ -202,6 +212,16 @@ function startGuidedTour(area=state.screen,startIndex=0){
  window.addEventListener('resize',resizeTour);
  guidedTour={spacer,area,screen:state.screen,steps,index:Math.min(startIndex,steps.length-1),target:null,layer,card:layer.querySelector('.guided-tour-card'),focus:layer.querySelector('.guided-tour-focus'),onKey,trigger:trigger instanceof HTMLElement&&trigger!==document.body?trigger:null};
  showGuidedStep();
+ if(guidedTour && typeof ResizeObserver!=='undefined'){
+  const tour=guidedTour;
+  let height=tour.card.offsetHeight;
+  tour.observer=new ResizeObserver(()=>{
+   if(guidedTour!==tour||height===tour.card.offsetHeight)return;
+   height=tour.card.offsetHeight;
+   resizeTour();
+  });
+  tour.observer.observe(tour.card);
+ }
 }
 function queueGuidedTour(screen,force=false){clearTimeout(guidedTourWait);if(guidedTour||!force||!guidedSteps[screen])return;guidedTourWait=setTimeout(()=>startGuidedTour(screen),180);}
 function saveDemo() {
@@ -489,7 +509,7 @@ function pathView() {
           <div class="content-list">${levelSyllabus(level).modules.map((module,moduleIndex)=>`<details class="path-module" ${module.cases.some(c=>c.slug===current?.slug)?'open':''}><summary><span><small>Module ${moduleIndex+1}</small><b>${esc(module.title)}</b></span><small>${module.cases.filter(c=>progressFor(c.slug)?.is_completed).length} / ${module.cases.length} completed</small></summary><details class="lesson-extra module-about" ${!matchMedia('(max-width:760px)').matches?'open':''}><summary>About this module</summary><p class="path-module-intro">${esc(module.description)}</p></details>${module.cases.map(base => {
             const item=cases.find(c=>c.slug===base.slug)||base,index=cases.findIndex(c=>c.slug===item.slug);
             const complete = progressFor(item.slug)?.is_completed;
-            return `<div class="content-row path-row">
+            return `<div class="content-row path-row" data-completed="${!!complete}">
               <div class="path-row-title"><span><small class="path-case-number">Case study ${index + 1}</small><b>${esc(item.title)}</b>
               <small class="path-skills">Skills: ${esc((item.content.skills || [item.topic]).join(' · '))}</small><small>${complete ? 'Completed' : esc(item.content.minutes || 5) + ' min'}</small></span></div>
               <button class="btn btn-small btn-outline" data-action="open-case" data-value="${esc(item.slug)}" aria-label="${complete ? 'Review' : 'Open'} ${esc(item.title)}">${complete ? 'Review case' : 'Start case'}</button>
