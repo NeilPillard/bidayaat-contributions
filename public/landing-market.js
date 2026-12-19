@@ -56,7 +56,7 @@ export function challengeResult(id,day){
   const signed=(change>0?'+':'')+change.toFixed(2);
   const name='Company '+id.toUpperCase();
   const insight=id==='a'?'A merger can expand a business, but integration costs matter.':'A product launch can open a market, but the company still needs buyers.';
-  return `<section class="challenge-result" aria-labelledby="challenge-title">
+  return `<section class="challenge-result" data-outcome="${label}" aria-labelledby="challenge-title">
     <p class="eyebrow">${name} · Day ${day} to day ${day+10}</p>
     <h1 id="challenge-title">Your 100 QAR became <strong>${money(final/100)}</strong></h1>
     <p class="challenge-return">${signed} QAR (${signed}%) · ${label}</p>
@@ -151,6 +151,7 @@ export function bindLandingMarket(root, onChoose) {
   }
 
   function inspect(event) {
+    if(selectionTimer)return;
     if (event.type==='pointermove' && !event.buttons) return;
     if (event.type === 'pointermove' && playing) resumeAfterHover = true;
     if (event.type === 'pointerdown') resumeAfterHover = false;
@@ -162,6 +163,7 @@ export function bindLandingMarket(root, onChoose) {
   }
 
   function leavePlot() {
+    if(selectionTimer)return;
     if (!resumeAfterHover) return;
     resumeAfterHover = false;
     playing = point < samples;

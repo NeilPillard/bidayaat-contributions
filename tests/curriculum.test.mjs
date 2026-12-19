@@ -94,3 +94,18 @@ test('all 150 cases render every right/wrong outcome and finish each level safel
   }
  }
 });
+
+test('all practice cases surface evidence before choices and wait for a deliberate selection',()=>{
+ for(const item of curriculumCases){
+  const cases=curriculumCases.filter(c=>c.learningLevel===item.learningLevel);
+  const view=selected=>renderCaseStudy({item,cases,completed:()=>false,selected,attempt:'',levelLabel:'Practice'});
+  const html=view('');
+  const facts=html.indexOf('Facts to use');
+  assert.ok(facts>0&&facts<html.indexOf('id="practice-prompt"'),item.slug);
+  assert.match(html,/data-action="submit-choice" disabled/);
+  assert.equal((html.match(/data-action="choose"/g)||[]).length,item.content.choices.length);
+  const picked=view(item.content.choices[0].id);
+  assert.equal((picked.match(/aria-pressed="true"/g)||[]).length,1);
+  assert.doesNotMatch(picked,/data-action="submit-choice" disabled/);
+ }
+});

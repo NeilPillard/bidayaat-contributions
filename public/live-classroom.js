@@ -14,7 +14,7 @@ export function mountLiveClassroom(root,{getToken,onSignIn}={}){
  let customQuestions=[blankQuestion()],activeQuestion=0,rosterOpen=false,tradeOpenSymbol='';
  function blankQuestion(){return{prompt:'',points:1000,explanation:'',choices:[{title:'',isCorrect:true},{title:'',isCorrect:false}],exhibits:[]};}
  function blankExhibit(type){return type==='market'?{type,title:'Market snapshot',rows:[{company:'',symbol:'',price:'',changePercent:''}]}:{type,title:type==='chart'?'Chart':'Data table',unit:type==='chart'?'QAR':'',rows:[{label:'',value:''},{label:'',value:''}]};}
- let requestedCode=new URL(location.href).searchParams.get('classroom')||'';
+ let requestedCode=(new URL(location.href).searchParams.get('classroom')||'').replace(/[^a-z0-9]/gi,'').toUpperCase();
  function updateRoot(markup,preserveViewport=false){
   const round=selected()?.liveGame;
   const key=round ? [round.id,round.questionIndex,round.status==='finished'].join('/') : '';

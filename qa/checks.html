@@ -1,0 +1,59 @@
+<!doctype html><title>Bidayaat regression checks</title><h1>Local regression checks</h1><pre id="log"></pre><iframe width="375" height="740"></iframe>
+<script type="module">
+for(const key of ['bidayaat-pending-classroom','bidayaat-auth-return','setup-for'])sessionStorage.removeItem(key);
+const frame=document.querySelector('iframe');
+const find=s=>frame.contentDocument.querySelector(s);
+const log=s=>document.querySelector('#log').textContent+=s+'\n';
+async function wait(s,p=()=>true){
+ for(let i=0;i<150;i++){
+  const el=find(s);if(el&&p(el))return el;
+  await new Promise(resolve=>setTimeout(resolve,35));
+ }
+ throw Error('Missing '+s+' on '+frame.contentWindow.location.search);
+}
+async function start(query,selector){
+ await new Promise(resolve=>{frame.onload=resolve;frame.src='/?view='+query});
+ await wait(selector);
+}
+const fill=(s,v)=>find(s).value=v;
+const click=s=>find(s).click();
+const submit=()=>click('form button[type=submit]');
+try{
+ await start('login','#email');
+ fill('#email','test@example.invalid');submit();
+ await wait('#email-code');click('[value=resend]');
+ await wait('[data-code-error]',e=>e.textContent.includes('30 seconds'));log('PASS resend cooldown');
+ for(let i=0;i<6;i++){
+  fill('#email-code','000000');submit();
+  await wait('[data-code-error]',e=>e.textContent.includes(i<5?'expired':'Too many'));
+ }
+ log('PASS invalid/expired and retry cap');
+ await start('login','#email');fill('#email','test@example.invalid');submit();
+ await wait('#email-code');fill('#email-code','123456');submit();
+ await wait('.path-grid');log('PASS email sign-in');
+ await start('login&classroom=DEMO12','#email');click('[data-action=login-method]');
+ fill('#email','test@example.invalid');fill('#password','bad-password');submit();
+ await wait('[role=alert]',e=>e.textContent.includes('Invalid credentials'));
+ fill('#password','fixture-only');submit();
+ await wait('.live-back');log('PASS password failure, retry and invite redirect');
+ await start("classrooms&classroom=MARKET","[data-live=signin]");
+ if(find("#guest-name"))throw Error("Market exposed a guest form");log("PASS market invitation requires account");
+ await start('classrooms&classroom=DEMO12','#guest-name');
+ if(find('input[name=code]').type!=='hidden')throw Error('Redundant code');
+ log('PASS quiz link name only');
+ click('[data-action=login]');click('[data-action=create-account]');
+ fill('#demo-signup-name','Student');fill('#demo-signup-email','test@example.invalid');click('[data-stage-next]');
+ fill('#signup-password','fixture-only');fill('#signup-password-confirm','unmatched');submit();
+ await wait('[data-code-error]',e=>e.textContent.includes('match'));log('PASS mismatched password');
+ fill('#signup-password-confirm','fixture-only');submit();
+ await wait('#email-code');fill('#email-code','123456');submit();
+ await wait('#signup-institution',()=>!find('.btn-primary').disabled);
+ fill('#signup-institution','independent');fill('#start-level','4');click('form .btn-primary');
+ await wait('.live-back');log('PASS signup, preferences and classroom return');
+ await start('path&student','.path-feature');click('.path-feature button');
+ await wait('.practice-case');const details=find('.lesson-detail');details.open=true;
+ click('.lesson-choices button');
+ if(!details.open||!details.isConnected||find('.lesson-submit').disabled)throw Error('Answer reset');
+ log('PASS practice choice preserves evidence');
+}catch(e){log('FAIL '+e.message)}
+</script>

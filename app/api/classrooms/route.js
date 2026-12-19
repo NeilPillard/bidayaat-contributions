@@ -48,9 +48,14 @@ async function identity(request,preview,command){
   if(!preview&&['list','create'].includes(command.action)&&user.canTeach===undefined){
    user.canTeach=['educator','institution_admin','teacher'].includes(user.role);
    if(!user.canTeach){
-    const response=await fetch(SUPABASE_URL+'/rest/v1/bidayaat_institution_members?select=role&role=in.(educator,institution_admin)&user_id=eq.'+encodeURIComponent(user.id)+'&limit=1',
+    try{
+     const response=await fetch(SUPABASE_URL+'/rest/v1/bidayaat_institution_members?select=role&role=in.(educator,institution_admin)&user_id=eq.'+encodeURIComponent(user.id)+'&limit=1',
       {headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:bearer},cache:'no-store',signal:AbortSignal.timeout(8000)});
-    user.canTeach=response.ok&&(await response.json()).length>0;
+     user.canTeach=response.ok&&(await response.json()).length>0;
+    }catch{
+     // A directory outage must never grant hosting or prevent a student joining.
+     user.canTeach=false;
+    }
    }
   }
   if(!['teacher','student'].includes(preview)){const profile=await readProfile(profileDirectory(),user.id);return{actor:{id:user.id,name:profile?.full_name||user.name,email:user.email,canTeach:user.canTeach,space:'accounts'},authenticated:true};}

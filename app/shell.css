@@ -116,3 +116,76 @@ html[data-theme=dark] svg text[fill="#000"]{fill:var(--ink)}
  .challenge-actions .btn{width:100%}
  .workspace .live-create-grid form[data-form=create]{display:none}
 }
+/* Phase 4 • one reading order across all cases. */
+.path-count{display:none}
+.workspace .path-grid .path-feature{padding:var(--inset);border-radius:var(--radius-large)!important;gap:var(--space-4);margin-bottom:var(--section-gap)}
+.workspace .path-grid .path-row-title>span{display:grid;gap:var(--space-2);min-width:0}
+.workspace .path-grid .path-row-title :is(b,small){margin:0;line-height:1.45;overflow-wrap:anywhere}
+.workspace .practice-case .lesson-page-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);grid-template-rows:max-content 1fr auto;gap:var(--section-gap);align-items:start}
+.workspace .practice-case .lesson-decision{display:contents}
+.workspace .practice-case .lesson-intro,.workspace .practice-case .lesson-decision-area{grid-column:1;min-width:0;padding:0;border:0;background:none;box-shadow:none}
+.workspace .practice-case .case-evidence{grid-column:2;grid-row:1 / span 2;min-width:0;display:grid;gap:var(--space-4)}
+.workspace .practice-case .lesson-information{display:grid;grid-column:1/-1;min-width:0;gap:8px}
+.workspace .practice-case .lesson-facts{padding:0;background:none}
+.workspace .practice-case .lesson-facts dl{display:grid;margin:0}
+.workspace .practice-case .lesson-facts dl>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.workspace .practice-case .lesson-facts :is(dt,dd){margin:0;overflow-wrap:anywhere;font-size:var(--label-size);line-height:1.5}
+.workspace .practice-case .lesson-facts dt{color:var(--muted)}
+.workspace .practice-case .lesson-facts dd{color:var(--ink);font-weight:500}
+.workspace .practice-case .lesson-choices{display:grid;gap:12px}
+.workspace .practice-case .lesson-choices .choice{width:100%;padding:16px;line-height:1.5;border:1px solid var(--field-line);background:var(--surface);color:var(--ink);border-radius:var(--radius-control)}
+.workspace .practice-case .lesson-choices .choice[aria-pressed=true]{border-color:var(--leaf);box-shadow:inset 0 0 0 1px var(--leaf);background:var(--brand-soft);color:var(--ink)}
+.workspace .practice-case :is(.lesson-choices,.lesson-story,.lesson-answer,.lesson-detail){overflow-wrap:anywhere}
+.workspace .practice-case .lesson-answer{scroll-margin-top:96px}
+.workspace .practice-case summary{cursor:pointer;min-height:44px;padding-block:12px}
+@media(max-width:900px){
+ .workspace .practice-case .lesson-page-grid{display:flex;flex-direction:column;gap:24px}
+ .workspace .practice-case .lesson-page-grid :is(.lesson-intro,.case-evidence,.lesson-decision-area,.lesson-information){width:100%;min-width:0;order:initial}
+ .workspace .practice-case .lesson-submit{width:100%}
+ .workspace .practice-case .lesson-graph{width:100%;margin:0}
+}
+@media(max-width:760px){
+ .workspace .learn-shell .learn-head:not(.case-head){display:grid;align-items:center;gap:12px;text-align:left}
+ .workspace .learn-shell .learn-head:not(.case-head) h1{font-size:clamp(20px,5.6vw,26px);text-align:left}
+ .workspace .learn-shell .learn-head:not(.case-head)>.btn{justify-self:end;line-height:1.4;color:var(--leaf)}
+ .path-count{display:block;margin:6px 0 0;color:var(--muted);font-size:13px}
+ .workspace .path-grid .path-progress{display:none}
+ .workspace .path-library .path-module>.path-row{padding:16px 0;gap:12px}
+ .workspace .path-grid .path-row-title>span{gap:8px}
+ .workspace .path-grid .path-row-title small.path-skills{display:none}
+}
+
+.site-shell .topbar-end [data-action=start-tour]::after{content:none!important}
+.challenge-result[data-outcome=loss] :is(svg,.challenge-return){color:var(--coral)}
+.challenge-result[data-outcome=gain] .challenge-return{color:var(--leaf)}
+.workspace .signup-card h1{font-size:var(--title-size)}
+.workspace .signup-card [data-stage-back]{justify-self:start;margin:0 0 8px}
+.workspace .live-join-form{display:grid;gap:12px}
+.workspace .live-join-form label{margin-bottom:-4px}
+.landing .market-preview .investment-chart{border-radius:var(--radius-card);padding:var(--inset);background:var(--surface)}
+@media(max-width:760px){
+ .landing .market-preview .investment-chart{padding:0;background:none}
+ .workspace .signup-card .step-label{margin:4px 0 12px}
+}
+.topbar.site-shell .topbar-end .shell-action[data-action=start-tour]{display:grid;font-size:13px;padding-inline:4px}
+.workspace .practice-case .case-evidence>.lesson-facts{order:-1;display:block}
+.workspace .practice-case .case-evidence>.lesson-graph{order:0}
+.workspace .learn-shell .learn-head:not(.case-head)>.btn{background:none;box-shadow:none}
+.workspace .practice-case .case-evidence>.lesson-extra{order:1}
+.workspace .practice-case .case-evidence>*{min-width:0;max-width:100%}
+
+.workspace .practice-case .lesson-page-heading h1{font-size:var(--title-size);max-width:34ch}
+.workspace .practice-case .case-evidence>.lesson-extra{display:block}
+.workspace .practice-case .case-evidence>.lesson-extra>summary{display:list-item}
+.workspace .practice-case .lesson-decision-area .lesson-question{margin:0 0 16px;min-height:0;height:auto}
+.workspace .practice-case .lesson-choices .choice small{display:block;margin-top:4px}
+.workspace .practice-case .lesson-decision-area{grid-row:2}
+
+.workspace .practice-case button.lesson-submit.btn{border-radius:var(--radius-control)}
+@media(max-width:760px){
+ .workspace .practice-case .lesson-decision-area .lesson-question{margin-bottom:0}
+ .workspace .live-create-grid:not(:has([data-form=create])){grid-template-columns:minmax(0,1fr)}
+}
+@media(min-width:761px){
+ .workspace .live-create-grid:not(:has([data-form=create])){grid-template-columns:minmax(0,1fr);max-width:520px}
+}
