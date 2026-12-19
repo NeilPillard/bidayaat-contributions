@@ -9,7 +9,9 @@ import {futureWindowEvents,futureWindowLabel,renderFutureEvents,countdownLabel} 
 import {createMarket, advanceMarket, executeTrade, portfolioValue, MARKET_INTERVAL, MARKET_START_CASH, marketRegime, resetPracticeMarket, marketReference, migrateMarketToQar, upgradeMarketCompanies} from './market-engine.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-const money = cents => new Intl.NumberFormat('en', {minimumFractionDigits:2,maximumFractionDigits:2}).format(cents / 100);
+const currencyFormat = new Intl.NumberFormat('en', {minimumFractionDigits:2,maximumFractionDigits:2});
+const volumeFormat = new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1});
+const money = cents => currencyFormat.format(cents / 100);
 const signedMoney = cents => `${cents > 0 ? '+' : cents < 0 ? '−' : ''}${money(Math.abs(cents))}`;
 
 export function mountMarket(root, userId, completedCaseIds=[]) {
@@ -151,7 +153,7 @@ export function mountMarket(root, userId, completedCaseIds=[]) {
     find('[data-market-bid]').textContent=`${money(company.bid)} QAR`;
     find('[data-market-ask]').textContent=`${money(company.ask)} QAR`;
     find('[data-market-highlow]').textContent=`${money(company.high)} / ${money(company.low)}`;
-    find('[data-market-volume]').textContent=new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1}).format(company.volume);
+    find('[data-market-volume]').textContent=volumeFormat.format(company.volume);
     root.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===chartMode)));
     root.querySelectorAll('[data-range]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.range)===chartRange)));
     find('[data-market-chart-status]').textContent=frozenChart?'Chart paused; quotes and orders remain active.':'';

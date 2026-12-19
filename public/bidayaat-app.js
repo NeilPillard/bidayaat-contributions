@@ -104,45 +104,70 @@ function clearGuidedTour(markSeen=false){
  document.body.classList.remove('guided-tour-open');app.inert=false;
  const footer=document.querySelector('.site-footer');if(footer)footer.inert=false;
  document.removeEventListener('keydown',onKey);
+ window.removeEventListener('scroll',alignSpotlight);
+ window.removeEventListener('resize',resizeTour);
+ guidedTour.spacer.remove();
  layer.remove();guidedTour=null;
  if(trigger?.isConnected)trigger.focus({preventScroll:true});
 }
-function showTourSpotlight(target){
- if(!guidedTour||guidedTour.target!==target)return;
- const b=target.getBoundingClientRect(),pad=5;
- const radius=parseFloat(getComputedStyle(target).borderTopLeftRadius)||12;
- const focus=guidedTour.focus;
- Object.assign(focus.style,{left:b.left-pad+'px',top:b.top-pad+'px',width:b.width+pad*2+'px',height:b.height+pad*2+'px',borderRadius:radius+pad+'px',visibility:'visible'});
- requestAnimationFrame(()=>{if(guidedTour?.target===target)focus.classList.add('is-visible');});
+function spotlightBounds(target){
+ const rect=target.getBoundingClientRect(),pad=5;
+ return {left:rect.left-pad,top:rect.top-pad,width:rect.width+2*pad,height:rect.height+2*pad,
+  borderRadius:(parseFloat(getComputedStyle(target).borderTopLeftRadius)||12)+pad};
+}
+function paintSpotlight(tour,bounds){
+ tour.bounds=bounds;
+ for(const [key,value] of Object.entries(bounds))tour.focus.style[key]=value+'px';
+}
+function alignSpotlight(){
+ const tour=guidedTour;
+ if(tour && !tour.frame && tour.target?.isConnected)paintSpotlight(tour,spotlightBounds(tour.target));
 }
 function scrollGuidedTour(target){
- if(!guidedTour)return;
- if(guidedTour.frame)cancelAnimationFrame(guidedTour.frame);
- guidedTour.frame=0;
- const dockTop=guidedTour.card.getBoundingClientRect().top;
- const b=target.getBoundingClientRect();
- const available=Math.max(110,dockTop-90);
- const desiredTop=Math.max(84,Math.min(160,(available-Math.min(b.height,available))/2+68));
+ const tour=guidedTour;
+ if(!tour)return;
+ cancelAnimationFrame(tour.frame);
+ tour.frame=0;
+ const dock=tour.card.getBoundingClientRect();
+ tour.spacer.style.height=dock.height+'px';
+ const start=spotlightBounds(target),from=tour.bounds||start;
+ const top=(document.querySelector('.topbar')?.getBoundingClientRect().bottom||64)+12;
+ const desired=top+Math.max(0,(dock.top-top-start.height)/2);
  const maxScroll=Math.max(0,document.documentElement.scrollHeight-innerHeight);
- const startY=scrollY,endY=Math.max(0,Math.min(maxScroll,startY+b.top-desiredTop));
- if(matchMedia('(prefers-reduced-motion: reduce)').matches||Math.abs(endY-startY)<2){scrollTo({top:endY,behavior:'instant'});showTourSpotlight(target);return;}
- const started=performance.now(),duration=480;
- const frame=now=>{
-  if(!guidedTour||guidedTour.target!==target)return;
-  const t=Math.min(1,(now-started)/duration),ease=1-Math.pow(1-t,3);
+ const startY=scrollY,endY=Math.max(0,Math.min(maxScroll,startY+start.top-desired));
+ const instant=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ if(instant||(!tour.bounds && Math.abs(endY-startY)<2)){
+  scrollTo({top:endY,behavior:'instant'});
+  alignSpotlight();
+  return;
+ }
+ // The shadow is the backdrop. Keep it mounted and interpolate only its opening.
+ paintSpotlight(tour,from);
+ const started=performance.now();
+ function frame(now){
+  if(guidedTour!==tour||tour.target!==target)return;
+  const t=Math.max(0,Math.min(1,(now-started)/380));
+  const ease=t*t*(3-2*t);
   scrollTo({top:startY+(endY-startY)*ease,behavior:'instant'});
-  if(t<1)guidedTour.frame=requestAnimationFrame(frame);
-  else {guidedTour.frame=0;showTourSpotlight(target);}
- };
- guidedTour.frame=requestAnimationFrame(frame);
+  if(t===1){tour.frame=0;alignSpotlight();return;}
+  const bounds={};
+  for(const key of Object.keys(start)){
+   const end=start[key]+(key==='top'?startY-endY:0);
+   bounds[key]=from[key]+(end-from[key])*ease;
+  }
+  paintSpotlight(tour,bounds);
+  tour.frame=requestAnimationFrame(frame);
+ }
+ tour.frame=requestAnimationFrame(frame);
+}
+function resizeTour(){
+ if(guidedTour)scrollGuidedTour(guidedTour.target);
 }
 function showGuidedStep(){
  if(!guidedTour)return;
  const {steps,layer}=guidedTour;
  const step=steps[guidedTour.index],target=step?.target;
  if(!target?.isConnected){clearGuidedTour(true);return;}
- guidedTour.focus.classList.remove('is-visible');
- guidedTour.focus.style.visibility='hidden';
  guidedTour.target=target;
  layer.querySelector('.guided-tour-count').textContent=`${String(guidedTour.index+1).padStart(2,'0')} / ${String(steps.length).padStart(2,'0')}`;
  layer.querySelector('.guided-tour-title').textContent=step.title;
@@ -169,7 +194,13 @@ function startGuidedTour(area=state.screen,startIndex=0){
  document.body.append(layer);document.body.classList.add('guided-tour-open');app.inert=true;
  const footer=document.querySelector('.site-footer');if(footer)footer.inert=true;
  document.addEventListener('keydown',onKey);
- guidedTour={area,screen:state.screen,steps,index:Math.min(startIndex,steps.length-1),target:null,layer,card:layer.querySelector('.guided-tour-card'),focus:layer.querySelector('.guided-tour-focus'),onKey,trigger:trigger instanceof HTMLElement&&trigger!==document.body?trigger:null};
+ const spacer=document.createElement('div');
+ spacer.setAttribute('aria-hidden','true');
+ spacer.style.flex='none';
+ document.body.append(spacer);
+ window.addEventListener('scroll',alignSpotlight,{passive:true});
+ window.addEventListener('resize',resizeTour);
+ guidedTour={spacer,area,screen:state.screen,steps,index:Math.min(startIndex,steps.length-1),target:null,layer,card:layer.querySelector('.guided-tour-card'),focus:layer.querySelector('.guided-tour-focus'),onKey,trigger:trigger instanceof HTMLElement&&trigger!==document.body?trigger:null};
  showGuidedStep();
 }
 function queueGuidedTour(screen,force=false){clearTimeout(guidedTourWait);if(guidedTour||!force||!guidedSteps[screen])return;guidedTourWait=setTimeout(()=>startGuidedTour(screen),180);}

@@ -20,7 +20,7 @@
   .classroom-start-actions { grid-template-columns:minmax(0,1fr); }
 
   /* The home comparison belongs on the page, without a card inside a card. */
-  .landing-hero { background:var(--page); padding:12px 0 26px; }
+  .landing-hero { padding:12px 0 26px; }
   .landing-hero .container { width:calc(100% - 28px); }
   .landing-hero .market-preview { max-width:none; padding:6px 1px 20px; border:0; border-radius:0; background:transparent; box-shadow:none; }
   .landing .investment-heading { align-items:center; margin:0 0 14px; }

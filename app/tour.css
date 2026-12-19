@@ -1,7 +1,6 @@
-/* The spotlight appears only after scrolling settles; it never follows the page. */
+/* One continuous shadow dims the page throughout the tour. */
 .guided-tour-layer { position: fixed; inset: 0; z-index: 1200; pointer-events: none; font-family: Poppins, sans-serif; }
-.guided-tour-focus { position: fixed; z-index: 1; visibility: hidden; opacity: 0; border: 2px solid #fff; box-shadow: 0 0 0 200vmax rgb(15 24 19 / 58%); pointer-events: none; transition: opacity 180ms ease-out; }
-.guided-tour-focus.is-visible { opacity: 1; }
+.guided-tour-focus { position: fixed; z-index: 1; border: 2px solid #fff; box-shadow: 0 0 0 200vmax rgb(15 24 19 / 58%); pointer-events: none; }
 .guided-tour-card { position: fixed; z-index: 2; inset: auto 0 0; width: 100%; max-height: min(42dvh, 260px); overflow: auto; background: #173b2b; color: #fff; border-top: 1px solid #315a44; box-shadow: 0 -10px 32px rgb(15 37 27 / 18%); pointer-events: auto; }
 .guided-tour-inner { width: min(1100px, calc(100% - 48px)); margin: auto; padding: 19px 0 0; }
 .guided-tour-meta { display: flex; align-items: center; gap: 16px; color: #c9dacf; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }

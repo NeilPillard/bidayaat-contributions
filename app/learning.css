@@ -710,7 +710,7 @@ html { scrollbar-gutter: stable; }
 body { position: relative; isolation: isolate; background: var(--surface); }
 body::before { content: ''; position: fixed; z-index: -1; inset: 0; pointer-events: none; background-image: var(--page-grid-image); background-size: var(--page-grid-size); background-position: center top; mask-image: linear-gradient(#0009,#0006); opacity: .62; }
 .workspace { position: relative; isolation: isolate; }
-.workspace,.landing,.landing-hero { background: transparent; }
+.workspace,.landing,.landing-hero,.workspace :is(.market-page,.lesson-page,.live-page,.profile-page,.admin-page),.legal-page { background: transparent; }
 .workspace::before,.landing-hero::before,.landing-hero::after { content: none; }
 .legal-topbar { background: var(--surface); }
 .workspace :is(.level-shell,.learn-shell,.hook-shell,.story-reveal) { background: transparent; }
