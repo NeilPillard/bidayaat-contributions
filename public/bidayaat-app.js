@@ -243,9 +243,19 @@ function header() {
   const admin=isAdminPath()||state.role==='content_admin';
   const links=admin?'':[ ['path','Practice'],['market-surprises','Bidayaat Market'],['classrooms','Classrooms']].map(([action,label])=>`<button class="nav-link" data-action="${action}" ${active===(action==='market-surprises'?'market':action)?'aria-current="page"':''}><span>${label}</span></button>`).join('');
   const tourArea=tourAreaForScreen(state.screen);
-  const phoneMore=`<details class="phone-more"><summary>More</summary><nav aria-label="More information">${signed?'<button type="button" data-action="signout">Sign out</button>':''}${!signed?'<button type="button" data-action="educator-preview">Educator preview</button>':''}<a href="/about/">About</a><a href="/terms/">Terms</a><a href="/privacy/">Privacy</a></nav></details>`;
-  return `<header class="topbar ${state.screen==='landing'?'landing-nav':'workspace-nav'}">${brand()}<nav class="topnav" aria-label="Main navigation">${links}</nav><div class="topbar-end">${tourArea?`<button class="btn btn-small btn-quiet" data-action="start-tour" data-value="${tourArea}" aria-label="Take a tour of ${tourArea==='landing'?'Home':tourArea==='path'?'Practice':tourArea==='market'?'Bidayaat Market':'Classrooms'}">Tour this section</button>`:''}${themeToggleMarkup}${signed?`${admin?`<span class="user-chip">${avatarMarkup(accountProfile||state.profile,'user-dot')}<span>${esc(name)}</span></span>`:`<button type="button" class="user-chip profile-trigger" data-action="profile" aria-label="Edit profile for ${esc(name)}" ${active==='profile'?'aria-current="page"':''}>${avatarMarkup(accountProfile||state.profile,'user-dot')}<span>${esc(name)}</span></button>`}<button class="btn btn-small btn-quiet" data-action="signout">Sign out</button>`:'<button class="btn btn-small btn-quiet" data-action="login">Sign in</button><button class="btn btn-small btn-primary" data-action="demo-student" aria-label="Explore the demo"><span class="nav-demo-full">Explore the demo</span><span class="nav-demo-short" aria-hidden="true">Explore</span></button>'}${phoneMore}</div></header>`;
+  const account=`<details class="account-menu"><summary aria-label="Account and appearance">${signed?avatarMarkup(accountProfile||state.profile,'user-dot'):'Menu'}</summary>
+    <nav aria-label="Account and settings">${signed?`${admin?'':`<button data-action="profile">${esc(name)} · Profile</button>`}<button data-action="signout">Sign out</button>`:''}
+    <button data-use-system>Use device theme</button><a href="/about/">About</a><a href="/terms/">Terms</a><a href="/privacy/">Privacy</a></nav></details>`;
+  return `<header class="topbar site-shell ${state.screen==='landing'?'landing-nav':'workspace-nav'}">${brand()}<nav class="topnav" aria-label="Main navigation">${links}</nav><div class="topbar-end">${tourArea?`<button class="shell-action" data-action="start-tour" data-value="${tourArea}">Tour</button>`:''}${themeToggleMarkup}${!signed&&state.screen!=='auth'?'<button class="shell-action" data-action="login">Sign in</button>':''}${account}</div></header>`;
 }
+document.addEventListener('click',e=>{
+ const menu=document.querySelector('.account-menu[open]');
+ if(menu&&!menu.querySelector('summary').contains(e.target))menu.open=false;
+});
+document.addEventListener('keydown',e=>{
+ const menu=document.querySelector('.account-menu[open]');
+ if(menu&&e.key==='Escape'){menu.open=false;menu.querySelector('summary').focus();}
+});
 function shell(content, className='page-wrap') { app.innerHTML = `${header()}<main class="workspace ${className}">${content}</main>`; }
 function profileView(){
  if(profileLoadError)return shell(`<section class="container profile-page"><div class="panel profile-card"><h1>Your profile</h1><p role="alert">${esc(profileLoadError)}</p><button class="btn btn-primary" data-action="reload-profile">Try again</button><button class="btn btn-quiet" data-action="path">Back to learning</button></div></section>`);

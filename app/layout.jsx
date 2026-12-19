@@ -10,6 +10,9 @@ import './classroom-visibility.css';
 import './phone-final.css';
 import './phone-theme-audit.css';
 import './phone-redesign.css';
+import './shell.css';
+
+export const viewport = { width:'device-width', initialScale:1, viewportFit:'cover' };
 
 export const metadata = {
   title: 'Bidayaat - THE MARKET, YOUR CLASSROOM',
