@@ -41,9 +41,9 @@ body { color: var(--ink); }
   .topbar { padding-inline: 14px; gap: 8px; }
   .topbar .brand { width: 82px; height: 42px; }
   .topbar .topbar-end { gap: 4px; }
-  .topbar .topbar-end .btn { min-height: 40px; padding-inline: 10px; font-size: 12px; }
+  .topbar .topbar-end .btn { min-height: 44px; padding-inline: 10px; font-size: 12px; }
   .topbar .topnav { box-shadow: 0 -6px 24px #17251b12; border-top-color: var(--phone-line); }
-  .topbar .topnav .nav-link { min-height: 54px; border-radius: 13px; font-size: 11px; font-weight: 600; }
+  .topbar .topnav .nav-link { min-height:44px; font-size:clamp(11px,3.2vw,14px); font-weight:600; }
   .site-footer { padding-top: 22px; }
   .site-footer > .container { gap: 8px; }
   .landing-hero { padding: 18px 0 26px; }
@@ -76,7 +76,8 @@ body { color: var(--ink); }
   .live-actions, .live-final-actions { flex-wrap: wrap; }
   .live-actions .btn, .live-final-actions .btn { flex: 1 1 160px; min-height: 48px; }
   .workspace.page-wrap { padding: 18px 0 28px; }
-  .workspace :is(.page-wrap,.container,.market-page,.profile-page) { width: calc(100% - 28px); max-width: none; }
+  .workspace :is(.page-wrap,.container,.profile-page) { width: calc(100% - 28px); max-width: none; }
+  .workspace .market-page { width:100%; max-width:none; }
   .workspace :is(.panel,.level-box,.lesson-information,.market-trading,.market-portfolio,.profile-card) { padding: 18px 16px; border-radius: 18px; }
   .workspace :is(h1,h2) { overflow-wrap: anywhere; }
   .workspace .path-row { padding: 16px; border-radius: 16px; }
@@ -102,7 +103,7 @@ body { color: var(--ink); }
 @media (max-width: 760px) {
   .topbar .topbar-end [data-action="start-tour"] { display: inline-flex; align-items: center; padding-inline: 8px; font-size: 0; }
   .topbar .topbar-end [data-action="start-tour"]::after { content: "Tour"; font-size: 12px; }
-  .topbar .topbar-end .theme-toggle { width: 38px; height: 38px; padding: 8px; }
+  .topbar .topbar-end .theme-toggle { width:44px; height:44px; padding:11px; }
   .topbar .topbar-end .nav-demo-short { display: inline; }
   .topbar .topbar-end .nav-demo-full { display: none; }
 }

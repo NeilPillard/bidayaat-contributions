@@ -13,7 +13,7 @@ export function renderCaseStudy({item, cases, completed, selected, attempt, leve
     <div class="lesson-page-grid">
       <section class="panel lesson-decision" aria-label="Case study and decision">
         <div class="lesson-intro"><p class="lesson-event">${esc(content.company)} · ${esc(content.year)} · ${content.minutes} min</p>
-        <div class="lesson-skills"><h2>Skills you’ll learn</h2><ul>${(content.skills || [item.topic]).map(skill => `<li>${esc(skill)}</li>`).join('')}</ul></div>
+        <details class="lesson-extra" ${typeof matchMedia==='undefined'||!matchMedia('(max-width:760px)').matches?'open':''}><summary>Skills</summary><div class="lesson-skills"><h2>Skills you’ll learn</h2><ul>${(content.skills || [item.topic]).map(skill => `<li>${esc(skill)}</li>`).join('')}</ul></div></details>
         <p class="lesson-story">${esc(content.story)}</p>
         </div><div class="lesson-decision-area"><h2 class="lesson-question">${esc(content.prompt)}</h2>
         ${answer ? `<div class="lesson-answer ${answer.isCorrect ? 'is-correct' : 'is-incorrect'}">
@@ -28,8 +28,8 @@ export function renderCaseStudy({item, cases, completed, selected, attempt, leve
         </div>
       </section>
       <aside class="lesson-information" aria-label="Information to make your decision">
-        ${renderStockLessonChart(content.stockSymbol)}${content.stockIsEvidence ? '' : renderCaseGraph(content.graph)}
-        <section class="panel lesson-facts"><h2>Facts to use</h2><dl>${content.facts.map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl></section>
+        ${content.stockSymbol&&!content.stockIsEvidence?`<details class="lesson-extra" ${typeof matchMedia==='undefined'||!matchMedia('(max-width:760px)').matches?'open':''}><summary>Historical price chart</summary>${renderStockLessonChart(content.stockSymbol)}</details>`:renderStockLessonChart(content.stockSymbol)}${content.stockIsEvidence ? '' : renderCaseGraph(content.graph)}
+        <details class="lesson-extra" ${typeof matchMedia==='undefined'||!matchMedia('(max-width:760px)').matches?'open':''}><summary>Review the facts</summary><section class="panel lesson-facts"><h2>Facts to use</h2><dl>${content.facts.map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl></section></details>
         ${(content.terms || []).length ? `<details class="lesson-detail"><summary>Key terms</summary><dl>${content.terms.map(([term, definition]) => `<div><dt>${esc(term)}</dt><dd>${esc(definition)}</dd></div>`).join('')}</dl></details>` : ''}
         ${content.sources.length ? `<details class="lesson-detail"><summary>Sources and context</summary><p>${content.scenarioType === 'practice' ? 'This is a hypothetical exercise. The sources explain the underlying concepts; the scenario figures are practice assumptions.' : 'The event comes from the sources below. QAR exercises use the assumptions stated in the case.'}</p><ul>${content.sources.map(source => `<li><a href="${esc(source.url)}" target="_blank" rel="noopener noreferrer">${esc(source.label)}</a></li>`).join('')}</ul></details>` : ''}
         <details class="lesson-detail"><summary>${item.classroom?'Classroom assignments':'Cases in this level'}</summary><nav aria-label="Case sequence">${cases.map((entry, position) => `<button class="lesson-sequence-link ${entry.slug === item.slug ? 'is-current' : ''}" data-action="open-case" data-value="${esc(entry.slug)}" ${entry.slug === item.slug ? 'aria-current="page"' : ''}><span>${position + 1}</span>${esc(entry.title)}${completed(entry.slug) ? '<small>Completed</small>' : ''}</button>`).join('')}</nav></details>

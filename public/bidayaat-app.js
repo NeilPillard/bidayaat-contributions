@@ -55,8 +55,8 @@ function isAdminPath() { return location.pathname.replace(/\/+$/, '') === '/admi
 function hasClassroomInvite(){const url=new URL(location.href);return url.searchParams.get('view')==='classrooms'&&Boolean(url.searchParams.get('classroom'));}
 const guidedSteps={
   landing:[
-    {targets:['.investment-budget'],title:'Start with 100 QAR',body:'Use this virtual budget to make your first investment decision.'},
-    {targets:['.investment-chart','.investment-chart-head'],title:'Compare the share prices',body:'Follow both companies over 30 days. Pause the chart to compare their prices on the same day.'},
+    {targets:['.investment-heading','.investment-budget'],title:'Start with 100 QAR',body:'Use this virtual budget to make your first investment decision.'},
+    {targets:['.investment-chart','.investment-chart-head'],title:'Compare the share prices',body:'Drag the timeline after the tour to compare both prices on any day.'},
     {targets:['.investment-news','.investment-news-item'],title:'Choose a company',body:'Read both headlines, then select the company you would invest in to see the outcome.'},
   ],
   path:[
@@ -66,7 +66,7 @@ const guidedSteps={
     {targets:['.path-progress'],title:'Track your progress',body:'This shows how many cases you have completed in this level. You can change your starting level at any time.'},
   ],
   market:[
-    {targets:['.market-snapshot-tile'],title:'Read the market snapshot',body:'The index starts at 100. Check the market clock and changing conditions in the tiles beside it.'},
+    {targets:['.market-snapshot-tile'],title:'Read the market snapshot',body:'The index starts at 100. It rises or falls as company prices change.'},
     {targets:['.market-watch .market-search'],title:'Choose a company',body:'Search by name or symbol, then select a company from the list to see its details.'},
     {targets:['.market-chart-controls'],title:'Explore the chart',body:'Switch between candles and a line, change the time window, or pause the chart to inspect a move.'},
     {targets:['.market-order h2','.market-order'],title:'Place a practice order',body:'Choose Buy or Sell, set a whole number of shares, and review the estimate before submitting. Orders use virtual QAR.'},
@@ -223,7 +223,7 @@ function header() {
   const admin=isAdminPath()||state.role==='content_admin';
   const links=admin?'':[ ['path','Practice'],['market-surprises','Bidayaat Market'],['classrooms','Classrooms']].map(([action,label])=>`<button class="nav-link" data-action="${action}" ${active===(action==='market-surprises'?'market':action)?'aria-current="page"':''}><span>${label}</span></button>`).join('');
   const tourArea=tourAreaForScreen(state.screen);
-  const phoneMore=`<details class="phone-more"><summary>More</summary><nav aria-label="More information">${signed?'<button type="button" data-action="signout">Sign out</button>':''}<a href="/about/">About</a><a href="/terms/">Terms</a><a href="/privacy/">Privacy</a></nav></details>`;
+  const phoneMore=`<details class="phone-more"><summary>More</summary><nav aria-label="More information">${signed?'<button type="button" data-action="signout">Sign out</button>':''}${!signed?'<button type="button" data-action="educator-preview">Educator preview</button>':''}<a href="/about/">About</a><a href="/terms/">Terms</a><a href="/privacy/">Privacy</a></nav></details>`;
   return `<header class="topbar ${state.screen==='landing'?'landing-nav':'workspace-nav'}">${brand()}<nav class="topnav" aria-label="Main navigation">${links}</nav><div class="topbar-end">${tourArea?`<button class="btn btn-small btn-quiet" data-action="start-tour" data-value="${tourArea}" aria-label="Take a tour of ${tourArea==='landing'?'Home':tourArea==='path'?'Practice':tourArea==='market'?'Bidayaat Market':'Classrooms'}">Tour this section</button>`:''}${themeToggleMarkup}${signed?`${admin?`<span class="user-chip">${avatarMarkup(accountProfile||state.profile,'user-dot')}<span>${esc(name)}</span></span>`:`<button type="button" class="user-chip profile-trigger" data-action="profile" aria-label="Edit profile for ${esc(name)}" ${active==='profile'?'aria-current="page"':''}>${avatarMarkup(accountProfile||state.profile,'user-dot')}<span>${esc(name)}</span></button>`}<button class="btn btn-small btn-quiet" data-action="signout">Sign out</button>`:'<button class="btn btn-small btn-quiet" data-action="login">Sign in</button><button class="btn btn-small btn-primary" data-action="demo-student" aria-label="Explore the demo"><span class="nav-demo-full">Explore the demo</span><span class="nav-demo-short" aria-hidden="true">Explore</span></button>'}${phoneMore}</div></header>`;
 }
 function shell(content, className='page-wrap') { app.innerHTML = `${header()}<main class="workspace ${className}">${content}</main>`; }
@@ -334,13 +334,13 @@ function investmentView() {
 }
 function authView() {
   const emailOnly = !state.passwordSignIn;
-  const message = emailOnly ? 'Use the email you signed up with. We’ll email you a one-time sign-in code.'
+  const message = emailOnly ? 'We’ll email you a one-time code.'
     : 'Sign in with the email and password for your account.';
   const submitLabel = emailOnly ? 'Email me a code' : 'Sign in';
   const passwordField = emailOnly ? '' : `<div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" minlength="8" required placeholder="At least 8 characters"></div>`;
   const options = emailOnly ? '<button type="button" data-action="login-method" data-value="password">Use a password instead</button>'
     : '<button type="button" data-action="login-method" data-value="email">Use an email code instead</button>';
-  shell(`<div class="auth-shell"><aside class="auth-side"><div><div class="eyebrow">Learn by deciding</div><h1>Practice first.<br>Understand why.</h1><p>Sign in to save practice progress, trade in Bidayaat Market, create classrooms, and use your account features. Students can join a classroom invitation without an account.</p></div><div class="fine">For schools and universities</div></aside><section class="auth-panel" aria-labelledby="auth-title"><div class="form-card"><h2 id="auth-title">Welcome back</h2><p>${message}</p>${state.authError ? `<div class="form-error" role="alert">${esc(state.authError)}</div>` : ''}${state.authNotice ? `<div class="form-success" role="status">${esc(state.authNotice)}</div>` : ''}<form data-form="auth"><div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="email" required placeholder="you@example.com"></div>${passwordField}<div class="field"><label for="login-classroom-code">Classroom code (optional)</label><input id="login-classroom-code" name="classroom_code" maxlength="32" value="${esc(state.pendingClassroomCode||'')}" placeholder="Code from your teacher"></div><p class="form-error hidden" role="alert" data-code-error></p><button class="btn btn-primary btn-block" type="submit">${submitLabel}</button></form><div class="form-note auth-method">${options}</div><div class="form-note preview-links"><button type="button" data-action="create-account">Create account</button><button type="button" data-action="educator-preview">View educator preview</button></div></div></section></div>`);
+  shell(`<div class="auth-shell"><aside class="auth-side"><div><div class="eyebrow">Learn by deciding</div><h1>Practice first.<br>Understand why.</h1><p>Sign in to save practice progress, trade in Bidayaat Market, create classrooms, and use your account features. Students can join a classroom invitation without an account.</p></div><div class="fine">For schools and universities</div></aside><section class="auth-panel" aria-labelledby="auth-title"><div class="form-card"><h2 id="auth-title">Welcome back</h2><p>${message}</p>${state.authError ? `<div class="form-error" role="alert">${esc(state.authError)}</div>` : ''}${state.authNotice ? `<div class="form-success" role="status">${esc(state.authNotice)}</div>` : ''}<form data-form="auth"><div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="email" required placeholder="you@example.com"></div>${passwordField}<details class="optional-code" ${state.pendingClassroomCode||!matchMedia('(max-width:760px)').matches?'open':''}><summary>Have a classroom code?</summary><div class="field"><label for="login-classroom-code">Classroom code (optional)</label><input id="login-classroom-code" name="classroom_code" maxlength="32" value="${esc(state.pendingClassroomCode||'')}" placeholder="Code from your teacher"></div></details><p class="form-error hidden" role="alert" data-code-error></p><button class="btn btn-primary btn-block" type="submit">${submitLabel}</button></form><div class="form-note auth-method">${options}</div><div class="form-note preview-links"><button type="button" data-action="create-account">Create account</button><button type="button" data-action="educator-preview">View educator preview</button></div></div></section></div>`);
 }
 function refreshAuth(control) {
   const fields = ['#email', '#password', '#admin-email', '#login-classroom-code'];
@@ -410,7 +410,17 @@ async function ensureSignupInstitutions(){
   const {data,error}=await supabase.rpc('bidayaat_signup_institution_options');if(error)throw error;
   state.signupInstitutions=data||[];state.signupInstitutionsLoaded=true;
  }catch(error){state.signupInstitutionsError=error.message||'Institution choices could not load.';}
- finally{state.signupInstitutionsLoading=false;if(state.screen==='demo-signup')paintScreen({focus:false});}
+ finally{
+  state.signupInstitutionsLoading=false;
+  if(state.screen==='demo-signup'){
+   const name=$('#demo-signup-name')?.value,email=$('#demo-signup-email')?.value;
+   const focused=document.activeElement?.id;
+   paintScreen({focus:false});
+   if(name)$('#demo-signup-name').value=name;
+   if(email)$('#demo-signup-email').value=email;
+   if(focused==='demo-signup-name'||focused==='demo-signup-email')document.getElementById(focused)?.focus({preventScroll:true});
+  }
+ }
 }
 function demoSignupView() {
   const institutionOptions=state.signupInstitutions.map(item=>`<option value="${esc(item.id)}">${esc(item.name)}</option>`).join('');
@@ -418,8 +428,9 @@ function demoSignupView() {
   shell(`<section class="level-shell"><div class="container"><div class="signup-stage">
     <header class="signup-path-heading"><div><p>Your learning path</p><h1>${esc(learningLevelLabel(state.learner.familiarity))}</h1></div><button class="btn btn-outline btn-small signup-change-level" data-action="change-level">Change starting point</button></header>
     <div class="level-box form-stage signup-card">
-    <h2>Sign up for Bidayaat</h2><p class="signup-help">Create a password and verify your email. You can sign in later with your password or an email code.</p>
-    <form class="demo-name-form" data-form="demo-signup">
+    <h2>Sign up for Bidayaat</h2><p class="signup-help">Verify your email after setting a password.</p>
+    <form class="demo-name-form" data-form="demo-signup" data-stage="profile">
+      <p class="mobile-only step-label">1 of 3 · Your profile</p>
       <div class="field"><label for="demo-signup-name">Your name</label>
         <input id="demo-signup-name" name="name" autocomplete="name" maxlength="100" required value="${esc(state.profile?.display_name==='Guest'?'':state.profile?.display_name||'')}">
       </div>
@@ -430,15 +441,18 @@ function demoSignupView() {
         <select id="signup-institution" name="signup_institution_id" required ${state.signupInstitutionsLoading||state.signupInstitutionsError?'disabled':''}>
           <option value="">${state.signupInstitutionsLoading?'Loading institutions…':'Choose your institution'}</option>
           ${institutionOptions}<option value="independent">I’m learning independently</option>
-        </select><small>The choice is saved with your account; it does not enroll you in an institution workspace.</small>${institutionsError}
+        </select><small>For your profile only.</small>${institutionsError}
       </div>
+      <button type="button" class="mobile-only btn btn-primary" data-stage-next>Continue</button>
+      <p class="mobile-only step-label">2 of 3 · Password</p>
+      <button type="button" class="mobile-only btn btn-quiet" data-stage-back>← Edit profile</button>
       <div class="field"><label for="signup-password">Create password</label>
         <input id="signup-password" name="password" type="password" autocomplete="new-password" minlength="8" required placeholder="At least 8 characters">
       </div>
       <div class="field"><label for="signup-password-confirm">Confirm password</label>
         <input id="signup-password-confirm" name="password_confirm" type="password" autocomplete="new-password" minlength="8" required placeholder="Enter your password again">
       </div>
-      <div class="field"><label for="signup-classroom-code">Classroom code (optional)</label><input id="signup-classroom-code" name="classroom_code" maxlength="32" value="${esc(state.pendingClassroomCode||'')}" placeholder="Code from your teacher"></div><p class="form-error hidden" role="alert" data-code-error></p>
+      <details class="optional-code" ${state.pendingClassroomCode||!matchMedia('(max-width:760px)').matches?'open':''}><summary>Have a classroom code?</summary><div class="field"><label for="signup-classroom-code">Classroom code (optional)</label><input id="signup-classroom-code" name="classroom_code" maxlength="32" value="${esc(state.pendingClassroomCode||'')}" placeholder="Code from your teacher"></div></details><p class="form-error hidden" role="alert" data-code-error></p>
       <button class="btn btn-primary btn-block" type="submit" ${state.signupInstitutionsLoading||state.signupInstitutionsError?'disabled':''}>Send verification code</button>
     </form><div class="form-note"><button data-action="login">Already have an account? Sign in</button><button class="signup-change-desktop" data-action="change-level">Change starting point</button></div>
   </div></div></div></section>`);
@@ -472,7 +486,7 @@ function pathView() {
         </section>` : ''}
         <section class="panel path-library">
           <div class="panel-head"><h2>Cases in this path</h2><span class="pill">${cases.length} ${cases.length === 1 ? 'case' : 'cases'}</span></div>
-          <div class="content-list">${levelSyllabus(level).modules.map((module,moduleIndex)=>`<details class="path-module" ${module.cases.some(c=>c.slug===current?.slug)?'open':''}><summary><span><small>Module ${moduleIndex+1}</small><b>${esc(module.title)}</b></span><small>${module.cases.filter(c=>progressFor(c.slug)?.is_completed).length} / ${module.cases.length} completed</small></summary><p class="path-module-intro">${esc(module.description)}</p>${module.cases.map(base => {
+          <div class="content-list">${levelSyllabus(level).modules.map((module,moduleIndex)=>`<details class="path-module" ${module.cases.some(c=>c.slug===current?.slug)?'open':''}><summary><span><small>Module ${moduleIndex+1}</small><b>${esc(module.title)}</b></span><small>${module.cases.filter(c=>progressFor(c.slug)?.is_completed).length} / ${module.cases.length} completed</small></summary><details class="lesson-extra module-about" ${!matchMedia('(max-width:760px)').matches?'open':''}><summary>About this module</summary><p class="path-module-intro">${esc(module.description)}</p></details>${module.cases.map(base => {
             const item=cases.find(c=>c.slug===base.slug)||base,index=cases.findIndex(c=>c.slug===item.slug);
             const complete = progressFor(item.slug)?.is_completed;
             return `<div class="content-row path-row">
@@ -649,7 +663,7 @@ function render() {
   if(state.screen==='investment') return investmentView();
   if(state.screen==='admin') return adminAccessView();
   if(state.screen==='admin-users') return state.role==='content_admin'&&state.session?adminUsersView():adminAccessView();
-  if(emailCode?.screen === state.screen) return shell(`<section class="level-shell"><div class="container"><div class="level-box form-stage otp-stage"><p class="eyebrow">Email verification</p><h1>Check your email</h1>${emailCodeForm()}</div></div></section>`);
+  if(emailCode?.screen === state.screen) return shell(`<section class="level-shell"><div class="container"><div class="level-box form-stage otp-stage"><p class="eyebrow">${emailCode.screen==='demo-signup'?'3 of 3 · Verify email':'Email verification'}</p><h1>Check your email</h1>${emailCodeForm()}</div></div></section>`);
   if(state.screen==='auth') return authView();
   if(state.screen==='demo-signup') return demoSignupView();
   if(state.screen==='reveal') return revealView();
@@ -1319,3 +1333,40 @@ async function init() {
   await restoreLocation(true);
 }
 init();
+
+// Restore inline desktop sections even when a phone rotates mid-session.
+matchMedia('(max-width:760px)').addEventListener('change',({matches})=>{
+ for(const details of document.querySelectorAll('.market-trading .market-context,.optional-code,.market-options,.lesson-extra')){
+  details.open=!matches||details.matches('.optional-code')&&!!details.querySelector('input')?.value;
+ }
+});
+// Keep the same form fields through both phone steps, including orientation changes.
+function signupStage(form,stage){
+ form.dataset.stage=stage;
+
+ form.closest('.signup-card').scrollIntoView({block:'start'});
+}
+document.addEventListener('click',event=>{
+ const button=event.target.closest('[data-stage-next],[data-stage-back]');
+ if(!button)return;
+ const form=button.form;
+ if(button.hasAttribute('data-stage-back'))return signupStage(form,'profile');
+ for(const field of form.querySelectorAll('#demo-signup-name,#demo-signup-email,#signup-institution')){
+  if(field.disabled||!field.reportValidity())return;
+ }
+ signupStage(form,'password');
+ form.querySelector('#signup-password').focus({preventScroll:true});
+});
+document.addEventListener('invalid',event=>{
+ const field=event.target;
+ if(!field.form?.dataset.stage||!matchMedia('(max-width:760px)').matches)return;
+ if(field.form.querySelector(':invalid')!==field)return;
+ signupStage(field.form,field.type==='password'?'password':'profile');
+},true);
+
+document.addEventListener('keydown',event=>{
+ if(event.key==='Enter'&&!event.isComposing&&event.target.matches('form[data-stage=profile] input')&&matchMedia('(max-width:760px)').matches){
+  event.preventDefault();
+  event.target.form.querySelector('[data-stage-next]').click();
+ }
+});

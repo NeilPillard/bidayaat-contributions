@@ -75,3 +75,16 @@ test('market standings settle at the closing tick and stay frozen after later re
   assert.deepEqual(run(db,students[0],{action:'list'},300000).rooms[0].liveGame.rankings,end.rankings);
  }
 });
+
+test('personal rank stays separate from shared standings even with duplicate names',()=>{
+ const db={rooms:[]},market=room(db,'Personal rank');
+ run(db,teacher,{action:'set-game-mode',roomId:market.id,mode:'market'});
+ const actors=students.slice(0,5).map(actor=>({...actor,name:'Alex'}));
+ for(const actor of actors)run(db,actor,{action:'join',code:market.code});
+ run(db,teacher,{action:'start-market',roomId:market.id,conditionMode:'auto',interestRatePercent:4,startingCash:1000000,durationMinutes:3});
+ const view=actor=>run(db,actor,{action:'list'}).rooms[0].liveGame;
+ const shared=view(teacher);
+ assert.equal(shared.myRank,0);
+ assert.deepEqual(actors.map(actor=>view(actor).myRank).sort(),[1,2,3,4,5]);
+ for(const actor of actors)assert.deepEqual(view(actor).rankings,shared.rankings);
+});
