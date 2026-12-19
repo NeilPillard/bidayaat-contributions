@@ -25,5 +25,5 @@ export function renderCaseGraph(graph) {
     }
     data = `<details class="lesson-chart-data"><summary>View exact values</summary><ul>${series.map(entry=>graph.labels.map((label,i)=>`<li>${graph.series?esc(entry.name)+' · ':''}${esc(label)}: <strong>${number(entry.values[i])}</strong></li>`).join('')).join('')}</ul></details>`;
   }
-  return `<figure class="panel lesson-graph"><figcaption><h2>${esc(graph.title)}</h2>${graph.unit?`<span>${esc(graph.unit)}</span>`:''}</figcaption>${drawing}<p class="lesson-graph-reading">${esc(graph.read)}</p><p class="lesson-graph-source">${esc(graph.note)}</p>${data}</figure>`;
+  return `<figure class="panel lesson-graph"><figcaption><h2>${esc(graph.title)}</h2>${graph.unit?`<span>${esc(graph.unit)}</span>`:''}</figcaption><label class="mobile-only zoom-chart"><input type="checkbox"> Enlarge chart</label><div class="chart-viewport">${drawing}</div><p class="lesson-graph-reading">${esc(graph.read)}</p><p class="lesson-graph-source">${esc(graph.note)}</p>${data}</figure>`;
 }

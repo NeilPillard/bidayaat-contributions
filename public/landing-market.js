@@ -89,7 +89,7 @@ export function bindLandingMarket(root, onChoose) {
   }
 
   function animate(time) {
-    if (playing && !document.hidden && previousTime !== undefined) {
+    if (playing && !document.hidden && !document.body.classList.contains('guided-tour-open') && previousTime !== undefined) {
       point = Math.min(samples, point + Math.min(time - previousTime, 100) / duration * samples);
       if (point === samples) playing = false;
       update();

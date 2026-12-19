@@ -8,7 +8,8 @@ const when=v=>v?new Date(v).toLocaleString('en',{month:'short',day:'numeric',hou
 export async function classroomRequest(command,{token,preview}={}){
  let response;try{response=await fetch('/api/classrooms/'+(preview?'?preview='+preview:''),{method:command?'POST':'GET',headers:{...(command?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{})},...(command?{body:JSON.stringify(command)}:{})});}catch{throw new Error('Could not connect to Bidayaat. Make sure the app is running, then try again.');}
  if(!response.ok){let data;try{data=await response.json();}catch{}throw new Error(data?.error||'Classrooms are unavailable. Please try again.');}
- return command?.action==='attachment'?response.blob():response.json();
+ if(command?.action==='attachment')return response.blob();
+ try{return await response.json();}catch{throw new Error('Classrooms are temporarily unavailable. Please try again.');}
 }
 export function mountClassrooms(root,{preview=false,getToken,onOpenCase,onSignIn,onSignUp}={}){
  let actorMode=sessionStorage.getItem('bidayaat-preview-actor')||'teacher',data={rooms:[]},selectedId='',tab='assignments',editing=null,imported=null,error='',notice='',disposed=false,loading=false,libraryLevel=1,entry='',overview=true,showLibrary=false,deleteTarget=null,deleteBusy=false;
