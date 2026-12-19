@@ -42,10 +42,18 @@ async function identity(request,preview,command){
    const response=await fetch(SUPABASE_URL+'/auth/v1/user',{headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:bearer},cache:'no-store',signal:AbortSignal.timeout(10000)});
    if(!response.ok)throw new ClassroomError('Your session has expired. Sign in again.',401);
    const data=await response.json();if(!data.id||data.is_anonymous||!data.email_confirmed_at)throw new ClassroomError('Verify your email to use classrooms.',401);
-   user={id:data.id,name:data.user_metadata?.display_name||'Learner',email:data.email||'',expires:Date.now()+30000};cache.set(hash,user);if(cache.size>1000)cache.delete(cache.keys().next().value);
+   user={id:data.id,name:data.user_metadata?.display_name||'Learner',email:data.email||'',role:data.app_metadata?.role,expires:Date.now()+30000};cache.set(hash,user);if(cache.size>1000)cache.delete(cache.keys().next().value);
   }
   account=user;
-  if(!['teacher','student'].includes(preview)){const profile=await readProfile(profileDirectory(),user.id);return{actor:{id:user.id,name:profile?.full_name||user.name,email:user.email,space:'accounts'},authenticated:true};}
+  if(!preview&&['list','create'].includes(command.action)&&user.canTeach===undefined){
+   user.canTeach=['educator','institution_admin','teacher'].includes(user.role);
+   if(!user.canTeach){
+    const response=await fetch(SUPABASE_URL+'/rest/v1/bidayaat_institution_members?select=role&role=in.(educator,institution_admin)&user_id=eq.'+encodeURIComponent(user.id)+'&limit=1',
+      {headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:bearer},cache:'no-store',signal:AbortSignal.timeout(8000)});
+    user.canTeach=response.ok&&(await response.json()).length>0;
+   }
+  }
+  if(!['teacher','student'].includes(preview)){const profile=await readProfile(profileDirectory(),user.id);return{actor:{id:user.id,name:profile?.full_name||user.name,email:user.email,canTeach:user.canTeach,space:'accounts'},authenticated:true};}
  }
  if(!['teacher','student'].includes(preview)){
   if(command?.action==='inspect')return{actor:{id:'invite-inspector',name:'',space:'accounts',isGuest:true},authenticated:false};
@@ -67,7 +75,9 @@ async function handle(request){
   const command=request.method==='GET'?{action:'list'}:await readCommand(request);
   const {actor,cookie,guestCookie,authenticated}=await identity(request,request.nextUrl.searchParams.get('preview'),command);
   if(['start','attempt'].includes(command.action)&&!authenticated)throw new ClassroomError('Sign in to practice this case.',401);
+  if(command.action==='create'&&actor.space==='accounts'&&!actor.canTeach)throw new ClassroomError('A teacher account is required to create a classroom.',403);
   const result=await runCommand(actor,command);
+  if(command.action==='list')result.canTeach=Boolean(actor.canTeach||actor.previewRole==='teacher');
   // File content is never included in ordinary classroom responses.
   if(result.attachment){const a=result.attachment;const response=new NextResponse(Buffer.from(a.data,'base64'),{headers:{'Content-Type':a.type,'Content-Disposition':`attachment; filename="${a.name.replace(/[^a-zA-Z0-9._-]/g,'_')}"`,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});return response;}
   const response=NextResponse.json(result,{headers:{'Cache-Control':'private, no-store'}});
