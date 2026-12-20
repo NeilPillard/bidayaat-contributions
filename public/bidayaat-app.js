@@ -1,3 +1,4 @@
+import {studyLog} from './study-log.js';
 import {track,installMetrics} from './metrics.js';
 installMetrics();
 const marketRequest=async(...args)=>(await import('./market-client.js')).marketRequest(...args);
@@ -72,7 +73,7 @@ const guidedSteps={
   landing:[
     {targets:['.investment-heading','.investment-budget'],title:'Start with 100 QAR',body:'Use this virtual budget to make your first investment decision.'},
     {targets:['.investment-chart','.investment-chart-head','.investment-playback'],title:'Compare the share prices',body:'Drag the timeline to set a starting day. The result uses the price ten days later.'},
-    {targets:['.investment-news','.investment-news-item'],title:'Choose a company',body:'Read both headlines, then select the company you would invest in to see the outcome.'},
+    {targets:['.investment-news','.investment-news-item'],title:'Choose a company',body:'Pick one company to see your ten-day result.',task:'invest'},
   ],
   path:[
     {targets:['.learn-head'],title:'Your learning path',body:'Open a case and try a decision. Your answer here won’t affect your progress.',task:'case',label:'Open case'}
@@ -87,7 +88,7 @@ const guidedSteps={
   classrooms:[
     {targets:['.live-heading'],title:'Join a classroom',body:'A quiz link fills the code for you. Guests only need a name. Try BD1234 here.',task:'join'},
     {targets:['.live-create-form[data-form="join"]','.live-join-form','.live-heading'],title:'Choose an activity',body:'Quizzes reward accurate, quick answers. Market rankings use virtual portfolio value. Which requires a verified account?',task:'activity'},
-    {targets:['.live-create-form[data-form="create"] h2','.live-setup-modes','.live-heading'],hostOnly:true,title:'Host a session',body:'Teachers use a laptop to choose an activity, name the class, share its QR code and start once students are ready.'}
+    {targets:['.live-create-form[data-form="create"] h2','.live-setup-modes','.live-heading'],hostOnly:true,task:'host',title:'Host a session',body:'Teachers use a laptop to choose an activity, name the class, share its QR code and start once students are ready.'}
   ],
 };
 let guidedTour=null,guidedTourWait=0;
@@ -197,6 +198,22 @@ function showGuidedStep(){
  };
  const advance=()=>moveGuidedTour(1,true);
  const marketNav=view=>document.querySelector('.desk-tabs [data-view="'+view+'"]')?.click();
+ if(step.task==='invest'){
+  for(const option of app.querySelectorAll('[data-investment-company]')){
+   offer(option.getAttribute('aria-label'),()=>{clearGuidedTour(true);option.click();});
+  }
+ }
+ if(step.task==='host'){
+  offer('Create a sample quiz',()=>{
+   task.replaceChildren();
+   layer.querySelector('.guided-tour-copy').textContent='Demo lobby · Five starter questions, 30 seconds each. Your sample students have joined.';
+   offer('Launch demo',()=>{
+    task.replaceChildren();
+    layer.querySelector('.guided-tour-copy').textContent='Question 1 of 5 is open. In a real quiz, wait for answers, then choose Reveal. No classroom was created.';
+    next.hidden=false;next.focus();
+   });
+  });
+ }
  if(step.task==='case')offer(step.label,()=>{
   const slug=document.querySelector('[data-action="open-case"]')?.dataset.value;
   if(!slug)return clearGuidedTour();
@@ -550,6 +567,21 @@ function selectedLearningLevel() { return clampLevel(state.learner.familiarity ?
 function learnerCases(level = selectedLearningLevel()) { return state.cases.filter(c=>!c.classroom && c.is_published && (c.learningLevel ? c.learningLevel===Number(level) : c.difficulty===difficultyFor(level))).sort((a,b)=>a.order_index-b.order_index); }
 function progressFor(slug) { return state.progress.find(p=>p.case_slug===slug || p.case_id===slug); }
 function nextCase() { const cases=learnerCases(); return cases.find(c=>!progressFor(c.slug)?.is_completed) || cases[0]; }
+function notebook(){
+ let storage;
+ try{storage=localStorage;}catch{}
+ return studyLog(state.user?.id||state.session?.user?.id||'demo',storage);
+}
+function studySummary(){
+ const {topics,week,review,saved}=notebook().report(state.cases.filter(c=>!c.classroom&&c.is_published!==false));
+ const list=items=>items.map(c=>`<button data-action="open-case" data-value="${esc(c.slug)}">${esc(c.title)} →</button>`).join('');
+ return `<details class="study-log"><summary>My study log · ${saved.length} saved</summary>
+ <p>${week} distinct cases attempted in the last 7 days on this device.</p>
+ <h3>Suggested revision</h3>${list(review)||'<p>Cases you find challenging will appear here.</p>'}
+ <h3>Saved cases</h3>${list(saved)||'<p>Use Save case while studying to return here.</p>'}
+ <h3>First attempts by topic</h3>${Array.from(topics,([topic,n])=>`<p>${esc(topic)} · ${n.right} of ${n.total} correct</p>`).join('')||'<p>Answer a question to start tracking progress.</p>'}
+ </details>`;
+}
 function pathView() {
   const cases = learnerCases();
   const done = cases.filter(item => progressFor(item.slug)?.is_completed).length;
@@ -559,7 +591,7 @@ function pathView() {
   const progress = cases.length ? Math.round(done / cases.length * 100) : 0;
   shell(`<section class="learn-shell"><div class="container">
     <div class="learn-head">
-      <div><div class="eyebrow">${esc(levelLabel(level))}</div><h1>Your learning path</h1><p class="path-count">${done} of ${cases.length} complete</p>
+      <div><div class="eyebrow">${esc(levelLabel(level))}</div><h1>Your learning path</h1><p class="path-count">${done} of ${cases.length} complete<progress aria-label="Level progress" value="${progress}" max="100"></progress></p>
       </div>
       <button class="btn btn-primary" data-action="change-level">Change starting point</button>
     </div>
@@ -568,9 +600,9 @@ function pathView() {
         ${finished?renderLevelCompletion(level):current ? `<section class="path-feature">
           <div><p class="eyebrow">${finished ? 'Review a case' : 'Up next'} · Case study ${cases.indexOf(current) + 1}</p><h2>${esc(current.title)}</h2>
           <p>${esc(current.topic)} · ${esc(current.content.minutes || 5)} min</p></div>
-          <button class="btn btn-primary" data-action="open-case" data-value="${esc(current.slug)}">${finished ? 'Review case' : 'Start case'}</button>
+          <button class="btn btn-primary" data-action="open-case" data-value="${esc(current.slug)}">${finished ? 'Review case' : done?'Continue learning':'Start case'}</button>
         </section>` : ''}
-        <section class="panel path-library">
+        ${studySummary()}<section class="panel path-library">
           <div class="panel-head"><h2>Cases in this path</h2><span class="pill">${cases.length} ${cases.length === 1 ? 'case' : 'cases'}</span></div>
           <div class="content-list">${levelSyllabus(level).modules.map((module,moduleIndex)=>`<details class="path-module" ${module.cases.some(c=>c.slug===current?.slug)?'open':''}><summary><span><small>Module ${moduleIndex+1}</small><b>${esc(module.title)}</b></span><small>${module.cases.filter(c=>progressFor(c.slug)?.is_completed).length} / ${module.cases.length} completed</small></summary><details class="lesson-extra module-about" ${!matchMedia('(max-width:760px)').matches?'open':''}><summary>About this module</summary><p class="path-module-intro">${esc(module.description)}</p></details>${module.cases.map(base => {
             const item=cases.find(c=>c.slug===base.slug)||base,index=cases.findIndex(c=>c.slug===item.slug);
@@ -610,7 +642,7 @@ function caseView() {
   const item=state.activeCase; if(!item){state.screen='path';return pathView()}
   if (item.content.kind === 'historical') {
     const record = item.classroom ? classroomRecord(item) : progressFor(item.slug);
-    return shell(renderCaseStudy({item, cases:item.classroom ? state.classroomContext.sequence : learnerCases(item.learningLevel || selectedLearningLevel()), completed:slug => item.classroom ? Boolean(classroomRecord(state.classroomContext.sequence.find(c=>c.slug===slug)||{})?.completed) : progressFor(slug)?.is_completed,
+    return shell(renderCaseStudy({item,saved:notebook().saved(item.slug), cases:item.classroom ? state.classroomContext.sequence : learnerCases(item.learningLevel || selectedLearningLevel()), completed:slug => item.classroom ? Boolean(classroomRecord(state.classroomContext.sequence.find(c=>c.slug===slug)||{})?.completed) : progressFor(slug)?.is_completed,
       selected:state.selectedChoice, attempt:(record?.is_completed||record?.completed)&&!replayingCase ? (record.selected_choice_id||record.selectedChoice) : state.caseFeedback,
       levelLabel:levelLabel(item.learningLevel || item.difficulty),backAction:item.classroom?'classroom-return':'path',backLabel:item.classroom?'Back to classroom':'Back to path',}));
   }
@@ -814,6 +846,7 @@ function paintScreen({focus = true, transition = false} = {}) {
   }
 }
 
+const sectionOffsets=new Map();
 function show(screen, {replace = false, clearClassroom = false} = {}) {
   const before=performance.now();
   requestAnimationFrame(()=>track('route',performance.now()-before));
@@ -825,6 +858,9 @@ function show(screen, {replace = false, clearClassroom = false} = {}) {
     replace = true;
   }
   if(!state.session&&['path','case','market','level'].includes(screen)&&state.role!=='student')ensurePractice();
+  const restore=state.screen==='case'&&screen==='path'?sectionOffsets.get('path'):0;
+  if(screen!=='case')sectionOffsets.clear();
+  if(state.screen==='path'&&screen==='case')sectionOffsets.set('path',window.scrollY);
   state.screen = screen;
   const current = new URL(location.href);
   if(['auth','demo-signup'].includes(screen)&&current.searchParams.get('classroom')){
@@ -839,7 +875,7 @@ function show(screen, {replace = false, clearClassroom = false} = {}) {
   const url = routeURL(current, screenRoute());
   if (url.href !== location.href) history[replace ? 'replaceState' : 'pushState'](null, '', url);
   paintScreen({transition:true});
-  window.scrollTo(0, 0);
+  window.scrollTo(0, restore||0);
 }
 
 function finishEmailReturn() {
@@ -1297,6 +1333,7 @@ async function saveCaseProgress() {
     if(completed)reward=await markCaseComplete(item,choice,userId);
     if(!stillOpen())return;
     if(completed)replayingCase=false;
+    if(!item.classroom&&!guidedTour)notebook().record(item.slug,!!choice.isCorrect);
     state.caseFeedback=choice.id;
     render();
     const outcome = $('#case-outcome');
@@ -1377,6 +1414,13 @@ app.addEventListener('click',async event=>{
         app.querySelector('.lesson-submit').disabled=false;
       }else render();
       $('.choice[aria-pressed="true"]')?.focus({preventScroll:true});
+      return;
+    }
+    if(action==='save-study'&&state.activeCase&&!state.activeCase.classroom){
+      const log=notebook(),slug=state.activeCase.slug;
+      if(!log.toggle(slug))return toast('Saving is unavailable on this device.');
+      button.setAttribute('aria-pressed',String(log.saved(slug)));
+      button.textContent=log.saved(slug)?'Saved · Remove':'Save case';
       return;
     }
     if(action==='retry-case'){

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {withClassroomStore} from '../lib/classrooms-store.mjs';
-import {watchRoom,notifyRoom} from '../lib/room-events.mjs';
+import {watchRoom,notifyRoom,connectedStudents} from '../lib/room-events.mjs';
 import {report,track} from '../public/metrics.js';
 test('a failed write in a batch cannot change adjacent snapshots or persist',async()=>{
  const dir=await mkdtemp(tmpdir()+'/batch-');
@@ -33,4 +33,17 @@ test('notification stream carries a refresh signal only and unsubscribes',async(
 test('local metric history is bounded and ignores missing measurements',()=>{
  for(let i=0;i<300;i++)track('latency',i);
  track('latency',NaN);assert.equal(report().latency.count,200);assert.equal(report().latency.p95,289);
+});
+
+test('room presence ignores hosts and duplicate tabs and removes disconnected students',async()=>{
+ const controller=new AbortController();
+ const streams=[null,'a','a','b'].map(id=>watchRoom('presence',controller.signal,id));
+ assert.equal(connectedStudents('presence'),2);
+ assert.equal(connectedStudents('other'),0);
+ await streams[1].cancel();
+ assert.equal(connectedStudents('presence'),2);
+ await streams[2].cancel();
+ assert.equal(connectedStudents('presence'),1);
+ controller.abort();
+ assert.equal(connectedStudents('presence'),0);
 });

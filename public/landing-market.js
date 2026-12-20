@@ -1,13 +1,13 @@
 const companies = [
   {
-    id: 'a', name: 'Company A', color: 'red',
+    id: 'a', name: 'Company A', brand:'Dune Transit', icon:'M4 16V6Q4 3 8 3H16Q20 3 20 6V16H4ZM4 11H20M8 16V20M16 16V20M8 13.5H9M15 13.5H16', color: 'red',
     headline: 'A proposed merger',
     news: 'A larger network could attract customers. Combining the businesses could also be costly.',
     shortNews: 'More customers, but higher costs.',
     prices: [64, 58, 72, 49, 24, 38, 68, 91, 77, 83, 110, 225, 244, 198, 151, 179, 235, 266, 223, 209, 252, 294, 271, 230, 249, 306, 322, 281, 303, 327, 340],
   },
   {
-    id: 'b', name: 'Company B', color: 'blue',
+    id: 'b', name: 'Company B', brand:'Pearl Devices', icon:'M7 2H17Q19 2 19 4V20Q19 22 17 22H7Q5 22 5 20V4Q5 2 7 2ZM10 5H14M11 19H13M9 10L12 8L15 10V13L12 15L9 13Z', color: 'blue',
     headline: 'A new product',
     news: 'A launch could open a new market. Demand is still uncertain.',
     shortNews: 'New sales, but uncertain demand.',
@@ -55,6 +55,7 @@ export function challengeResult(id,day){
   const change=(final-10000)/100;
   const signed=(change>0?'+':'')+change.toFixed(2);
   const name='Company '+id.toUpperCase();
+  const other=settleChallenge(id==='a'?'b':'a',day);
   const insight=id==='a'?'A merger can expand a business, but integration costs matter.':'A product launch can open a market, but the company still needs buyers.';
   return `<section class="challenge-result" data-outcome="${label}" aria-labelledby="challenge-title">
     <p class="eyebrow">${name} · Day ${day} to day ${day+10}</p>
@@ -70,14 +71,15 @@ export function challengeResult(id,day){
     <p>${id==="a"?"Investors weighed the merger’s expansion plans against integration costs.":"Investors reassessed demand after the launch."} The simulated share price moved from ${money(entry)} to ${money(exit)}. Your virtual investment followed the same percentage change.</p>
     <details><summary>See the calculation</summary><p>100 QAR × ${exit} ÷ ${entry} = ${money(final/100)}. The simulation allows fractional shares and charges no fees.</p></details>
     <h2>What can you learn?</h2><p>${insight} A headline alone cannot predict a return. Compare the same company on a different starting day.</p>
+    <details><summary>What if you chose Company ${other.id.toUpperCase()}?</summary><p>Over the same 10 days, 100 QAR would have become <strong>${money(other.final/100)}</strong> (${((other.final-10000)/100).toFixed(2)}%). Its price moved from ${money(other.entry)} to ${money(other.exit)}. A different start day can change the comparison.</p></details>
     <div class="challenge-actions"><button class="btn btn-primary" data-action="continue-onboarding">Continue learning</button>
-    <button class="btn btn-outline" data-action="challenge-replay">Try another day</button></div>
+    <button class="btn btn-outline" data-action="challenge-replay">Try another investment</button></div>
   </section>`;
 }
 
 export function createLandingMarket() {
   return `<div class="investment-news" role="group" aria-label="Choose a company for your 100 QAR">
-    ${companies.map((company, index) => `<button type="button" class="investment-news-item investment-${company.color}" data-investment-company="${index}" aria-label="Choose ${company.name}" aria-describedby="investment-news-${company.id}"><span class="investment-news-company">Company <span class="investment-company-letter">${company.id.toUpperCase()}</span></span><span class="investment-news-headline">${company.headline}</span><span class="investment-news-copy" id="investment-news-${company.id}">${company.news}</span><span class="investment-news-short" aria-hidden="true">${company.shortNews}</span><span class="choose-company">Choose ${company.id.toUpperCase()} →</span></button>`).join('')}
+    ${companies.map((company, index) => `<button type="button" class="investment-news-item investment-${company.color}" data-investment-company="${index}" aria-label="Choose ${company.name}" aria-describedby="investment-news-${company.id}"><span class="investment-news-company"><svg class="venture-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${company.icon}"/></svg>Company <span class="investment-company-letter">${company.id.toUpperCase()}</span></span><span class="venture-name">${company.brand}</span><span class="investment-news-headline">${company.headline}</span><span class="investment-news-copy" id="investment-news-${company.id}">${company.news}</span><span class="investment-news-short" aria-hidden="true">${company.shortNews}</span><span class="choose-company">Choose ${company.id.toUpperCase()} →</span></button>`).join('')}
   </div><div class="market-chart investment-chart">
     <div class="investment-chart-head">
     <div class="investment-prices" role="group" aria-label="Share prices at the displayed day">
@@ -103,6 +105,14 @@ export function bindLandingMarket(root, onChoose) {
   const chart = root.querySelector('.investment-chart');
   const plot = chart.querySelector('.investment-plot');
   const play = chart.querySelector('[data-investment-play]');
+  const tip=document.createElement('span');
+  tip.className='price-tip';tip.hidden=true;tip.setAttribute('aria-hidden','true');
+  plot.parentElement.append(tip);
+  function describeDay(i){
+    tip.textContent=`Day ${i+1} · A ${companies[0].prices[i]} · B ${companies[1].prices[i]} QAR`;
+    tip.hidden=false;
+  }
+  function hideTip(){tip.hidden=true;}
   let point = samples;
   let selectionTimer;
   let playing = false;
@@ -113,7 +123,7 @@ export function bindLandingMarket(root, onChoose) {
 
   function update() {
     const day = `Day ${Math.round(point)+1}`;
-    chart.querySelector('[data-investment-day]').textContent = day;
+    chart.querySelector('[data-investment-day]').textContent = day+' → '+(Math.round(point)+11);
     range.value = point;
     range.setAttribute('aria-valuetext', day+', '+companies.map(c=>c.name+' '+money(price(c,Math.round(point)))).join(', '));
     const cursor = chart.querySelector('[data-investment-cursor]');
@@ -142,7 +152,7 @@ export function bindLandingMarket(root, onChoose) {
 
   function togglePlayback() {
     resumeAfterHover = false;
-    playing = !playing;
+    hideTip();playing = !playing;
     if (playing && point === samples) point = 0;
     previousTime = undefined;
     cancelAnimationFrame(frame);
@@ -152,7 +162,10 @@ export function bindLandingMarket(root, onChoose) {
 
   function inspect(event) {
     if(selectionTimer)return;
-    if (event.type==='pointermove' && !event.buttons) return;
+    const rect=plot.getBoundingClientRect();
+    const i=Math.round(Math.max(0,Math.min(samples,((event.clientX-rect.left)/rect.width*800-10)/780*samples)));
+    if(event.type==='pointermove'&&!event.buttons){if(!playing&&i<=point)describeDay(i);else hideTip();return;}
+    describeDay(i);
     if (event.type === 'pointermove' && playing) resumeAfterHover = true;
     if (event.type === 'pointerdown') resumeAfterHover = false;
     playing = false;
@@ -163,6 +176,7 @@ export function bindLandingMarket(root, onChoose) {
   }
 
   function leavePlot() {
+    hideTip();
     if(selectionTimer)return;
     if (!resumeAfterHover) return;
     resumeAfterHover = false;
@@ -176,7 +190,7 @@ export function bindLandingMarket(root, onChoose) {
     resumeAfterHover = false;
     playing = false;
     cancelAnimationFrame(frame);
-    point = Number(range.value);
+    point = Number(range.value);describeDay(point);
     update();
   }
 
@@ -195,6 +209,12 @@ export function bindLandingMarket(root, onChoose) {
     range.disabled=play.disabled=true;
     const finish=()=>onChoose(companies[selected].id,day);
     if(matchMedia('(prefers-reduced-motion: reduce)').matches)return finish();
+    const budget=root.querySelector('.investment-budget strong')?.getBoundingClientRect();
+    const target=button.querySelector('.choose-company');
+    if(budget&&target.animate){
+      const box=target.getBoundingClientRect();
+      target.animate([{transform:`translate(${budget.left-box.left}px,${budget.top-box.top}px)`,opacity:.25},{transform:'none',opacity:1}],{duration:420,easing:'ease-out'});
+    }
     selectionTimer=setTimeout(finish,550);
   }
 
@@ -203,6 +223,7 @@ export function bindLandingMarket(root, onChoose) {
   plot.addEventListener('pointerdown', inspect);
   root.addEventListener('click', choose);
   plot.addEventListener('pointerleave', leavePlot);
+  range.addEventListener('blur',hideTip);
   range.addEventListener('input', scrub);
   update();
   if (playing) frame = requestAnimationFrame(animate);
@@ -214,6 +235,7 @@ export function bindLandingMarket(root, onChoose) {
     plot.removeEventListener('pointerdown', inspect);
     root.removeEventListener('click', choose);
     plot.removeEventListener('pointerleave', leavePlot);
+    range.removeEventListener('blur',hideTip);tip.remove();
     range.removeEventListener('input', scrub);
   };
 }

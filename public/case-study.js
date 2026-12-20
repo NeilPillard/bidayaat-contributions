@@ -2,7 +2,7 @@ import {renderStockLessonChart} from './stock-lesson-chart.js';
 import {renderCaseGraph} from './case-graph.js';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 
-export function renderCaseStudy({item, cases, completed, selected, attempt, levelLabel, backAction='path', backLabel='Back to path'}) {
+export function renderCaseStudy({item, saved=false, cases, completed, selected, attempt, levelLabel, backAction='path', backLabel='Back to path'}) {
   const content = item.content;
   const index = cases.findIndex(entry => entry.slug === item.slug);
   const answer = content.choices.find(choice => choice.id === attempt);
@@ -11,7 +11,7 @@ export function renderCaseStudy({item, cases, completed, selected, attempt, leve
   const done=cases.filter(c=>completed(c.slug)||(answer?.isCorrect&&c.slug===item.slug)).length;
   const finalLevel = !item.classroom && item.learningLevel===10;
   return `<section class="lesson-page practice-case"><div class="container">
-    <header class="lesson-page-heading"><div><p class="eyebrow">${esc(levelLabel)} · Case study ${index + 1} of ${cases.length}</p><h1>${esc(item.title)}</h1></div><button class="btn btn-outline btn-small" data-action="${esc(backAction)}">${esc(backLabel)}</button></header>
+    <header class="lesson-page-heading"><div><p class="eyebrow">${esc(levelLabel)} · Case study ${index + 1} of ${cases.length}</p><h1>${esc(item.title)}</h1>${item.classroom?'':`<button class="lesson-save" aria-pressed="${saved}" data-action="save-study">${saved?'Saved · Remove':'Save case'}</button>`}</div><button class="btn btn-outline btn-small" data-action="${esc(backAction)}">${esc(backLabel)}</button></header>
     <div class="lesson-page-grid">
       <section class="panel lesson-decision" aria-label="Case study and decision">
         <div class="lesson-intro"><p class="lesson-event">${esc(content.company)} · ${esc(content.year)} · ${content.minutes} min</p>
@@ -24,10 +24,10 @@ export function renderCaseStudy({item, cases, completed, selected, attempt, leve
         </section>
         <div class="lesson-decision-area"><h2 class="lesson-question" id="practice-prompt">${esc(content.prompt)}</h2>
         ${answer ? `<div class="lesson-answer ${answer.isCorrect ? 'is-correct' : 'is-incorrect'}">
-          <p class="lesson-feedback-label">${answer.isCorrect ? '✓ Decision checked' : 'Let’s work through it'}</p><h3 id="case-outcome" tabindex="-1">${answer.isCorrect ? 'Right decision' : 'Wrong decision'}</h3>
+          <p class="lesson-feedback-label">${answer.isCorrect ? '✓ Decision checked' : 'Review your reasoning'}</p><h3 id="case-outcome" tabindex="-1">${answer.isCorrect ? 'Right decision' : 'Let’s look at that again'}</h3>
           ${!item.classroom?`<div class="study-progress"><progress aria-label="Cases completed in this level" value="${done}" max="${cases.length}"></progress><span>${done} of ${cases.length} complete</span></div>`:''}
           <p class="lesson-chosen">You chose ${esc(answer.title)}</p>
-          <p>${esc(answer.explanation)}</p>
+          <p><strong>Key takeaway</strong> · ${esc(answer.explanation)}</p>
           ${content.calculation ? `<div class="lesson-calculation"><strong>Work it through</strong><p>${esc(content.calculation)}</p></div>` : ''}
           ${!answer.isCorrect ? `<p class="lesson-correction"><strong>The better choice</strong> ${esc(correct.title)}</p>` : ''}
           ${answer.isCorrect&&!next&&!item.classroom&&cases.every(c=>c.slug===item.slug||completed(c.slug))?`<div class="lesson-level-finished"><strong>✓ Level complete</strong><p>You’ve completed all ${cases.length} case studies in this level. ${finalLevel?'Review any level on your learning path.':'Your next level is ready on your learning path.'}</p></div>`:''}<div class="lesson-takeaway"><strong>What to remember</strong><p>${esc(content.lesson)}</p></div>

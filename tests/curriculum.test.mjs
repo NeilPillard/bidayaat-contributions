@@ -31,7 +31,7 @@ test('case feedback distinguishes the selected right and wrong answers', () => {
   const item = curriculumCases[0];
   const props = {item,cases:curriculumCases.filter(entry => entry.learningLevel === 1),completed:()=>false,selected:'',levelLabel:'New to investing'};
   const wrong = renderCaseStudy({...props,attempt:item.content.choices.find(choice => !choice.isCorrect).id});
-  assert.match(wrong, /Wrong decision/);
+  assert.match(wrong, /Let’s look at that again/);
   assert.match(wrong, /Try this decision again/);
   const right = renderCaseStudy({...props,attempt:item.content.choices.find(choice => choice.isCorrect).id});
   assert.match(right, /Right decision/);
@@ -86,7 +86,7 @@ test('all 150 cases render every right/wrong outcome and finish each level safel
   for(const choice of item.content.choices){
    const html=renderCaseStudy({item,cases,completed:()=>false,selected:choice.id,attempt:choice.id,levelLabel:item.difficulty});
    assert.doesNotMatch(html,/NaN|undefined/,item.slug);
-   assert.match(html,choice.isCorrect?/Right decision/:/Wrong decision/,item.slug);
+   assert.match(html,choice.isCorrect?/Right decision/:/Let’s look at that again/,item.slug);
    assert.ok(html.includes(choice.explanation.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')),item.slug);
    if(!choice.isCorrect)assert.match(html,/Try this decision again/,item.slug);
    if(choice.isCorrect&&item.order_index<15)assert.match(html,/Continue to next case/,item.slug);

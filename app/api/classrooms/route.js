@@ -1,5 +1,5 @@
 import {startAllowed} from '../../../lib/pilot.mjs';
-import {watchRoom,notifyRoom} from '../../../lib/room-events.mjs';
+import {watchRoom,notifyRoom,connectedStudents} from '../../../lib/room-events.mjs';
 import {hasSameRequestOrigin} from '../../../lib/request-origin.mjs';
 import {NextResponse} from 'next/server';
 import {randomBytes,createHash} from 'node:crypto';
@@ -89,9 +89,12 @@ async function handle(request){
   if(watch&&command.action==='list'){
    if(!result.rooms.some(room=>room.id===watch))throw new ClassroomError('Classroom not found.',404);
    if(await cloudflareStore())return new Response(null,{status:204});
-   return new Response(watchRoom(actor.space+':'+watch,request.signal),{headers:{'Content-Type':'text/event-stream','Cache-Control':'private, no-store','X-Accel-Buffering':'no'}});
+   return new Response(watchRoom(actor.space+':'+watch,request.signal,result.rooms.find(r=>r.id===watch)?.role==='student'?actor.id:null),{headers:{'Content-Type':'text/event-stream','Cache-Control':'private, no-store','X-Accel-Buffering':'no'}});
   }
   if(command.action!=='list'&&(result.room?.id||result.roomId))notifyRoom(actor.space+':'+(result.room?.id||result.roomId));
+  if(command.action==='list'&&result.rooms.some(r=>r.role==='teacher')&&!await cloudflareStore()){
+   for(const room of result.rooms)if(room.role==='teacher')room.streamCount=connectedStudents(actor.space+':'+room.id);
+  }
   if(command.action==='list')result.canTeach=Boolean(actor.canTeach||actor.previewRole==='teacher');
   // File content is never included in ordinary classroom responses.
   if(result.attachment){const a=result.attachment;const response=new NextResponse(Buffer.from(a.data,'base64'),{headers:{'Content-Type':a.type,'Content-Disposition':`attachment; filename="${a.name.replace(/[^a-zA-Z0-9._-]/g,'_')}"`,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});return response;}

@@ -66,3 +66,35 @@ test('all scenarios reproduce after disconnect, enforce price freshness and keep
   assert.equal(run('host','list',190000).rooms[0].results.length,1);
  }
 });
+
+test('pause freezes time and trades, only the host can schedule news and compare positions',()=>{
+ const {run}=setup('market');
+ const game=run('host','start-market',1000,{liveVersion:2,conditionMode:'rally',interestRatePercent:4,startingCash:1000000,durationMinutes:3,symbols:['MVID','EXXO']}).room.liveGame;
+ const args={gameId:game.id};
+ const student=now=>run('a','list',now).rooms[0].liveGame;
+ for(const action of ['pause-market','resume-market','send-news'])assert.throws(()=>run('a',action,1100,args));
+ assert.throws(()=>run('host','pause-market',1200,{gameId:'stale'}));
+ const pause=run('host','pause-market',3000,args).room.liveGame;
+ assert.equal(pause.strategies.length,4);
+ assert.equal(student(5000).strategies,undefined);
+ assert.throws(()=>run('a','market-trade',6000,args),/paused/);
+ assert.deepEqual(student(200000).companies,pause.companies);
+ const after=run('host','resume-market',203000,args).room.liveGame;
+ assert.equal(after.endAt,381000);assert.equal(after.tick,2);
+ run('host','send-news',203001,args);
+ assert.throws(()=>run('host','send-news',203002,args));
+ assert.equal(student(204000).events[0].tick,3);
+ assert.equal(student(216000).events[0].tick,15);
+ assert.equal(student(380999).status,'active');
+ assert.equal(student(381000).status,'finished');
+ assert.throws(()=>run('host','resume-market',381001,args));
+});
+test('response distribution is teacher-only after the reveal',()=>{
+ const {run}=setup('quiz');
+ const game=run('host','start-game',1000,{questions:[question],timerSeconds:10,liveVersion:2}).room.liveGame;
+ run('a','answer',5000,{gameId:game.id,index:0,choiceId:'option-1'});
+ assert.equal(run('host','list',5100).rooms[0].liveGame.distribution,undefined);
+ assert.throws(()=>run('host','reveal',6000),/locked/);const reveal=run('host','reveal',14001).room.liveGame;
+ assert.deepEqual(reveal.distribution,[1,0]);assert.equal(reveal.revisit,false);
+ assert.equal(run('a','list',14002).rooms[0].liveGame.distribution,undefined);
+});

@@ -79,3 +79,11 @@
  .workspace .market-page .trade-sheet .market-order-fields{gap:12px}
  .workspace .market-page .trade-sheet .market-estimate{display:flex;justify-content:space-between;align-items:center;text-align:left}
 }
+.market-page .explain-market{font-size:14px;line-height:1.6;margin-block:8px}
+.explain-market summary{cursor:pointer;min-height:44px;align-content:center;font-weight:600}
+.explain-market p{margin:4px 0 10px}
+.explain-market .allocation-row{display:grid;grid-template-columns:minmax(5em,auto) minmax(32px,1fr) 5em;align-items:center;gap:8px;margin:6px 0;font-variant-numeric:tabular-nums}
+.allocation-row progress{width:100%;accent-color:var(--leaf);height:12px}
+.allocation-row span:last-child{text-align:right}
+.workspace .market-order .spread-note{font-size:12px;line-height:1.5;color:var(--muted);margin:0}
+@media(max-width:760px){.workspace .market-trading{padding-bottom:calc(84px + env(safe-area-inset-bottom))}}

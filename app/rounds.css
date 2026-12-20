@@ -106,3 +106,39 @@ html[data-theme=dark] .investment-blue{--investment-color:#84afff}
  .site-shell .nav-link,.workspace .activity-kind label{transition:background-color .16s,color .16s,border-color .16s}
  @keyframes study-arrival{from{opacity:.6;transform:translateY(4px)}to{opacity:1;transform:none}}
 }
+
+/* Classroom presentation and teaching tools */
+.workspace :is(.template-tools,.class-strategies,.profile-card details) summary{cursor:pointer;min-height:44px;align-content:center;font-weight:600}
+.workspace .template-tools .btn{margin:4px 4px 4px 0;white-space:normal;text-align:left}
+.template-tools p,.class-strategies p{font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+.workspace .host-market-controls{display:flex;flex-wrap:wrap;gap:8px;margin-block:12px}
+.event-stock{min-height:44px;border:none;background:none;color:var(--leaf);font-weight:600;text-decoration:underline}
+.workspace .present-room{float:right}
+:fullscreen{overflow:auto;background:var(--page);color:var(--ink);padding:24px}
+:fullscreen .live-heading{clear:both}
+:fullscreen .project-invite .join-qr{width:min(28vw,36vh)}
+:fullscreen .project-invite strong{font-size:clamp(24px,3vw,64px);overflow-wrap:anywhere}
+:fullscreen .quiz-prompt{font-size:clamp(24px,3vw,48px)}
+:fullscreen .live-roster-person small{display:none}
+.workspace .quiz-breakdown progress{accent-color:var(--leaf);width:min(54%,300px)}
+[data-inline-preview]{display:none}
+@media(min-width:1250px){
+ .workspace .live-lobby-grid:has(.question-workspace){grid-template-columns:minmax(260px,1fr) minmax(0,3fr)}
+ .question-workspace{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:start;gap:16px}
+ .question-workspace>*{min-width:0}
+ [data-inline-preview]{display:block;position:sticky;top:94px;overflow:auto;max-height:70vh;overflow-wrap:anywhere;padding:16px;background:var(--surface-subtle);border-radius:var(--radius-small)}
+}
+@media(prefers-reduced-motion:no-preference){
+ .live-podium .live-podium-card{animation:podium-entrance .55s ease-out both}
+ .live-podium .rank-2{animation-delay:.1s}
+ .live-podium .rank-1{animation-delay:.2s}
+ @keyframes podium-entrance{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
+}
+@media(max-width:760px){
+ .workspace :is(input,select,textarea){font-size:16px;scroll-margin-block:90px 140px}
+ .workspace .profile-card details{grid-column:1/-1}
+ .workspace .profile-card .profile-photo-section{margin:0}
+ .workspace .live-page .live-choices{gap:10px}
+ .workspace .live-page .quiz-prompt{line-height:1.35;overflow-wrap:anywhere}
+ .workspace .live-page .live-game.panel{padding:16px}
+}

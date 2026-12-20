@@ -2,8 +2,8 @@
 :root {
  --shadow-soft:0 1px 2px rgb(23 32 45 / 4%),0 5px 16px rgb(23 32 45 / 5%);
  --shadow-control:0 1px 3px rgb(23 32 45 / 9%);
- --page:#f5f6f8;--surface:#fff;--surface-subtle:#f5f6f8;--ink:#151715;--forest:var(--ink);
- --muted:#626962;--line:#dfe3e8;--leaf:#137532;--on-action:#161916;--field-line:#838b84;
+ --page:#f5f6f8;--surface:#fff;--surface-subtle:#f5f6f8;--ink:#161916;--forest:var(--ink);
+ --muted:#626972;--line:#dfe3e8;--leaf:#137532;--on-action:#161916;--field-line:#838b84;
  --radius-card:24px;--radius-large:var(--radius-card);--radius-sheet:var(--radius-card);
  --radius-small:16px;--radius-control:14px;--radius-compact:10px;
  --inset:24px;--section-gap:32px;--gutter:clamp(40px,4vw,64px);
@@ -212,4 +212,23 @@ html[data-theme=dark] svg text[fill="#000"]{fill:var(--ink)}
 }
 @media(min-width:761px){
  .workspace .live-create-grid:not(:has([data-form=create])){grid-template-columns:minmax(0,1fr);max-width:520px}
+}
+
+:root{--shadow-floating:0 12px 36px rgb(15 23 42 / 15%);--touch:44px}
+html[data-theme=dark]{--shadow-floating:0 14px 40px rgb(0 0 0 / 35%)}
+body:has(.workspace){--grid-line:#bdc5d12e;--grid-dot:#b1bac966}
+html[data-theme=dark] body:has(.workspace){--grid-line:#6c788a20;--grid-dot:#6c788a55}
+.workspace dialog,.site-shell .account-menu[open] nav,.guided-tour-layer .guided-tour-card{box-shadow:var(--shadow-floating)}
+.site-shell :is(.shell-action,summary),.workspace :is(.chart-guide, .lesson-detail, .study-log) summary{min-height:var(--touch);align-content:center}
+.landing .investment-news-company{display:flex;align-items:center;gap:4px}
+.venture-icon{width:28px;height:28px;color:var(--investment-color);margin-right:4px;flex:none}
+.venture-name{font-size:13px;color:var(--muted);font-weight:500}
+.investment-plot-wrap{position:relative}
+.price-tip{position:absolute;z-index:1;top:6px;left:50%;transform:translateX(-50%);white-space:nowrap;pointer-events:none;font-size:12px;padding:6px 10px;color:var(--ink);background:var(--surface);border-radius:10px;box-shadow:var(--shadow-soft)}
+.landing .investment-budget strong{font-variant-numeric:tabular-nums}
+@media(max-width:480px){.venture-icon{width:18px;height:18px;margin:0}.landing .investment-news-company{gap:3px;font-size:15px}.venture-name{font-size:12px}}
+@media(prefers-reduced-motion:no-preference){
+ .site-shell .topnav .nav-link[aria-current=page]{animation:tab-arrive .18s ease-out}
+ .landing .investment-news-item[aria-pressed=true] .choose-company{animation:tab-arrive .32s ease-out}
+ @keyframes tab-arrive{from{opacity:.65;transform:translateY(2px)}to{opacity:1;transform:none}}
 }
