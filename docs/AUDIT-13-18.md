@@ -118,7 +118,7 @@ Each checkbox is a separate acceptance item. Checked items have implementation o
 - [x] Prioritise company discovery and trading. Keep classroom creation desktop-only and joining prominent.
 - [x] Maximise quiz evidence and answer space. Keep competition timer, value and rank visible.
 - [x] Group profile and settings into expandable sections.
-- [ ] Check focus order, Escape, chart alternatives, status announcements, contrast and reduced motion.
+- [x] Check focus order, Escape, chart alternatives, status announcements, contrast and reduced motion in the local classroom and shared theme samples.
 - [ ] Verify physical iOS and Android keyboards, zoom, screen readers and safe areas.
 
 ## 12. Performance and reliability
@@ -159,7 +159,7 @@ Checked means implemented or exercised locally. Some items cover existing behavi
 
 ### Local results
 
-- 153 tests passed with `node --test tests/*.test.mjs`. Syntax and whitespace checks passed.
+- 158 tests passed with `node --test tests/*.test.mjs`. Syntax and whitespace checks passed.
 - Browser fixtures covered 120 route layouts and 48 activity layouts across the requested viewport matrix. The case fixture exercised 150 cases in both themes at desktop width. Nine simulated authentication, invite and practice checks passed. These use mock identity responses.
 - At 1366 × 768 the teacher could create a room, load five starter questions, save a copy immediately and open question 1 of 5 in student preview. The competition lobby and paused controls were checked separately.
 - Study history and up to eight quiz templates are local to the browser and account. Clearing site storage removes them. No database schema migration is required for these additions. Retain the prior revision and drain active competitions before rollback because older clients do not understand pause.
@@ -191,3 +191,10 @@ Run `node qa/load.mjs` and `COLD=1 RETRY=1 node qa/load.mjs`. Each triplet follo
 - Local diagnostics preserve small layout shifts and flag missing measurements. Interaction durations and snapshot latency are proxies. Field INP and end-to-end classroom timing still need measurement.
 - A synthetic file-store restore test recovered saved results and holdings into a separate store without overwriting later changes. Staging recovery still requires a platform backup and deployment rehearsal.
 - Participant and reviewer checks remain open. Use the study worksheet and release protocol in qa/study.csv and docs/PHASES-10-12.md before release.
+
+### Classroom clock and accessibility regression
+
+- The lobby and results no longer schedule animation frames. A moving question bar uses frames while visible. Countdown and market time use second boundaries. Pausing and resuming resynchronise from the server deadline.
+- The countdown has a polite status role. Named question and trading timers avoid announcing every tick. Earlier preview keyboard, Escape and chart checks cover the teacher workflow.
+- Three clock tests cover teardown, hidden rooms, late callbacks, reduced motion and pause. Two theme tests check shared text and primary action colours at 4.5 to 1 and field boundaries at 3 to 1.
+- These checks sample shared styles and classroom behaviour. They do not validate every rendered colour combination, physical screen readers or production frame rates. The isolated build generated all eight static pages.
