@@ -85,7 +85,8 @@ test('personal rank stays separate from shared standings even with duplicate nam
  const view=actor=>run(db,actor,{action:'list'}).rooms[0].liveGame;
  const shared=view(teacher);
  assert.equal(shared.myRank,0);
- assert.deepEqual(actors.map(actor=>view(actor).myRank).sort(),[1,2,3,4,5]);
+ assert.deepEqual(actors.map(actor=>view(actor).myRank),[1,1,1,1,1]);
+ assert.deepEqual(actors.map(actor=>view(actor).myIndex),[0,1,2,3,4]);
  for(const actor of actors)assert.deepEqual(view(actor).rankings,shared.rankings);
 });
 

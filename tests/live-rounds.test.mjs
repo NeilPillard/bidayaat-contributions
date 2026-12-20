@@ -42,3 +42,27 @@ test('countdown, concurrent locks, server clock, ties, reveal, extended time and
  run('host','reset-game',26000);
  assert.equal(run('host','list',27000).rooms[0].results[0].rows[2].score,850);
 });
+test('all scenarios reproduce after disconnect, enforce price freshness and keep results',()=>{
+ for(const conditionMode of ['auto','rally','selloff','rates','oil','news']){
+  const {run,room,db}=setup('market');
+  const g=run('host','start-market',1000,{liveVersion:2,conditionMode,interestRatePercent:4,startingCash:1000000,durationMinutes:3,symbols:['MVID','EXXO']}).room.liveGame;
+  const order={gameId:g.id,quote:g.companies[0].ask,sequence:0,requestId:'sample',tick:0,side:'buy',symbol:'MVID',quantity:1};
+  run('a','market-trade',1001,order);run('a','market-trade',1002,order);
+  assert.equal(db.rooms[0].game.portfolios.a.trades.length,1);
+  const copy=structuredClone(db);
+  assert.throws(()=>run('b','market-trade',9000,order),/expired/);
+  run('late','join',10000);
+  assert.throws(()=>run('late','market-trade',11000,order),/before/);
+  const event=run('a','list',16000).rooms[0].liveGame.events[0];
+  assert.equal(event.tick,15);
+  assert.ok(event.impacts.some(x=>x.after!==x.before));
+  for(let n=17;n<181;n++)run('b','list',n*1000);
+  const end=run('a','list',181000).rooms[0].liveGame;
+  const reconnect=classroomCommand(copy,actor('a'),{action:'list'},300000).rooms[0].liveGame;
+  assert.deepEqual(end.events,reconnect.events);assert.deepEqual(end.analysis,reconnect.analysis);
+  assert.equal(end.analysis.value,1000000-order.quote+end.companies[0].price);
+  assert.equal(end.analysis.sectors,1);assert.ok(end.analysis.drawdown>=0);
+  assert.throws(()=>run('a','market-trade',181001,order),/ended/);
+  assert.equal(run('host','list',190000).rooms[0].results.length,1);
+ }
+});
