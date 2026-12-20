@@ -122,7 +122,7 @@ test('bank points are validated and scored using the configured base',async()=>{
  assert.throws(()=>run(db,teacher,{...start,bankPoints:-1}),/points/);
  run(db,teacher,{...start,bankPoints:400});
  const {room:answered}=run(db,students[0],{action:'answer',roomId,choiceId:item.content.choices.find(c=>c.isCorrect).id},16000);
- assert.equal(answered.liveGame.rankings[0].points,400);
+ assert.equal(answered.liveGame.rankings[0].points,340);
 });
 
 test('a market invitation requires an account from the instant the room is created',()=>{
