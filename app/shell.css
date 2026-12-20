@@ -181,7 +181,7 @@ html[data-theme=dark] svg text[fill="#000"]{fill:var(--ink)}
 .investment-chart .investment-chart-head{flex-wrap:wrap}
 .investment-chart .investment-playback{margin-inline-start:auto}
 .landing .investment-chart .investment-plot-wrap{
- background:linear-gradient(180deg,var(--surface-subtle),transparent);
+ background:transparent;
  border-radius:var(--radius-small);padding:10px 6px 4px
 }
 @media(max-width:760px){

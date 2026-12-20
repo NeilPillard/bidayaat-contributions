@@ -67,8 +67,8 @@
 }
 
 /* Keep the saved appearance visible in navigation and every loading state. */
-.app-loading-logo { display:block; flex:none; width:min(100%,180px); height:180px; margin:0 auto 12px; background:url('/bidayaat-loading-logo.webp') center / contain no-repeat; mix-blend-mode:multiply; }
-html[data-theme="dark"] .app-loading-logo { height:84px; background-image:url('/bidayaat-logo-dark.webp'); background-size:cover; background-position:center 47%; mix-blend-mode:screen; }
+.app-loading-logo { display:block; flex:none; width:min(100%,180px); height:180px; margin:0 auto 12px; background:url('/bidayaat-loading-transparent-light.webp') center / contain no-repeat; }
+html[data-theme="dark"] .app-loading-logo { background-image:url('/bidayaat-loading-transparent-dark.webp'); }
 
 /* A selected destination has a clear pill against its navigation tray. */
 .topbar .topnav .nav-link[aria-current="page"] { border-radius:999px; background:var(--surface) !important; border-color:var(--line) !important; color:var(--ink) !important; }

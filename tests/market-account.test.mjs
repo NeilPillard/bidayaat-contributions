@@ -31,6 +31,18 @@ test('account order replay, cost basis, delta candles and restore boundary',()=>
  assert.deepEqual(restored.db.market.trades,sold.db.market.trades);
  assert.equal(restored.db.market.cash,sold.db.market.cash);
 });
+
+test('a confirmed quote remains the execution price while the simulated market moves',()=>{
+ const initial=settleAccount(null,read,start);
+ const company=initial.db.market.companies[0];
+ const quoteTick=initial.db.market.tick;
+ const confirmed=company.ask;
+ const later=settleAccount(initial.db,{...read,epoch:0,tick:quoteTick},start+5000);
+ const order={...action('trade'),side:'buy',quantity:1,symbol:company.symbol,quote:confirmed,quoteTick};
+ const result=settleAccount(later.db,order,start+5000);
+ assert.equal(result.result.trade.price,confirmed);
+ assert.equal(result.db.market.cash,1000000-confirmed);
+});
 test('learning credits require a correct choice and are unique per round',()=>{
  const item=curriculumCases[0],grant={...action('reward'),slug:item.slug,choice:item.content.choices.find(c=>c.isCorrect).id};
  assert.throws(()=>settleAccount(null,{...grant,choice:'invalid'}));
