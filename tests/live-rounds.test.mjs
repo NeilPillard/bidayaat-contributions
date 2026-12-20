@@ -172,3 +172,20 @@ test('only the owner can rotate invites, rename or adjust readiness before a lau
  const finish=run('host','finish-game',4100).room;
  assert.ok(finish.liveGame.rankings.every(r=>r.rank===null));
 });
+
+test('teacher backups preserve incomplete drafts, block stale saves and never enter student snapshots',()=>{
+ const {run}=setup('quiz');
+ const draft={setupMode:'custom',questions:[{...question,prompt:'private unfinished draft',exhibits:[{type:'chart',rows:[{label:'January',value:'10'}]}]}],timer:30,slugs:[],timeScale:1,bankPoints:1000};
+ const save=(id,revision)=>run(id,'save-quiz-copy',100,{draft,revision});
+ assert.equal(save('host',0).revision,1);
+ assert.throws(()=>save('host',0),/Another copy/);
+ assert.throws(()=>save('a',1),/access/);
+ assert.throws(()=>run('a','load-quiz-copy',110),/access/);
+ assert.ok(!JSON.stringify(run('a','list',115)).includes('private unfinished'));
+ const restored=run('host','load-quiz-copy',120).backup;
+ assert.equal(restored.draft.questions[0].exhibits[0].rows[0].value,'10');
+ assert.equal(save('host',restored.revision).revision,2);
+ draft.questions[0].exhibits[0].type='unknown';
+ assert.throws(()=>save('host',2),/draft/);
+ assert.equal(run('host','load-quiz-copy',125).backup.revision,2);
+});

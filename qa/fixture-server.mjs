@@ -1,3 +1,5 @@
+import {mergeStudy} from '../public/study-merge.js';
+const studyAccounts=new Map();
 import {gzipSync} from 'node:zlib';
 import {settleAccount} from '../lib/market-account.mjs';
 import {classroomCommand} from '../lib/classrooms-store.mjs';
@@ -29,6 +31,12 @@ createServer(async(req,res)=>{
    const cmd=JSON.parse(body||'{}');
    const room={id:'training',code:'DEMO12',name:'Demo class',role:'student',assignments:[],members:[],progress:{},memberCount:1};
    res.setHeader('Content-Type','application/json');
+   if(path==='/api/study/'){
+    const id=req.headers.authorization;
+    if(!id){res.statusCode=401;return send('{}');}
+    const entries=mergeStudy(studyAccounts.get(id),cmd);
+    studyAccounts.set(id,entries);return send(JSON.stringify({entries}));
+   }
    if(process.env.LIVE_QA==='1'&&!path.includes('profile')){
     try{
      if(path.includes('market')){

@@ -87,3 +87,5 @@
 .allocation-row span:last-child{text-align:right}
 .workspace .market-order .spread-note{font-size:12px;line-height:1.5;color:var(--muted);margin:0}
 @media(max-width:760px){.workspace .market-trading{padding-bottom:calc(84px + env(safe-area-inset-bottom))}}
+.workspace .market-page .trade-confirm{max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain}
+.workspace .market-page [data-confirm-copy]{line-height:1.6;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}

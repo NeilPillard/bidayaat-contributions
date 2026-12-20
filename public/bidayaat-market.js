@@ -1,5 +1,5 @@
 import {track} from './metrics.js';
-import {breakdown} from './portfolio-guide.js';
+import {breakdown,portfolioLesson,orderImpact} from './portfolio-guide.js';
 import {marketRequest,mergeQuotes} from './market-client.js';
 import {appLoadingMarkup} from './app-loading.js';
 import {qatarTime,qatarDate,qatarTimestamp} from './market-time.js';
@@ -127,7 +127,7 @@ export function mountMarket(root, userId, getToken) {
   find('[data-dismiss]').onclick=closeSheet;
   const historyPanel=find('.market-trade-history');
   historyPanel.open=false;
-  find('.market-portfolio h2').insertAdjacentHTML('afterend','<p data-allocation></p><details class="explain-market" data-breakdown><summary>Allocation and returns</summary><div data-weights></div><p data-concentration></p><p data-last-trade></p></details>');
+  find('.market-portfolio h2').insertAdjacentHTML('afterend','<p data-allocation></p><details class="explain-market" data-breakdown><summary>Allocation and returns</summary><div data-weights></div><h3>What changed my balance?</h3><p data-driver></p><p data-sector></p><p data-benchmark></p><p data-concentration></p><p data-last-trade></p></details>');
   function updatePriceContext(){
     const item=companyMarketNews(state,selected)[0];
     const context=find('[data-price-context]');
@@ -172,6 +172,13 @@ export function mountMarket(root, userId, getToken) {
     const weights=find('[data-weights]');
     const html=parts.weights.map(w=>`<div class="allocation-row"><span>${esc(w.symbol)}</span><progress aria-label="${esc(w.symbol)} allocation" value="${w.pct}" max="100"></progress><span>${w.pct.toFixed(1)}%</span></div>`).join('');
     if(weights.dataset.key!==html){weights.innerHTML=html;weights.dataset.key=html;}
+    const lesson=portfolioLesson(state);
+    find('[data-driver]').textContent=lesson.driver&&lesson.driver.gain
+      ?lesson.driver.symbol+' accounts for your largest open gain or loss by amount ('+signedMoney(lesson.driver.gain)+' QAR). This compares current value with what you paid for the remaining shares.'
+      :'Open gains and losses measure changes in shares you still own. Selling converts them to realised gains or losses.';
+    find('[data-sector]').textContent=lesson.invested
+      ?lesson.sector+' represents '+lesson.sectorShare.toFixed(1)+'% of invested money. Cash makes up '+lesson.cashPct.toFixed(1)+'% of your whole portfolio.'
+      :'Cash is unaffected by share price movements.';
     const top=parts.weights[0],last=state.trades[0];
     find('[data-concentration]').textContent=top.symbol==='Cash'?'All your value is in cash.':`${top.symbol} is your largest holding. If its price fell 10% with everything else unchanged, your portfolio would fall about ${(top.pct/10).toFixed(2)}%. A loss on shares you still own is an open loss. Selling makes it realised.`;
     find('[data-last-trade]').textContent=!last?'Your last trade will appear here.':last.side==='sell'?`Last sale · ${last.symbol} realised ${signedMoney(last.realized)} QAR compared with the cost of those shares.`:`Last purchase · ${last.quantity} × ${money(last.price)} QAR for ${last.symbol}. Compare the bid with your purchase price to understand the spread.`;
@@ -184,6 +191,7 @@ export function mountMarket(root, userId, getToken) {
     const declining=state.companies.filter(c=>c.price<c.open).length;
     const flat=state.companies.length-advancing-declining;
     const index=state.companies.reduce((sum,c)=>sum+c.price/c.open,0)/state.companies.length*100;
+    find('[data-benchmark]').textContent='The market moved '+(index-100).toFixed(2)+'% from opening prices. Each company has equal weight in this comparison. Your exposure depends on how much you invested and when.';
     find('[data-summary-index]').textContent=find('[data-market-index]').textContent=index.toFixed(2);
     find('[data-market-up]').textContent=advancing;find('[data-market-down]').textContent=declining;find('[data-market-flat]').textContent=flat;find('[data-market-breadth]').setAttribute('aria-label',`${advancing} up, ${declining} down, ${flat} flat`);
     find('[data-market-regime]').textContent='Now: '+marketRegime(state)+' · changes automatically';
@@ -321,10 +329,11 @@ export function mountMarket(root, userId, getToken) {
     message.textContent = '';
     update();
     try {
-      executeTrade(state,order); // Reject invalid orders before showing the confirmation.
+      const projected=executeTrade(state,order);
+      const impact=orderImpact(projected,order.symbol);
       const company=state.companies.find(c=>c.symbol===selected);
       const quote=side==='buy'?company.ask:company.bid;
-      find('[data-confirm-copy]').textContent=`${side==='buy'?'Buy':'Sell'} ${order.quantity} × ${selected} at about ${money(quote)} QAR per share. Estimated total ${money(quote*order.quantity)} QAR. Quotes can move up to 2%.`;
+      find('[data-confirm-copy]').textContent=`${side==='buy'?'Buy':'Sell'} ${order.quantity} × ${selected} at about ${money(quote)} QAR per share. Estimated total ${money(quote*order.quantity)} QAR. Estimated cash left ${money(impact.cash)} QAR. You would hold ${impact.count} shares (${impact.pct.toFixed(1)}% of your portfolio). Bid–ask spread ${money(impact.spread)} QAR per share. Quotes can move up to 2%.`;
       orderDialog.returnValue='';
       orderDialog.showModal();
       await new Promise(resolve=>orderDialog.addEventListener('close',resolve,{once:true}));

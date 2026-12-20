@@ -1,3 +1,4 @@
+import {parseExhibit} from './exhibit-import.js';
 import {resultsCSV} from './results-csv.js';
 import {activityClock} from './activity-clock.js';
 import {track} from './metrics.js';
@@ -52,6 +53,7 @@ export function mountLiveClassroom(root,{getToken,onSignIn}={}){
    <p>${d.correct} of ${d.total} correct · ${d.average==null?'No answers submitted':d.average+'s average response'}</p>
    <p>Strongest topic · ${esc(d.strongest||'No correct answers yet')}</p><p>Review · ${esc(d.review||'No missed topics')}</p></section>`;
  }
+ let copyRevision=0;
  let bankPoints=1000,draftKey='',removed=null,qrLink='',qrSvg='',saveTimer;
  function inviteQR(link){
   if(link===qrLink)return qrSvg;
@@ -69,6 +71,7 @@ export function mountLiveClassroom(root,{getToken,onSignIn}={}){
   draftKey=key;
   let d={};
   try{d=JSON.parse(localStorage.getItem(key))||{};}catch{}
+  copyRevision=d.copyRevision||0;
   bankPoints=Number(d.bankPoints)||1000;timeScale=d.timeScale||1;timer=d.timer||30;filter='';removed=d.removed||null;
   setupMode=d.setupMode==='custom'?'custom':'existing';
   selectedCases=new Set(curriculumCases.filter(c=>d.slugs?.includes?.(c.slug)).map(c=>c.slug));
@@ -82,7 +85,7 @@ export function mountLiveClassroom(root,{getToken,onSignIn}={}){
   if(root.querySelector('[data-custom-question]'))customQuestions=readCustomDraft();
   const label=root.querySelector('[data-save-status]');
   try{
-   localStorage.setItem(draftKey,JSON.stringify({timer,timeScale,bankPoints,setupMode,questions:customQuestions,slugs:[...selectedCases],index:Math.max(activeQuestion,0),removed}));
+   localStorage.setItem(draftKey,JSON.stringify({copyRevision,timer,timeScale,bankPoints,setupMode,questions:customQuestions,slugs:[...selectedCases],index:Math.max(activeQuestion,0),removed}));
    drawPreview();
    if(label)label.textContent=navigator.onLine?'Saved on this device':'Offline · saved on this device';
   }catch{if(label)label.textContent='Storage unavailable. Keep this tab open.';}
@@ -108,7 +111,11 @@ export function mountLiveClassroom(root,{getToken,onSignIn}={}){
  }
  function templateTools(){
   return `<details class="template-tools"><summary>Templates and recent quizzes</summary>
-    <p>Copies include questions and settings only. Saved on this device.</p>
+    <p>Back up this classroom’s questions and settings to your teacher account. Local edits stay on this device until you save.</p>
+    <button class="btn btn-outline" data-live="save-quiz-copy">Save to account</button>
+    <button class="btn btn-outline" data-live="load-quiz-copy">Open account copy</button>
+    <p role="status" data-copy-status></p>
+    <p>Local templates</p>
     <button class="btn btn-outline" data-live="template" data-index="-1">Use five starter questions</button>
     ${recentTemplates().map((t,i)=>`<button class="btn btn-outline" data-live="template" data-index="${i}">Copy ${esc(t.name)} · ${t.setupMode==='custom'?t.questions.length:t.slugs.length} questions</button>`).join('')}
     <button class="btn btn-primary" data-live="save-template">Save current quiz</button>
@@ -243,7 +250,12 @@ export function mountLiveClassroom(root,{getToken,onSignIn}={}){
   const market=exhibit.type==='market';
   const rows=exhibit.rows.map((row,ri)=>`<div class="live-data-row" data-exhibit-row>${market?`<label class="live-data-field"><span>Company name</span><input type="text" aria-label="Company ${ri+1}" placeholder="e.g. Qatar Energy" value="${esc(row.company)}" data-row-field="company"></label><label class="live-data-field"><span>Symbol <small>optional</small></span><input type="text" aria-label="Ticker ${ri+1}" placeholder="e.g. QE" value="${esc(row.symbol)}" data-row-field="symbol"></label><label class="live-data-field"><span>Price (QAR)</span><input type="number" min="0" step="any" aria-label="Price QAR ${ri+1}" placeholder="e.g. 25" value="${esc(row.price)}" data-row-field="price"></label><label class="live-data-field"><span>Change (%)</span><input type="number" step="any" aria-label="Change percent ${ri+1}" placeholder="e.g. 2.5 or -1" value="${esc(row.changePercent)}" data-row-field="changePercent"></label>`:`<label class="live-data-field"><span>${exhibit.type==='chart'?'Label':'Row name'}</span><input type="text" aria-label="${exhibit.type==='chart'?'Category':'Row'} ${ri+1}" placeholder="${exhibit.type==='chart'?'e.g. 2024':'e.g. Revenue'}" value="${esc(row.label)}" data-row-field="label"></label><label class="live-data-field"><span>Value${exhibit.unit?` (${esc(exhibit.unit)})`:''}</span><input type="number" step="any" aria-label="Numeric value ${ri+1}" placeholder="e.g. 120" value="${esc(row.value)}" data-row-field="value"></label>`}<button type="button" class="btn btn-quiet btn-small live-remove-data-row" aria-label="Remove row ${ri+1}" data-live="remove-exhibit-row" data-question-index="${qi}" data-exhibit-index="${ei}" data-index="${ri}" ${exhibit.rows.length<=1?'disabled':''}>Remove</button></div>`).join('');
   const helper=market?'Add company prices and their percentage change. Add one row for each company.':exhibit.type==='chart'?'Add a label and number for each bar in the chart.':'Add a name and number for each row in the table.';
-  return `<section class="live-data-exhibit" data-custom-exhibit data-type="${exhibit.type}"><header class="live-data-exhibit-head"><div><span class="live-data-type">Question material · ${market?'Market snapshot':exhibit.type==='chart'?'Chart':'Table'}</span><h4>${esc(exhibit.title||'Untitled')}</h4><p>${helper}</p><button type="button" class="btn btn-outline btn-small" data-live="example-rows" data-question-index="${qi}" data-exhibit-index="${ei}">Try sample data</button></div><button type="button" class="btn btn-quiet btn-small" data-live="remove-exhibit" data-question-index="${qi}" data-exhibit-index="${ei}">Remove</button></header><label class="live-data-field live-data-title">Title<input type="text" maxlength="100" value="${esc(exhibit.title)}" data-exhibit-field="title" placeholder="${market?'Company prices':'Give this '+exhibit.type+' a title'}"></label>${!market?`<label class="live-data-field live-data-title">Units <small>optional</small><input type="text" maxlength="24" value="${esc(exhibit.unit)}" data-exhibit-field="unit" placeholder="QAR, %, shares"></label>`:''}<div class="live-data-rows">${rows}</div><button type="button" class="btn btn-outline btn-small live-add-data-row" data-live="add-exhibit-row" data-question-index="${qi}" data-exhibit-index="${ei}">＋ Add ${market?'another company':'another row'}</button><div class="live-exhibit-preview"><p class="live-preview-label">Student preview</p><div data-exhibit-preview>${renderExhibits([exhibit])}</div></div></section>`;
+  return `<section class="live-data-exhibit" data-custom-exhibit data-type="${exhibit.type}"><header class="live-data-exhibit-head"><div><span class="live-data-type">Question material · ${market?'Market snapshot':exhibit.type==='chart'?'Chart':'Table'}</span><h4>${esc(exhibit.title||'Untitled')}</h4><p>${helper}</p><button type="button" class="btn btn-outline btn-small" data-live="example-rows" data-question-index="${qi}" data-exhibit-index="${ei}">Try sample data</button></div><button type="button" class="btn btn-quiet btn-small" data-live="remove-exhibit" data-question-index="${qi}" data-exhibit-index="${ei}">Remove</button></header><label class="live-data-field live-data-title">Title<input type="text" maxlength="100" value="${esc(exhibit.title)}" data-exhibit-field="title" placeholder="${market?'Company prices':'Give this '+exhibit.type+' a title'}"></label>${!market?`<label class="live-data-field live-data-title">Units <small>optional</small><input type="text" maxlength="24" value="${esc(exhibit.unit)}" data-exhibit-field="unit" placeholder="QAR, %, shares"></label>`:''}<details class="paste-rows"><summary>Paste spreadsheet rows</summary>
+ <label>${market?'Company, symbol, price, change (%)':'Label, value'} · omit column headings
+ <textarea maxlength="32768" placeholder="${market?'Dune Transit,DUNE,25,-1.5%':'January,100&#10;February,115'}"></textarea></label>
+ <p>Paste cells or comma-separated values. Up to 12 rows.</p>
+ <button type="button" class="btn btn-outline" data-live="import-rows" data-question-index="${qi}" data-exhibit-index="${ei}">Apply rows</button>
+ <p role="alert"></p></details><div class="live-data-rows">${rows}</div><button type="button" class="btn btn-outline btn-small live-add-data-row" data-live="add-exhibit-row" data-question-index="${qi}" data-exhibit-index="${ei}">＋ Add ${market?'another company':'another row'}</button><div class="live-exhibit-preview"><p class="live-preview-label">Student preview</p><div data-exhibit-preview>${renderExhibits([exhibit])}</div></div></section>`;
  }
  function exhibitsEditor(q,qi){return `<details class="live-exhibits-builder" data-question-extra="materials" data-question-index="${qi}"><summary><span><strong>Add a chart, table, or market snapshot</strong><small>${q.exhibits?.length?`${q.exhibits.length} added · tap to edit`:'Optional · only if the question needs figures'}</small></span><span class="live-material-summary-action">${q.exhibits?.length?'Edit':'Add'} ＋</span></summary><div class="live-exhibits-content"><p>Choose a format, enter your figures, and check the student preview.</p><div class="live-exhibit-actions" role="group" aria-label="Choose question material"><button type="button" class="live-material-choice" data-live="add-exhibit" data-type="chart" data-question-index="${qi}"><strong>＋ Chart</strong><span>Compare numbers as bars</span></button><button type="button" class="live-material-choice" data-live="add-exhibit" data-type="table" data-question-index="${qi}"><strong>＋ Table</strong><span>Show labeled figures</span></button><button type="button" class="live-material-choice" data-live="add-exhibit" data-type="market" data-question-index="${qi}"><strong>＋ Market snapshot</strong><span>Show company prices</span></button></div>${q.exhibits?.length?`<div class="live-data-exhibits">${q.exhibits.map((exhibit,ei)=>exhibitEditor(exhibit,qi,ei)).join('')}</div>`:''}</div></details>`;}
  function customQuestionEditor(){return `<div class="live-custom-questions">${removed&&customQuestions.length<30?'<button class="btn btn-outline" data-live="undo-question">Undo deletion</button>':''}${customQuestions.map((q,qi)=>`<details class="live-custom-question" data-custom-question data-question-index="${qi}" ${qi===activeQuestion?'open':''}><summary class="live-question-summary"><span class="live-question-number">${qi+1}</span><span><strong>${esc(q.prompt.trim()||`Question ${qi+1}`)}</strong><small>${q.choices.length} answer choices · ${q.points} points</small></span><span aria-hidden="true">⌄</span></summary><div class="live-question-body"><label>Topic for results<input data-custom-field="topic" maxlength="80" placeholder="e.g. Diversification" value="${esc(q.topic)}"></label><div class="live-custom-question-head"><h3>Question ${qi+1}</h3>${customQuestions.length>1?`<button type="button" class="btn btn-quiet btn-small" data-live="remove-question" data-index="${qi}">Remove</button>`:''}</div><div class="question-order" role="group" aria-label="Organize question ${qi+1}">
@@ -554,13 +566,23 @@ export function mountLiveClassroom(root,{getToken,onSignIn}={}){
   root.querySelector(`#custom-prompt-${to}`)?.focus({preventScroll:true});
   return;
  }
- if(action==='example-rows'){
+ if(action==='example-rows'||action==='import-rows'){
   const qi=Number(b.dataset.questionIndex),ei=Number(b.dataset.exhibitIndex);
   customQuestions=readCustomDraft();
   const ex=customQuestions[qi].exhibits[ei];
   const node=b.closest('[data-custom-exhibit]');
-  if([...node.querySelectorAll('[data-exhibit-row] input')].some(i=>i.value.trim())&&!confirm('Replace the rows with editable examples?'))return;
-  ex.rows=ex.type==='market'
+  const paste=node.querySelector('.paste-rows');
+  let incoming;
+  if(action==='import-rows'){
+   try{incoming=parseExhibit(paste.querySelector('textarea').value,ex.type);}
+   catch(err){paste.querySelector('[role=alert]').textContent=err.message;return;}
+  }
+  if([...node.querySelectorAll('[data-exhibit-row] input')].some(i=>i.value.trim())&&!confirm('Replace the current rows with '+(incoming?'the pasted data':'editable examples')+'?'))return;
+  if(incoming){
+   ex.rows=incoming;
+   paste.querySelector('[role=alert]').textContent='';
+   paste.open=false;paste.querySelector('summary').focus({preventScroll:true});
+  }else   ex.rows=ex.type==='market'
    ? [{company:'Dune Transit',symbol:'DUNE',price:'25',changePercent:'2'},{company:'Pearl Devices',symbol:'PEARL',price:'40',changePercent:'-3'}]
    : [{label:'January',value:'100'},{label:'February',value:'115'},{label:'March',value:'110'}];
   const template=document.createElement('template');
@@ -568,6 +590,31 @@ export function mountLiveClassroom(root,{getToken,onSignIn}={}){
   node.querySelector('.live-data-rows').replaceWith(template.content.querySelector('.live-data-rows'));
   updateExhibitPreview(node);
   saveDraft();return;
+ }
+ if(action==='save-quiz-copy'||action==='load-quiz-copy'){
+  const status=root.querySelector('[data-copy-status]'),key=draftKey,roomId=selectedId;
+  saveDraft();
+  const draft={timer,timeScale,bankPoints,setupMode,questions:customQuestions,slugs:[...selectedCases]};
+  const saving=action==='save-quiz-copy';
+  b.disabled=true;status.textContent=saving?'Saving…':'Checking account…';
+  try{
+   const result=await classroomRequest({action,roomId,...(saving?{revision:copyRevision,draft}:{})},options());
+   if(disposed||roomId!==selectedId||draftKey!==key)return;
+   if(saving){
+    copyRevision=result.revision;saveDraft();
+    status.textContent='Account copy saved. Save again after further edits.';return;
+   }
+   const backup=result.backup;
+   if(!backup){status.textContent='No account copy yet for this classroom.';return;}
+   if(!confirm('Replace the current draft with the copy from '+new Date(backup.savedAt).toLocaleString()+'? This replaces unsaved local edits.'))return;
+   const item=backup.draft;
+   setupMode=item.setupMode;timer=item.timer;timeScale=item.timeScale;bankPoints=item.bankPoints;
+   selectedCases=new Set(item.slugs.filter(slug=>curriculumCases.some(c=>c.slug===slug)));
+   customQuestions=item.questions.length?item.questions:[blankQuestion()];
+   activeQuestion=0;removed=null;filter='';copyRevision=backup.revision;
+   render();saveDraft();
+  }catch(err){status.textContent=err.message;}finally{b.disabled=false;}
+  return;
  }
  if(action==='save-template'||action==='template'){
   saveDraft();

@@ -13,8 +13,10 @@ A check means the stated scope is implemented with local evidence. Unchecked wor
 - [x] Keep empty submissions and zero scores off the podium. Preserve ties among eligible scorers.
 - [x] Reject active resets on the server. Finish early, save partial results exactly once, then allow a reset.
 - [x] Check the activity identifier on teacher finish and reset requests sent by the current client. Validate the question index before advancing.
-- [ ] Synchronize student bookmarks and revision history by authenticated identity across browsers.
-- [ ] Synchronize teacher drafts, competition presets and reusable templates. Recover offline edits with conflict resolution and visible save state.
+- [x] Merge bookmarks and revision records by account with offline recovery and sync status.
+- [ ] Verify independent browsers against deployed authentication and storage.
+- [x] Save and reopen a private quiz copy per classroom with stale-write protection.
+- [ ] Automatically synchronize teacher drafts, competition presets and reusable templates. Recover offline edits with conflict resolution and visible save state.
 - [ ] Test two tabs, network retry, disconnect, multiple rooms and teacher recovery against the real deployment.
 
 ## 20 · Experience, mobile and access
@@ -40,7 +42,8 @@ A check means the stated scope is implemented with local evidence. Unchecked wor
 - [ ] Provide bulk question import and editing history.
 - [x] Add per-question limits and synchronized pause with adjusted deadlines.
 - [ ] Add individual accommodations and untimed mode.
-- [ ] Support spreadsheet paste, CSV import, units, negative numbers, row reordering and validation. Preserve editor focus and scroll.
+- [x] Paste and validate comma-separated or tab-separated chart, table and market data with signed values.
+- [ ] Add file import and row reordering. Verify units across evidence types. Preserve editor focus and scroll.
 - [ ] Review the entire sequence and preview phone and projector layouts before launch.
 - [ ] Show scoring rules, submission acknowledgement, reveal, accuracy, speed, rank movement and tie policy. Provide optional audio with quiet default.
 - [x] Export spreadsheet-compatible teacher results with formula-safe text and units. Keep JSON for full fidelity.
@@ -51,9 +54,11 @@ A check means the stated scope is implemented with local evidence. Unchecked wor
 ## 22 · Trading and competition
 
 - [ ] Separate beginner and advanced detail with a saved preference. Show dated news on the chart and label simulated events.
-- [ ] Show bid, ask, spread, remaining cash, resulting ownership and concentration before confirmation. Show order receipts, specific rejections and searchable history.
+- [x] Preview spread, remaining cash, resulting shares and exposure before confirmation.
+- [ ] Verify bid and ask visibility on both layouts. Show order receipts, specific rejections and searchable history.
 - [ ] Preview reset consequences and show the actual remaining restore window. Test expiry, new trades and refresh.
-- [ ] Provide a portfolio history, benchmark, position contributions, sector and cash weights, realised and open returns and drawdown.
+- [x] Align benchmark weighting and show open gain and loss leaders, leading sector and cash allocation.
+- [ ] Complete portfolio history, all position contributions, sector weights, realised returns and drawdown.
 - [x] Handle cash-only and one-investment outcomes without misleading best and worst labels.
 - [x] Measure sector allocation by value. A token second investment should not beat a balanced portfolio.
 - [x] Compare final returns to the shared market index and show the largest exposure with a plain-language explanation.
@@ -117,3 +122,11 @@ The test uses synthetic identities with a local HTTP server and serialized file 
 | Cold | 100 | 99 / 100 / 100 | 12 / 44 / 34 | 0 | pass |
 | Cold | 250 | 141 / 250 / 250 | 103 / 102 / 141 | 22 | pass |
 | Cold | 500 | 295 / 433 / 500 | 184 / 337 / 458 | 122 | pass |
+
+
+## December 20 regression evidence
+
+- All 171 Node tests passed. The isolated Next build used placeholder authentication settings.
+- Local browser fixtures passed 120 page and 48 live activity layout checks across 12 sizes and both themes. A teacher pasted 100 and −20 into a chart, verified the student preview and backed up an incomplete quiz. The learner fixture reported successful study sync.
+- Local load runs covered 10, 30, 60, 100, 250 and 500 simulated participants. At 500 warm participants the 95th percentiles were 36 ms for joins, 333 ms for answers and 453 ms for trades. The cold run needed 116 join retries. These timings exclude real classroom network and device conditions.
+- Deploy the study endpoint and worker together before browser assets. Back up local .data/study and classroom storage before rollout. The new quiz copy field is optional. Roll clients back first and retain account records. Verify deployed storage, access control and recovery before release.

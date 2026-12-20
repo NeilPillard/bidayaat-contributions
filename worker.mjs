@@ -1,3 +1,4 @@
+import {mergeStudy} from './public/study-merge.js';
 import { DurableObject } from 'cloudflare:workers';
 import { Buffer } from 'node:buffer';
 import {settleAccount} from './lib/market-account.mjs';
@@ -25,6 +26,16 @@ export class BidayaatData extends DurableObject {
         for(let i=0;i<bytes.length;i+=CHUNK_BYTES)sql.exec('INSERT INTO market_data VALUES (?, ?)',i,bytes.slice(i,i+CHUNK_BYTES).buffer);
       }
       return result;
+    });
+  }
+
+  syncStudy(entries) {
+    const storage=this.ctx.storage;
+    return storage.transactionSync(()=>{
+      const current=storage.kv.get('entries')||{};
+      const next=mergeStudy(current,entries);
+      if(JSON.stringify(current)!==JSON.stringify(next))storage.kv.put('entries',next);
+      return next;
     });
   }
 

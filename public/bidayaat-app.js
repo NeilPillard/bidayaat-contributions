@@ -567,16 +567,60 @@ function selectedLearningLevel() { return clampLevel(state.learner.familiarity ?
 function learnerCases(level = selectedLearningLevel()) { return state.cases.filter(c=>!c.classroom && c.is_published && (c.learningLevel ? c.learningLevel===Number(level) : c.difficulty===difficultyFor(level))).sort((a,b)=>a.order_index-b.order_index); }
 function progressFor(slug) { return state.progress.find(p=>p.case_slug===slug || p.case_id===slug); }
 function nextCase() { const cases=learnerCases(); return cases.find(c=>!progressFor(c.slug)?.is_completed) || cases[0]; }
+let studyTimer,studyGeneration=0,studyStatus='Saved on this device';
+function queueStudySync(){
+ const id=state.session?.user?.id;
+ if(!id||state.demo)return;
+ const generation=++studyGeneration;
+ clearTimeout(studyTimer);
+ const current=()=>generation===studyGeneration&&id===state.session?.user?.id&&state.user?.id===id;
+ function status(message){
+  studyStatus=message;
+  const label=document.querySelector('[data-study-status]');
+  if(label)label.textContent=message;
+ }
+ status('Syncing study log…');
+ studyTimer=setTimeout(async()=>{
+  if(!current())return;
+  try{
+   const log=notebook();
+   const res=await fetch('/api/study/',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+getClassroomToken()},body:JSON.stringify(log.snapshot()),signal:AbortSignal.timeout(10000)});
+   if(!res.ok)throw Error();
+   const {entries}=await res.json();
+   if(!current()||!entries)throw Error();
+   log.reconcile(entries);
+   status('Study log synced');
+   const prev=document.querySelector('details.study-log');
+   if(prev){
+    const template=document.createElement('template');
+    template.innerHTML=studySummary();
+    const updated=template.content.firstElementChild;
+    if(prev.innerHTML!==updated.innerHTML&&!prev.contains(document.activeElement)){
+     updated.open=prev.open;prev.replaceWith(updated);
+    }
+   }
+   const save=document.querySelector('[data-action="save-study"]');
+   if(save&&state.activeCase){
+    const saved=log.saved(state.activeCase.slug);
+    save.setAttribute('aria-pressed',String(saved));save.textContent=saved?'Saved · Remove':'Save case';
+   }
+  }catch{if(current())status('Saved on this device · sync pending');}
+ },350);
+}
+window.addEventListener('online',queueStudySync);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state.screen==='path')queueStudySync();});
 function notebook(){
  let storage;
  try{storage=localStorage;}catch{}
- return studyLog(state.user?.id||state.session?.user?.id||'demo',storage);
+ return studyLog(state.user?.id||state.session?.user?.id||'demo',storage,Date.now(),queueStudySync);
 }
 function studySummary(){
- const {topics,week,review,saved}=notebook().report(state.cases.filter(c=>!c.classroom&&c.is_published!==false));
+ const {topics,week,review,saved,upcoming}=notebook().report(state.cases.filter(c=>!c.classroom&&c.is_published!==false));
  const list=(items,reviewing=false)=>items.map(c=>`<button data-action="${reviewing?'review-case':'open-case'}"  data-value="${esc(c.slug)}">${esc(c.title)} →</button>`).join('');
- return `<details class="study-log"><summary>My study log · ${saved.length} saved</summary>
- <p>${week} distinct cases attempted in the last 7 days on this device.</p>
+ return `<details class="study-log"><summary>My study log · ${review.length?review.length+' to review':saved.length+' saved'}</summary>
+ <p>${week} distinct cases attempted in the last 7 days.</p>
+ <p role="status" data-study-status>${studyStatus}</p>
+ ${upcoming.length?`<p>Next review · ${esc(upcoming[0].item.title)} on ${new Date(upcoming[0].due).toLocaleDateString()}</p>`:''}
  <h3>Suggested revision</h3><p>Missed cases appear here. After a correct retry, review them again after 1, 3 and then 7 days.</p>${list(review,true)||'<p>Cases you find challenging will appear here.</p>'}
  <h3>Saved cases</h3>${list(saved)||'<p>Use Save case while studying to return here.</p>'}
  <h3>First attempts by topic</h3>${Array.from(topics,([topic,n])=>`<p>${esc(topic)} · ${n.right} of ${n.total} correct</p>`).join('')||'<p>Answer a question to start tracking progress.</p>'}
@@ -959,6 +1003,7 @@ async function loadCloud(restore = false) {
   cloudLoading=true;
   try {
     await loadCloudData();
+    queueStudySync();
     const requested=takeAuthReturn(),target=state.pendingClassroomJoined||state.pendingClassroomError?{view:'classrooms'}:requested;
     if(state.joinedCode){
       const destination=new URL(location.href);

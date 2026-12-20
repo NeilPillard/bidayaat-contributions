@@ -156,3 +156,7 @@ html[data-theme=dark] .investment-blue{--investment-color:#84afff}
  .workspace .quiz-material summary{min-height:44px;align-content:center}
  .workspace .live-choice{overflow-wrap:anywhere;min-height:48px;line-height:1.45}
 }
+.live-data-exhibit .paste-rows{margin-block:12px}
+.live-data-exhibit .paste-rows summary{cursor:pointer;min-height:44px;align-content:center;font-weight:600}
+.live-data-exhibit .paste-rows textarea{width:100%;padding:12px;min-height:90px;background:var(--surface);color:var(--ink);border:1px solid var(--field-line);border-radius:var(--radius-control);font:inherit}
+.live-data-exhibit .paste-rows [role=alert]{color:var(--coral);overflow-wrap:anywhere}
