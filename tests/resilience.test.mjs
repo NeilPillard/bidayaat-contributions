@@ -1,10 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {mkdtemp,rm,copyFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {withClassroomStore} from '../lib/classrooms-store.mjs';
 import {watchRoom,notifyRoom,connectedStudents} from '../lib/room-events.mjs';
-import {report,track} from '../public/metrics.js';
+import {report,track,budgetStatus} from '../public/metrics.js';
 test('a failed write in a batch cannot change adjacent snapshots or persist',async()=>{
  const dir=await mkdtemp(tmpdir()+'/batch-');
  try{
@@ -46,4 +46,26 @@ test('room presence ignores hosts and duplicate tabs and removes disconnected st
  assert.equal(connectedStudents('presence'),1);
  controller.abort();
  assert.equal(connectedStudents('presence'),0);
+});
+
+test('diagnostics distinguish absent samples, threshold equality and small layout shifts',()=>{
+ track('CLS',0.0498);
+ const results=budgetStatus({...report(),route:{p95:200},interaction:{p95:149}});
+ assert.equal(results.CLS,'within target');
+ assert.equal(results.route,'over target');
+ assert.equal(results.interaction,'within target');
+ assert.equal(results.LCP,'unmeasured');
+});
+
+test('a drained local classroom snapshot restores results and holdings to a clean store',async()=>{
+ const dir=await mkdtemp(tmpdir()+'/restore-');
+ const room={id:'test',results:[{score:815}],holdings:{DEMO:3}};
+ try{
+  await withClassroomStore(dir+'/live',db=>db.rooms.push(room));
+  await copyFile(dir+'/live',dir+'/backup');
+  await withClassroomStore(dir+'/live',db=>db.rooms.splice(0));
+  await copyFile(dir+'/backup',dir+'/restored');
+  assert.deepEqual(await withClassroomStore(dir+'/restored',db=>db.rooms),[room]);
+  assert.deepEqual(await withClassroomStore(dir+'/live',db=>db.rooms),[]);
+ }finally{await rm(dir,{recursive:true,force:true});}
 });

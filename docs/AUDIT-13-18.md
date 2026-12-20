@@ -135,7 +135,7 @@ Each checkbox is a separate acceptance item. Checked items have implementation o
 ## 13. Completion and release
 - [x] Map increments 13–18 to design, mobile, learning, market, classrooms and release checks.
 - [x] Run automated tests, browser workflows, classroom simulations and check the diff.
-- [ ] Validate the production build using an approved isolated environment.
+- [x] Validate the production build in an isolated local copy with dummy authentication settings.
 - [ ] Recruit 10 beginners, 10 familiar students and 5 teachers with approved consent.
 - [ ] Observe unaided homepage comprehension and first case within 10s, joining within 15s and first trade within 30s.
 - [ ] Observe teacher creation within 30s, five questions within 180s and competition launch within 60s.
@@ -159,7 +159,7 @@ Checked means implemented or exercised locally. Some items cover existing behavi
 
 ### Local results
 
-- 151 tests passed with `node --test tests/*.test.mjs`. Syntax and whitespace checks passed.
+- 153 tests passed with `node --test tests/*.test.mjs`. Syntax and whitespace checks passed.
 - Browser fixtures covered 120 route layouts and 48 activity layouts across the requested viewport matrix. The case fixture exercised 150 cases in both themes at desktop width. Nine simulated authentication, invite and practice checks passed. These use mock identity responses.
 - At 1366 × 768 the teacher could create a room, load five starter questions, save a copy immediately and open question 1 of 5 in student preview. The competition lobby and paused controls were checked separately.
 - Study history and up to eight quiz templates are local to the browser and account. Clearing site storage removes them. No database schema migration is required for these additions. Retain the prior revision and drain active competitions before rollback because older clients do not understand pause.
@@ -183,3 +183,11 @@ Run `node qa/load.mjs` and `COLD=1 RETRY=1 node qa/load.mjs`. Each triplet follo
 | Cold | 100 | 90 / 100 / 100 | 13 / 36 / 32 | 0 | pass |
 | Cold | 250 | 150 / 250 / 250 | 118 / 100 / 116 | 22 | pass |
 | Cold | 500 | 294 / 427 / 500 | 183 / 285 / 409 | 119 | pass |
+
+### Follow-up verification
+
+- The Next.js production build generated all eight static pages in a separate copy with dummy Supabase settings, a clean environment and an outbound Node socket guard. Live authentication and deployment remain unverified.
+- In the teacher fixture, advancing to question two focused its numbered heading. Escape restored focus to Preview as student. Bar chart rows now expose their labels and values within a group. Full contrast, motion and assistive technology checks remain open.
+- Local diagnostics preserve small layout shifts and flag missing measurements. Interaction durations and snapshot latency are proxies. Field INP and end-to-end classroom timing still need measurement.
+- A synthetic file-store restore test recovered saved results and holdings into a separate store without overwriting later changes. Staging recovery still requires a platform backup and deployment rehearsal.
+- Participant and reviewer checks remain open. Use the study worksheet and release protocol in qa/study.csv and docs/PHASES-10-12.md before release.

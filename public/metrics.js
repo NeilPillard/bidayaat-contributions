@@ -3,13 +3,23 @@ const values=new Map();
 export function track(name,value=1){
  if(!Number.isFinite(value))return;
  const samples=values.get(name)||[];
- samples.push(+value.toFixed(2));if(samples.length>200)samples.shift();
+ samples.push(+value.toFixed(5));if(samples.length>200)samples.shift();
  values.set(name,samples);
 }
 export function report(){
  return Object.fromEntries([...values].map(([key,samples])=>{
   const sorted=[...samples].sort((a,b)=>a-b);
   return [key,{count:samples.length,last:samples.at(-1),p95:sorted[Math.ceil(sorted.length*.95)-1],max:sorted.at(-1)}];
+ }));
+}
+// Local diagnostics only. Snapshot and interaction samples are proxies for
+// transport and input cost, not end-to-end classroom latency or field INP.
+export function budgetStatus(stats){
+ const limits={LCP:1800,CLS:0.05,interaction:150,route:200,buttonFrame:100,classSnapshot:500};
+ return Object.fromEntries(Object.entries(limits).map(([key,limit])=>{
+  const sample=stats[key];
+  const value=key==='CLS'||key==='LCP'?sample?.last:sample?.p95;
+  return [key,value==null?'unmeasured':value<limit?'within target':'over target'];
  }));
 }
 export function installMetrics(){
@@ -37,7 +47,10 @@ export function installMetrics(){
  let lastFrame=performance.now(),frames=0;
  function sample(now){frames++;if(now-lastFrame>=1000){
   if(!document.hidden)track('fps',1000*frames/(now-lastFrame));lastFrame=now;frames=0;
-  pre.textContent=JSON.stringify(report(),null,2);
+  if(panel.open){
+   const stats=report();
+   pre.textContent=JSON.stringify({localSamples:budgetStatus(stats),stats},null,2);
+  }
  }requestAnimationFrame(sample);}
  requestAnimationFrame(sample);
 }
