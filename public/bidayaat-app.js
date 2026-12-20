@@ -1,20 +1,26 @@
-import {syncLearningRewards,currentRewardRound,completionClaimId} from './learning-rewards.js';
-import {investmentIntroMarkup,investmentIntroFrame} from './investment-intro.js';
+import {studyLog} from './study-log.js';
+import {track,installMetrics} from './metrics.js';
+installMetrics();
+const marketRequest=async(...args)=>(await import('./market-client.js')).marketRequest(...args);
+let renderLevelPicker,renderLevelSelection,renderLevelSkills,completedAtLevel,renderLevelCompletion,
+ levelSyllabus,mountClassrooms,classroomRequest,renderStockLessonChart,renderCaseGraph,curriculumCases,
+ withCurriculum,renderCaseStudy,learning;
+function prepareLearning(){
+ return learning??=import('./learning-bundle.js').then(module=>{
+  ({renderLevelPicker,renderLevelSelection,renderLevelSkills,completedAtLevel,renderLevelCompletion,
+   levelSyllabus,mountClassrooms,classroomRequest,renderStockLessonChart,renderCaseGraph,curriculumCases,
+   withCurriculum,renderCaseStudy}=module);
+ }).catch(error=>{learning=null;throw error;});
+}
+
 import {joinPhone} from './country-codes.js';
 import {themeToggleMarkup} from './theme-toggle.js';
-import {renderLevelPicker,renderLevelSelection,renderLevelSkills,completedAtLevel,renderLevelCompletion} from './level-picker.js';
-import {levelSyllabus} from './syllabus.js';
 import {profileRequest,renderProfile,avatarMarkup,prepareProfilePhoto} from './profile.js';
-import {mountClassrooms,classroomRequest} from './classrooms.js';
 import {appLoadingMarkup} from './app-loading.js';
-import {renderStockLessonChart} from './stock-lesson-chart.js';
 import {learningLevels, clampLevel, difficultyFor, learningLevelLabel} from './learning-levels.js';
-import {renderCaseGraph} from './case-graph.js';
 
-import { curriculumCases, withCurriculum } from './curriculum.js';
-import { renderCaseStudy } from './case-study.js';
 import { investmentOutcomes, nextInvestmentOutcome } from './investment-outcomes.js';
-import { createLandingMarket, bindLandingMarket } from './landing-market.js';
+import { createLandingMarket, bindLandingMarket, challengeResult, bindResult } from './landing-market.js';
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
 import { marketSurprises, nextSurpriseRound } from './market-surprises.js';
 import { emailReturnDestination, requiresAccount, readRoute, routeURL } from './bidayaat-navigation.js';
@@ -44,7 +50,7 @@ const supabaseReady = import('https://esm.sh/@supabase/supabase-js@2').then(({cr
   console.warn('Supabase client unavailable; student and educator previews remain available.', error);
 });
 
-const state = {caseFeedback:'',investmentOutcome:0,investmentCompany:'',screen:'landing',authMode:'login',passwordSignIn:false,user:null,session:null,profile:null,membership:null,institution:null,role:null,canEditContent:false,cases:withCurriculum(seedCases),progress:[],learner:{},surprise:null,surpriseRound:[],selectedChoice:'',activeCase:null,authError:'',authNotice:'',demo:false,toastTimer:0,codes:[],roster:[],editorCase:null,editorOpen:false,adminDirectory:[],adminDirectoryError:'',adminInstitutions:[],adminInstitutionError:'',adminInstitutionNotice:'',signupInstitutions:[],signupInstitutionsLoaded:false,signupInstitutionsLoading:false,signupInstitutionsError:'',pendingClassroomCode:''};
+const state = {caseFeedback:'',investmentDay:null,investmentOutcome:0,investmentCompany:'',screen:'landing',authMode:'login',passwordSignIn:false,user:null,session:null,profile:null,membership:null,institution:null,role:null,canEditContent:false,cases:seedCases,progress:[],learner:{},surprise:null,surpriseRound:[],selectedChoice:'',activeCase:null,authError:'',authNotice:'',demo:false,toastTimer:0,codes:[],roster:[],editorCase:null,editorOpen:false,adminDirectory:[],adminDirectoryError:'',adminInstitutions:[],adminInstitutionError:'',adminInstitutionNotice:'',signupInstitutions:[],signupInstitutionsLoaded:false,signupInstitutionsLoading:false,signupInstitutionsError:'',pendingClassroomCode:''};
 let cloudLoading=false, cloudLoadedUserId='';
 let emailReturn = '';
 let emailCode = null;
@@ -54,35 +60,39 @@ function demoStore() { try { return JSON.parse(localStorage.getItem(STORAGE) || 
 function isAdminPath() { return location.pathname.replace(/\/+$/, '') === '/admin'; }
 function hasClassroomInvite(){const url=new URL(location.href);return url.searchParams.get('view')==='classrooms'&&Boolean(url.searchParams.get('classroom'));}
 const guidedSteps={
+  case:[
+   {targets:['.lesson-story','.case-intro','.case-head'],title:'Read the situation',body:'Identify the decision. Now open the supporting details.',task:'inspect',label:'Inspect evidence'},
+   {targets:['.lesson-facts dt','.lesson-facts','.data-point','.lesson-question'],title:'Check the evidence',body:'Compare the figures before answering. This is a rehearsal.',task:'choose',label:'Try the question'},
+   {targets:['.lesson-question','.case-prompt'],title:'Make a decision',body:'Choose an answer to see why. No progress or rewards will be recorded.',task:'answer'},
+   {targets:['.lesson-question','.case-prompt'],title:'Check your reasoning',body:'Correct decisions can earn 500 virtual QAR once per case per market round.'}
+  ],
+  investment:[
+    {targets:['.challenge-return'],title:'Your return',body:'Compare the final value with your original 100 QAR.'},
+    {targets:['.challenge-result figure'],title:'Follow the ten days',body:'Each point shows the value of your investment at the end of a simulated day.'}
+  ],
   landing:[
     {targets:['.investment-heading','.investment-budget'],title:'Start with 100 QAR',body:'Use this virtual budget to make your first investment decision.'},
-    {targets:['.investment-chart','.investment-chart-head','.investment-playback'],title:'Compare the share prices',body:'Compare both prices for the same day. Drag the timeline after the tour.'},
-    {targets:['.investment-news','.investment-news-item'],title:'Choose a company',body:'Read both headlines, then select the company you would invest in to see the outcome.'},
+    {targets:['.investment-chart','.investment-chart-head','.investment-playback'],title:'Compare the share prices',body:'Drag the timeline to set a starting day. The result uses the price ten days later.'},
+    {targets:['.investment-news','.investment-news-item'],title:'Choose a company',body:'Pick one company to see your ten-day result.',task:'invest'},
   ],
   path:[
-    {targets:['.learn-head'],title:'Your learning path',body:'Choose a level to see its case studies.'},
-    {targets:['.path-feature .btn','.path-feature','.path-library .panel-head'],title:'Start with a case',body:'Open the next case, read the situation, choose what you would do, then review the explanation. Your decisions are for learning, not grades.'},
-    {targets:['.path-library .panel-head','.path-library'],title:'Browse the cases',body:'The case list is grouped into modules. Open a module to see its lessons and your completion progress.'},
-    {targets:['.path-progress'],title:'Track your progress',body:'This shows how many cases you have completed in this level. You can change your starting level at any time.'},
+    {targets:['.learn-head'],title:'Your learning path',body:'Open a case and try a decision. Your answer here won’t affect your progress.',task:'case',label:'Open case'}
   ],
   market:[
-    {targets:['.market-pulse','.market-snapshot-tile'],title:'Read the market snapshot',body:'The index starts at 100. It rises or falls as company prices change.'},
-    {targets:['.market-watch .market-search'],title:'Choose a company',body:'Search by name or symbol, then select a company from the list to see its details.'},
-    {targets:['.market-chart-controls'],title:'Explore the chart',body:'Switch between candles and a line, change the time window, or pause the chart to inspect a move.'},
-    {targets:['.market-order','.market-order-fields','.market-order-tabs'],title:'Place a practice order',body:'Enter whole shares and check the estimated cost or proceeds before placing a virtual order.'},
-    {targets:['.market-account','.market-cash-card'],title:'Keep track of your portfolio',body:'Available cash, total value, and profit or loss update as your simulated holdings change. Your balance has no real-world cash value.'},
+    {targets:['.market-account','.market-cash-card'],title:'Virtual money',body:'Available cash is what you can spend. Portfolio value includes the shares you own.',label:'Find a company',task:'list'},
+    {targets:['.market-watch-row'],title:'Choose a company',body:'Select a stock to open its chart. This walkthrough won’t place an order.',task:'company'},
+    {targets:['.market-chart-inspection','.market-price-chart','.market-chart-controls'],title:'Read the price',body:'The line connects closing prices. Compare its beginning with the latest point.',task:'line',label:'Show line chart'},
+    {targets:['.trade-dock','.market-order-tabs','.market-order'],title:'Try a purchase',body:'Example only · Buy one share at 100 QAR from a 1,000 QAR balance.',task:'buy',label:'Simulate purchase'},
+    {targets:['.market-portfolio','.desk-tabs','.market-account'],title:'Inspect your holdings',body:'The example leaves 900 QAR and one share worth 100 QAR. Your real practice portfolio is unchanged.'}
   ],
   classrooms:[
-    {targets:['.live-heading'],title:'Learn together',body:'Classrooms let teachers host live quizzes and give students a place to join and play.'},
-    {targets:['.live-create-form[data-form="create"] h2','.live-desktop-note'],title:'Create a classroom',body:'Teachers can create a room on a laptop, then share its join code or link with students.'},
-    {targets:['.live-create-form[data-form="join"]','.live-join-form','#join-code-account','#join-code','.live-join-form button[type="submit"]'],title:'Join with a code',body:'Use a code or invite link to join. For a market competition, sign in with your student email.'},
-    {targets:['.live-existing-rooms .live-section-head','.live-lobby-main .live-section-head'],title:'Open a classroom',body:'Your rooms appear here. Open one to see who has joined, share its link, and prepare the quiz.'},
-    {targets:['.live-setup-modes'],title:'Set up an activity',body:'Choose a live quiz or a Bidayaat Market competition. Quizzes can use existing questions or your own; market competitions let you set the market direction, interest rate, starting balance, and duration.'},
-    {targets:['.live-leaderboard .live-section-head','.live-market-stats','.live-game-top'],title:'Play and follow the scores',body:'Quiz scores reward faster correct answers. In a market competition, students trade with virtual QAR and compare portfolio values on the live leaderboard.'},
+    {targets:['.live-heading'],title:'Join a classroom',body:'A quiz link fills the code for you. Guests only need a name. Try BD1234 here.',task:'join'},
+    {targets:['.live-create-form[data-form="join"]','.live-join-form','.live-heading'],title:'Choose an activity',body:'Quizzes reward accurate, quick answers. Market rankings use virtual portfolio value. Which requires a verified account?',task:'activity'},
+    {targets:['.live-create-form[data-form="create"] h2','.live-setup-modes','.live-heading'],hostOnly:true,task:'host',title:'Host a session',body:'Teachers use a laptop to choose an activity, name the class, share its QR code and start once students are ready.'}
   ],
 };
 let guidedTour=null,guidedTourWait=0;
-const tourNames={landing:'Home',path:'Practice',market:'Bidayaat Market',classrooms:'Classrooms'};
+const tourNames={case:"Practice",investment:"First investment",landing:'Home',path:'Practice',market:'Bidayaat Market',classrooms:'Classrooms'};
 function tourAreaForScreen(screen){return Object.hasOwn(guidedSteps,screen)?screen:'';}
 function tourSeen(area){try{return localStorage.getItem(TOUR_SEEN+area)==='1';}catch{return false;}}
 function tourTop(){
@@ -99,7 +109,7 @@ function clearGuidedTour(markSeen=false){
  if(!guidedTour)return;
  const {area,layer,onKey,trigger,frame}=guidedTour;
  if(frame)cancelAnimationFrame(frame);
- guidedTour.observer?.disconnect();
+ guidedTour.observer?.disconnect();guidedTour.guard?.disconnect();
  if(markSeen){try{localStorage.setItem(TOUR_SEEN+area,'1');}catch{}}
  document.body.classList.remove('guided-tour-open');app.inert=false;
  const footer=document.querySelector('.site-footer');if(footer)footer.inert=false;
@@ -175,9 +185,62 @@ function resizeTour(){
 function showGuidedStep(){
  if(!guidedTour)return;
  const {steps,layer}=guidedTour;
- const step=steps[guidedTour.index],target=step?.target;
- if(!target?.isConnected){clearGuidedTour(true);return;}
+ const step=steps[guidedTour.index],target=step&&findTourTarget(step);
+ if(!target?.isConnected||!target.offsetWidth){if(guidedTour.index<steps.length-1){guidedTour.index++;return showGuidedStep();}clearGuidedTour(true);return;}
  guidedTour.target=target;
+ const actions=layer.querySelector('.guided-tour-actions'),next=layer.querySelector('[data-tour="next"]');
+ next.hidden=!!step.task;
+ layer.querySelector('.guided-task')?.remove();
+ const task=document.createElement('div');task.className='guided-task';
+ actions.before(task);
+ const offer=(label,fn)=>{
+  const button=document.createElement('button');button.textContent=label;button.onclick=fn;task.append(button);
+ };
+ const advance=()=>moveGuidedTour(1,true);
+ const marketNav=view=>document.querySelector('.desk-tabs [data-view="'+view+'"]')?.click();
+ if(step.task==='invest'){
+  for(const option of app.querySelectorAll('[data-investment-company]')){
+   offer(option.getAttribute('aria-label'),()=>{clearGuidedTour(true);option.click();});
+  }
+ }
+ if(step.task==='host'){
+  offer('Create a sample quiz',()=>{
+   task.replaceChildren();
+   layer.querySelector('.guided-tour-copy').textContent='Demo lobby · Five starter questions, 30 seconds each. Your sample students have joined.';
+   offer('Launch demo',()=>{
+    task.replaceChildren();
+    layer.querySelector('.guided-tour-copy').textContent='Question 1 of 5 is open. In a real quiz, wait for answers, then choose Reveal. No classroom was created.';
+    next.hidden=false;next.focus();
+   });
+  });
+ }
+ if(step.task==='case')offer(step.label,()=>{
+  const slug=document.querySelector('[data-action="open-case"]')?.dataset.value;
+  if(!slug)return clearGuidedTour();
+  openCase(slug);guidedTour.area='case';guidedTour.screen='case';guidedTour.index=0;
+  guidedTour.steps=guidedSteps.case.map(x=>({...x,target:findTourTarget(x)}));showGuidedStep();
+ });
+ if(step.task==='inspect')offer(step.label,()=>{
+  for(const details of app.querySelectorAll('.lesson-story details,.case-reference,details:has(.lesson-facts)'))details.open=true;
+  advance();
+ });
+ if(step.task==='choose')offer(step.label,advance);
+ if(step.task==='answer')for(const choice of state.activeCase.content.choices)offer(choice.title,()=>{
+  steps[guidedTour.index+1].body=(choice.isCorrect?'Correct. ':'Try again in Practice. ')+(choice.explanation||'')+' '+guidedSteps.case.at(-1).body;
+  advance();
+ });
+ if(step.task==='list')offer(step.label,()=>{marketNav('market');advance();});
+ if(step.task==='company'){
+  for(const row of [...app.querySelectorAll('.market-watch-row:not([hidden])')].slice(0,3))offer(row.dataset.symbol,()=>{row.click();advance();});
+ }
+ if(step.task==='line')offer(step.label,()=>{app.querySelector('[data-mode="line"]')?.click();advance();});
+ if(step.task==='buy')offer(step.label,()=>{marketNav('portfolio');advance();});
+ if(step.task==='join'){
+  const field=document.createElement('input');field.placeholder='Example code';field.setAttribute('aria-label','Example class code');task.append(field);
+  offer('Try joining',()=>{if(field.value.trim().toUpperCase()==='BD1234')advance();else{field.setCustomValidity('Enter BD1234 for this example.');field.reportValidity();field.oninput=()=>field.setCustomValidity('');}});
+ }
+ if(step.task==='activity'){offer('Live quiz',()=>layer.querySelector('.guided-tour-copy').textContent='Guests can join quizzes by name. Try the other activity.');offer('Market competition',advance);}
+ if(!task.children.length)next.hidden=false;
  layer.querySelector('.guided-tour-count').textContent=`${String(guidedTour.index+1).padStart(2,'0')} / ${String(steps.length).padStart(2,'0')}`;
  layer.querySelector('.guided-tour-title').textContent=step.title;
  layer.querySelector('.guided-tour-copy').textContent=step.body;
@@ -186,15 +249,23 @@ function showGuidedStep(){
  layer.querySelector('[data-tour="next"]').textContent=guidedTour.index===steps.length-1?'Done':'Next';
  guidedTour.card.scrollTop=0;
  scrollGuidedTour();
- layer.querySelector('[data-tour="next"]').focus({preventScroll:true});
+ (task.firstElementChild||next).focus({preventScroll:true});
 }
-function moveGuidedTour(direction){
+function moveGuidedTour(direction,completed=false){
+ if(direction>0&&!completed&&guidedTour?.layer.querySelector('[data-tour=next]').hidden)return;
  if(!guidedTour)return;
+ if(direction<0&&guidedTour.area==='market'){
+  if(guidedTour.index===2)app.querySelector('.desk-tabs [data-view="market"]')?.click();
+  if(guidedTour.index===4)app.querySelector('.market-watch-row[aria-pressed="true"]')?.click();
+ }
  if(direction>0&&guidedTour.index===guidedTour.steps.length-1){clearGuidedTour(true);return;}
  guidedTour.index=Math.max(0,guidedTour.index+direction);showGuidedStep();
 }
 function startGuidedTour(area=state.screen,startIndex=0){
- const steps=guidedSteps[area]?.map(step=>({...step,target:findTourTarget(step)})).filter(step=>step.target);
+ if(app.querySelector('[data-immersive],dialog[open]'))return;
+ if(area==='market')app.querySelector('.desk-tabs [data-view="market"]')?.click();
+ const canHost=app.querySelector('[data-form="create"]')?.offsetHeight>0;
+ const steps=guidedSteps[area]?.filter(step=>!step.hostOnly||canHost).map(step=>({...step,target:findTourTarget(step)})).filter(step=>step.target||['market','case'].includes(area));
  if(!steps?.length)return;
  const trigger=document.activeElement;clearGuidedTour(false);
  const layer=document.createElement('div');layer.className='guided-tour-layer';
@@ -211,6 +282,10 @@ function startGuidedTour(area=state.screen,startIndex=0){
  window.addEventListener('scroll',alignSpotlight,{passive:true});
  window.addEventListener('resize',resizeTour);
  guidedTour={spacer,area,screen:state.screen,steps,index:Math.min(startIndex,steps.length-1),target:null,layer,card:layer.querySelector('.guided-tour-card'),focus:layer.querySelector('.guided-tour-focus'),onKey,trigger:trigger instanceof HTMLElement&&trigger!==document.body?trigger:null};
+ guidedTour.guard=new MutationObserver(()=>{
+  if(guidedTour&&(state.screen!==guidedTour.screen||app.querySelector('[data-immersive]')||!guidedTour.target?.isConnected))clearGuidedTour();
+ });
+ guidedTour.guard.observe(app,{childList:true,subtree:true});
  showGuidedStep();
  if(guidedTour && typeof ResizeObserver!=='undefined'){
   const tour=guidedTour;
@@ -223,7 +298,7 @@ function startGuidedTour(area=state.screen,startIndex=0){
   tour.observer.observe(tour.card);
  }
 }
-function queueGuidedTour(screen,force=false){clearTimeout(guidedTourWait);if(guidedTour||!force||!guidedSteps[screen])return;guidedTourWait=setTimeout(()=>startGuidedTour(screen),180);}
+function queueGuidedTour(screen,force=false){clearTimeout(guidedTourWait);if(guidedTour||!force||!guidedSteps[screen])return;startGuidedTour(screen);}
 function saveDemo() {
   if (!state.demo) return;
   const learnerName = state.role === 'student' ? state.profile.display_name : demoStore()?.learnerName;
@@ -243,9 +318,19 @@ function header() {
   const admin=isAdminPath()||state.role==='content_admin';
   const links=admin?'':[ ['path','Practice'],['market-surprises','Bidayaat Market'],['classrooms','Classrooms']].map(([action,label])=>`<button class="nav-link" data-action="${action}" ${active===(action==='market-surprises'?'market':action)?'aria-current="page"':''}><span>${label}</span></button>`).join('');
   const tourArea=tourAreaForScreen(state.screen);
-  const phoneMore=`<details class="phone-more"><summary>More</summary><nav aria-label="More information">${signed?'<button type="button" data-action="signout">Sign out</button>':''}${!signed?'<button type="button" data-action="educator-preview">Educator preview</button>':''}<a href="/about/">About</a><a href="/terms/">Terms</a><a href="/privacy/">Privacy</a></nav></details>`;
-  return `<header class="topbar ${state.screen==='landing'?'landing-nav':'workspace-nav'}">${brand()}<nav class="topnav" aria-label="Main navigation">${links}</nav><div class="topbar-end">${tourArea?`<button class="btn btn-small btn-quiet" data-action="start-tour" data-value="${tourArea}" aria-label="Take a tour of ${tourArea==='landing'?'Home':tourArea==='path'?'Practice':tourArea==='market'?'Bidayaat Market':'Classrooms'}">Tour this section</button>`:''}${themeToggleMarkup}${signed?`${admin?`<span class="user-chip">${avatarMarkup(accountProfile||state.profile,'user-dot')}<span>${esc(name)}</span></span>`:`<button type="button" class="user-chip profile-trigger" data-action="profile" aria-label="Edit profile for ${esc(name)}" ${active==='profile'?'aria-current="page"':''}>${avatarMarkup(accountProfile||state.profile,'user-dot')}<span>${esc(name)}</span></button>`}<button class="btn btn-small btn-quiet" data-action="signout">Sign out</button>`:'<button class="btn btn-small btn-quiet" data-action="login">Sign in</button><button class="btn btn-small btn-primary" data-action="demo-student" aria-label="Explore the demo"><span class="nav-demo-full">Explore the demo</span><span class="nav-demo-short" aria-hidden="true">Explore</span></button>'}${phoneMore}</div></header>`;
+  const account=`<details class="account-menu"><summary aria-label="${signed?'Account and appearance':'Settings and information'}">${signed?avatarMarkup(accountProfile||state.profile,'user-dot'):'More'}</summary>
+    <nav aria-label="Account and settings">${signed?`${admin?'':`<button data-action="profile">${esc(name)} · Profile</button>`}<button data-action="signout">Sign out</button>`:''}
+    <button data-use-system>Use device theme</button><a href="/about/">About</a><a href="/terms/">Terms</a><a href="/privacy/">Privacy</a></nav></details>`;
+  return `<header class="topbar site-shell ${state.screen==='landing'?'landing-nav':'workspace-nav'}">${brand()}<nav class="topnav" aria-label="Main navigation">${links}</nav><div class="topbar-end">${tourArea?`<button class="shell-action" aria-label="Tour" data-action="start-tour" data-value="${tourArea}">Tour</button>`:''}${themeToggleMarkup}${!signed&&state.screen!=='auth'?'<button class="shell-action" data-action="login">Sign in</button>':''}${account}</div></header>`;
 }
+document.addEventListener('click',e=>{
+ const menu=document.querySelector('.account-menu[open]');
+ if(menu&&!menu.querySelector('summary').contains(e.target))menu.open=false;
+});
+document.addEventListener('keydown',e=>{
+ const menu=document.querySelector('.account-menu[open]');
+ if(menu&&e.key==='Escape'){menu.open=false;menu.querySelector('summary').focus();}
+});
 function shell(content, className='page-wrap') { app.innerHTML = `${header()}<main class="workspace ${className}">${content}</main>`; }
 function profileView(){
  if(profileLoadError)return shell(`<section class="container profile-page"><div class="panel profile-card"><h1>Your profile</h1><p role="alert">${esc(profileLoadError)}</p><button class="btn btn-primary" data-action="reload-profile">Try again</button><button class="btn btn-quiet" data-action="path">Back to learning</button></div></section>`);
@@ -266,7 +351,7 @@ async function saveAccountProfile(form){
  finally{if(button.isConnected){button.disabled=false;button.textContent='Save changes';}}
 }
 let disposeLandingMarket = () => {};
-let disposeInvestmentIntro = () => {};
+
 let replayingCase=false,caseRunId='',caseSaving=false;
 let disposeMarket = () => {};
 let disposeClassrooms = () => {};
@@ -278,7 +363,7 @@ function savePractice(){localStorage.setItem(practiceKey(),JSON.stringify({learn
 function ensurePractice(){
  if(state.session)return;
  state.demo=false;state.user=null;state.role='student';state.profile={display_name:'Guest'};state.canEditContent=false;
- const saved=savedPractice();state.learner=saved?.learner||{familiarity:1,level:'beginner'};state.progress=saved?.progress||[];state.cases=withCurriculum([]);
+ const saved=savedPractice();state.learner=saved?.learner||{familiarity:1,level:'beginner'};state.progress=saved?.progress||[];state.cases=withCurriculum?.([])||seedCases;
 }
 function getClassroomToken(){return state.session?.access_token;}
 async function openClassroomCase(item,context){
@@ -294,40 +379,19 @@ function landing() {
       <div class="container">
         <section class="market-preview" aria-labelledby="market-preview-title">
           <div class="investment-heading">
-            <h1 id="market-preview-title">Which company would you invest in?</h1><aside class="investment-budget" aria-label="You have 100 QAR"><svg class="budget-wallet-icon" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M7 8.5 23 5v5M6 10h20v16H6a2 2 0 0 1-2-2V12a2 2 0 0 1 2-2Z"/><path d="M22 15h6v7h-6a3.5 3.5 0 0 1 0-7Z"/><circle cx="23" cy="18.5" r=".8" fill="currentColor" stroke="none"/></svg><span>You have</span><strong>100 <span>QAR</span></strong></aside>
+            <h1 id="market-preview-title">Where would you invest?</h1><aside class="investment-budget" aria-label="Virtual budget"><span>Virtual budget</span><strong>100 QAR</strong></aside>
           </div>
+          <p class="challenge-guide">Invest your virtual 100 QAR for 10 days. Drag the chart to choose a start date. <span class="simulation-note">Simulation only · No real money.</span></p>
           ${createLandingMarket()}
         </section>
       </div>
     </section>
   </main>`;
-  disposeLandingMarket = bindLandingMarket(app, company => {
-    state.investmentCompany = company;
-    state.investmentOutcome = drawInvestmentOutcome(company);
-    startInvestmentIntro(company);
+  disposeLandingMarket = bindLandingMarket(app, (company,day) => {
+    state.investmentCompany=company;
+    state.investmentDay=day;
+    show('investment');
   });
-}
-function startInvestmentIntro(company){
-  disposeInvestmentIntro();disposeLandingMarket();disposeLandingMarket=()=>{};
-  const main=$('main');main.innerHTML=investmentIntroMarkup(company);
-  const heading=main.querySelector('h1');heading.tabIndex=-1;heading.focus({preventScroll:true});
-  const line=main.querySelector('.intro-chart-line'),dot=main.querySelector('[data-intro-dot]'),bar=main.querySelector('.investment-processing-progress span'),length=line.getTotalLength();
-  const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  line.style.animation='none';line.style.strokeDasharray=length;line.style.strokeDashoffset=reduceMotion?0:length;
-  bar.style.animation='none';
-  if(reduceMotion){show('investment');return;}
-  let frame,start,stopped=false,lastStage='';
-  disposeInvestmentIntro=()=>{stopped=true;cancelAnimationFrame(frame);};
-  function animate(time){
-    if(stopped)return;if(start===undefined)start=time;
-    const step=investmentIntroFrame(time-start,company);
-    $('[data-intro-amount]').textContent=step.amount;
-    if(!reduceMotion){line.style.strokeDashoffset=length*(1-step.progress);const point=line.getPointAtLength(length*step.progress);dot.setAttribute('cx',point.x);dot.setAttribute('cy',point.y);bar.style.transform=`scaleX(${step.progress})`;}else dot.style.display='none';
-    if(step.stage!==lastStage){$('[data-intro-stage]').textContent=step.stage;$('[data-intro-detail]').textContent=step.detail;lastStage=step.stage;}
-    if(step.done){show('investment');return;}
-    frame=requestAnimationFrame(animate);
-  }
-  frame=requestAnimationFrame(animate);
 }
 const investmentRounds = {a: [], b: []};
 function drawInvestmentOutcome(company) {
@@ -343,6 +407,12 @@ function drawInvestmentOutcome(company) {
   return next.index;
 }
 function investmentView() {
+  if(state.investmentDay){
+    shell(challengeResult(state.investmentCompany,state.investmentDay));
+    disposeLandingMarket=bindResult(app.querySelector('.challenge-result'));
+    return;
+  }
+  // Preserve the result of old bookmarked challenge links.
   const explanation = investmentOutcomes[state.investmentCompany][state.investmentOutcome];
   const [story, punchline] = explanation.split('Your 100 riyals');
   shell(`<section class="level-shell investment-result-shell"><div class="container"><div class="level-box investment-result">
@@ -356,11 +426,11 @@ function authView() {
   const emailOnly = !state.passwordSignIn;
   const message = emailOnly ? 'We’ll email you a one-time code.'
     : 'Sign in with the email and password for your account.';
-  const submitLabel = emailOnly ? 'Email me a code' : 'Sign in';
+  const submitLabel = emailOnly ? 'Continue' : 'Sign in';
   const passwordField = emailOnly ? '' : `<div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" minlength="8" required placeholder="At least 8 characters"></div>`;
   const options = emailOnly ? '<button type="button" data-action="login-method" data-value="password">Use a password instead</button>'
     : '<button type="button" data-action="login-method" data-value="email">Use an email code instead</button>';
-  shell(`<div class="auth-shell"><aside class="auth-side"><div><div class="eyebrow">Learn by deciding</div><h1>Practice first.<br>Understand why.</h1><p>Sign in to save practice progress, trade in Bidayaat Market, create classrooms, and use your account features. Students can join a classroom invitation without an account.</p></div><div class="fine">For schools and universities</div></aside><section class="auth-panel" aria-labelledby="auth-title"><div class="form-card"><h2 id="auth-title">Welcome back</h2><p>${message}</p>${state.authError ? `<div class="form-error" role="alert">${esc(state.authError)}</div>` : ''}${state.authNotice ? `<div class="form-success" role="status">${esc(state.authNotice)}</div>` : ''}<form data-form="auth"><div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="email" required placeholder="you@example.com"></div>${passwordField}<details class="optional-code" ${state.pendingClassroomCode||!matchMedia('(max-width:760px)').matches?'open':''}><summary>Have a classroom code?</summary><div class="field"><label for="login-classroom-code">Classroom code (optional)</label><input id="login-classroom-code" name="classroom_code" maxlength="32" value="${esc(state.pendingClassroomCode||'')}" placeholder="Code from your teacher"></div></details><p class="form-error hidden" role="alert" data-code-error></p><button class="btn btn-primary btn-block" type="submit">${submitLabel}</button></form><div class="form-note auth-method">${options}</div><div class="form-note preview-links"><button type="button" data-action="create-account">Create account</button><button type="button" data-action="educator-preview">View educator preview</button></div></div></section></div>`);
+  shell(`<div class="auth-shell"><section class="auth-panel" aria-labelledby="auth-title"><div class="form-card"><h2 id="auth-title">Welcome back</h2><p>${message}</p>${state.authError ? `<div class="form-error" role="alert">${esc(state.authError)}</div>` : ''}${state.authNotice ? `<div class="form-success" role="status">${esc(state.authNotice)}</div>` : ''}<form data-form="auth"><div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="email" required placeholder="you@example.com"></div>${passwordField}${state.pendingClassroomCode?'<p>After signing in, you’ll return to your classroom.</p>':''}<p class="form-error hidden" role="alert" data-code-error></p><button class="btn btn-primary btn-block" type="submit">${submitLabel}</button></form><div class="form-note auth-method">${options}</div><div class="form-note preview-links"><button type="button" data-action="create-account">Create account</button></div></div></section></div>`);
 }
 function refreshAuth(control) {
   const fields = ['#email', '#password', '#admin-email', '#login-classroom-code'];
@@ -432,49 +502,62 @@ async function ensureSignupInstitutions(){
  }catch(error){state.signupInstitutionsError=error.message||'Institution choices could not load.';}
  finally{
   state.signupInstitutionsLoading=false;
-  if(state.screen==='demo-signup'){
-   const name=$('#demo-signup-name')?.value,email=$('#demo-signup-email')?.value;
-   const focused=document.activeElement?.id;
-   paintScreen({focus:false});
-   if(name)$('#demo-signup-name').value=name;
-   if(email)$('#demo-signup-email').value=email;
-   if(focused==='demo-signup-name'||focused==='demo-signup-email')document.getElementById(focused)?.focus({preventScroll:true});
-  }
+  if(state.screen==='finish-signup')finishSignupView();
  }
 }
-function demoSignupView() {
-  const institutionOptions=state.signupInstitutions.map(item=>`<option value="${esc(item.id)}">${esc(item.name)}</option>`).join('');
-  const institutionsError=state.signupInstitutionsError?`<small class="field-error" role="alert">${esc(state.signupInstitutionsError)} <button type="button" class="btn btn-quiet btn-small" data-action="retry-institution-list">Try again</button></small>`:'';
-  shell(`<section class="level-shell"><div class="container"><div class="signup-stage">
-    <header class="signup-path-heading"><div><p>Your learning path</p><h1>${esc(learningLevelLabel(state.learner.familiarity))}</h1></div><button class="btn btn-outline btn-small signup-change-level" data-action="change-level">Change starting point</button></header>
+function finishSignupView(){
+ const choices=state.signupInstitutions.map(item=>`<option value="${esc(item.id)}">${esc(item.name)}</option>`).join('');
+ shell(`<section class="auth-shell"><div class="auth-panel"><p class="eyebrow">3 of 3 · Learning preferences</p><h1>Where should we start?</h1>
+ <form data-form="preferences">
+ <div class="field"><label for="signup-institution">School or institution</label>
+ <select id="signup-institution" name="institution" required><option value="">Choose your institution</option>${choices}<option value="independent">I’m learning independently</option></select></div>
+ ${state.signupInstitutionsError?'<button type="button" class="btn" data-action="retry-institution-list">Reload institution list</button>':''}
+ <div class="field"><label for="start-level">Starting experience</label><select name="level" id="start-level">${learningLevels.map(l=>`<option value="${l.number}" ${l.number===clampLevel(sessionStorage.getItem(LEVEL_INTENT)||state.learner?.familiarity||1)?'selected':''}>${l.number} · ${esc(l.title)}</option>`).join('')}</select></div>
+ <p role="alert" class="form-error"></p><button class="btn btn-primary" ${state.signupInstitutionsLoading?'disabled':''}>Continue</button></form></div></section>`);
+}
+async function savePreferences(form){
+ const button=form.querySelector('.btn-primary');
+ if(button.disabled)return;
+ button.disabled=true;
+ const fields=new FormData(form),institution=fields.get('institution'),familiarity=clampLevel(fields.get('level'));
+ try{
+  const id=state.session.user.id;
+  const saved=await supabase.from('bidayaat_learner_state').upsert({user_id:id,familiarity,level:levelFor(familiarity)},{onConflict:'user_id'});
+  if(saved.error)throw saved.error;
+  const result=await supabase.auth.updateUser({data:{bidayaat_signup_institution_id:institution==='independent'?null:institution,bidayaat_setup_pending:false}});
+  if(result.error)throw result.error;
+  sessionStorage.setItem(LEVEL_INTENT,String(familiarity));
+  sessionStorage.removeItem('setup-for');
+  state.session.user=result.data.user;
+  cloudLoadedUserId='';
+  await loadCloud();
+ }catch(e){form.querySelector('[role=alert]').textContent=e.message||'Could not save preferences. Try again.';}
+ finally{button.disabled=false;}
+}
+function demoSignupView(){
+ shell(`<section class="level-shell"><div class="container"><div class="signup-stage">
     <div class="level-box form-stage signup-card">
-    <h2>Sign up for Bidayaat</h2><p class="signup-help">Verify your email after setting a password.</p>
+    <h1>Create account</h1>
     <form class="demo-name-form" data-form="demo-signup" data-stage="profile">
-      <p class="mobile-only step-label">1 of 3 · Your profile</p>
+      <p class="step-label">1 of 3 · Your profile</p>
       <div class="field"><label for="demo-signup-name">Your name</label>
-        <input id="demo-signup-name" name="name" autocomplete="name" maxlength="100" required value="${esc(state.profile?.display_name==='Guest'?'':state.profile?.display_name||'')}">
+        <input id="demo-signup-name" name="name" autocomplete="name" maxlength="100" required>
       </div>
       <div class="field"><label for="demo-signup-email">Email address</label>
         <input id="demo-signup-email" name="email" type="email" autocomplete="email" required>
       </div>
-      <div class="field"><label for="signup-institution">School or institution</label>
-        <select id="signup-institution" name="signup_institution_id" required ${state.signupInstitutionsLoading||state.signupInstitutionsError?'disabled':''}>
-          <option value="">${state.signupInstitutionsLoading?'Loading institutions…':'Choose your institution'}</option>
-          ${institutionOptions}<option value="independent">I’m learning independently</option>
-        </select><small>For your profile only.</small>${institutionsError}
-      </div>
-      <button type="button" class="mobile-only btn btn-primary" data-stage-next>Continue</button>
-      <p class="mobile-only step-label">2 of 3 · Password</p>
-      <button type="button" class="mobile-only btn btn-quiet" data-stage-back>← Edit profile</button>
+      <button type="button" class="btn btn-primary" data-stage-next>Continue</button>
+      <p class="step-label">2 of 3 · Password</p>
+      <button type="button" class="btn btn-quiet" data-stage-back>← Edit profile</button>
       <div class="field"><label for="signup-password">Create password</label>
         <input id="signup-password" name="password" type="password" autocomplete="new-password" minlength="8" required placeholder="At least 8 characters">
       </div>
       <div class="field"><label for="signup-password-confirm">Confirm password</label>
         <input id="signup-password-confirm" name="password_confirm" type="password" autocomplete="new-password" minlength="8" required placeholder="Enter your password again">
       </div>
-      <details class="optional-code" ${state.pendingClassroomCode||!matchMedia('(max-width:760px)').matches?'open':''}><summary>Have a classroom code?</summary><div class="field"><label for="signup-classroom-code">Classroom code (optional)</label><input id="signup-classroom-code" name="classroom_code" maxlength="32" value="${esc(state.pendingClassroomCode||'')}" placeholder="Code from your teacher"></div></details><p class="form-error hidden" role="alert" data-code-error></p>
-      <button class="btn btn-primary btn-block" type="submit" ${state.signupInstitutionsLoading||state.signupInstitutionsError?'disabled':''}>Send verification code</button>
-    </form><div class="form-note"><button data-action="login">Already have an account? Sign in</button><button class="signup-change-desktop" data-action="change-level">Change starting point</button></div>
+      <p class="form-error hidden" role="alert" data-code-error></p>
+      <button class="btn btn-primary btn-block" type="submit" >Send verification code</button>
+    </form><div class="form-note"><button data-action="login">Already have an account? Sign in</button></div>
   </div></div></div></section>`);
 }
 
@@ -484,6 +567,65 @@ function selectedLearningLevel() { return clampLevel(state.learner.familiarity ?
 function learnerCases(level = selectedLearningLevel()) { return state.cases.filter(c=>!c.classroom && c.is_published && (c.learningLevel ? c.learningLevel===Number(level) : c.difficulty===difficultyFor(level))).sort((a,b)=>a.order_index-b.order_index); }
 function progressFor(slug) { return state.progress.find(p=>p.case_slug===slug || p.case_id===slug); }
 function nextCase() { const cases=learnerCases(); return cases.find(c=>!progressFor(c.slug)?.is_completed) || cases[0]; }
+let studyTimer,studyGeneration=0,studyStatus='Saved on this device';
+function queueStudySync(){
+ const id=state.session?.user?.id;
+ if(!id||state.demo)return;
+ const generation=++studyGeneration;
+ clearTimeout(studyTimer);
+ const current=()=>generation===studyGeneration&&id===state.session?.user?.id&&state.user?.id===id;
+ function status(message){
+  studyStatus=message;
+  const label=document.querySelector('[data-study-status]');
+  if(label)label.textContent=message;
+ }
+ status('Syncing study log…');
+ studyTimer=setTimeout(async()=>{
+  if(!current())return;
+  try{
+   const log=notebook();
+   const res=await fetch('/api/study/',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+getClassroomToken()},body:JSON.stringify(log.snapshot()),signal:AbortSignal.timeout(10000)});
+   if(!res.ok)throw Error();
+   const {entries}=await res.json();
+   if(!current()||!entries)throw Error();
+   log.reconcile(entries);
+   status('Study log synced');
+   const prev=document.querySelector('details.study-log');
+   if(prev){
+    const template=document.createElement('template');
+    template.innerHTML=studySummary();
+    const updated=template.content.firstElementChild;
+    if(prev.innerHTML!==updated.innerHTML&&!prev.contains(document.activeElement)){
+     updated.open=prev.open;prev.replaceWith(updated);
+    }
+   }
+   const save=document.querySelector('[data-action="save-study"]');
+   if(save&&state.activeCase){
+    const saved=log.saved(state.activeCase.slug);
+    save.setAttribute('aria-pressed',String(saved));save.textContent=saved?'Saved · Remove':'Save case';
+   }
+  }catch{if(current())status('Saved on this device · sync pending');}
+ },350);
+}
+window.addEventListener('online',queueStudySync);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state.screen==='path')queueStudySync();});
+function notebook(){
+ let storage;
+ try{storage=localStorage;}catch{}
+ return studyLog(state.user?.id||state.session?.user?.id||'demo',storage,Date.now(),queueStudySync);
+}
+function studySummary(){
+ const {topics,week,review,saved,upcoming}=notebook().report(state.cases.filter(c=>!c.classroom&&c.is_published!==false));
+ const list=(items,reviewing=false)=>items.map(c=>`<button data-action="${reviewing?'review-case':'open-case'}"  data-value="${esc(c.slug)}">${esc(c.title)} →</button>`).join('');
+ return `<details class="study-log"><summary>My study log · ${review.length?review.length+' to review':saved.length+' saved'}</summary>
+ <p>${week} distinct cases attempted in the last 7 days.</p>
+ <p role="status" data-study-status>${studyStatus}</p>
+ ${upcoming.length?`<p>Next review · ${esc(upcoming[0].item.title)} on ${new Date(upcoming[0].due).toLocaleDateString()}</p>`:''}
+ <h3>Suggested revision</h3><p>Missed cases appear here. After a correct retry, review them again after 1, 3 and then 7 days.</p>${list(review,true)||'<p>Cases you find challenging will appear here.</p>'}
+ <h3>Saved cases</h3>${list(saved)||'<p>Use Save case while studying to return here.</p>'}
+ <h3>First attempts by topic</h3>${Array.from(topics,([topic,n])=>`<p>${esc(topic)} · ${n.right} of ${n.total} correct</p>`).join('')||'<p>Answer a question to start tracking progress.</p>'}
+ </details>`;
+}
 function pathView() {
   const cases = learnerCases();
   const done = cases.filter(item => progressFor(item.slug)?.is_completed).length;
@@ -493,7 +635,7 @@ function pathView() {
   const progress = cases.length ? Math.round(done / cases.length * 100) : 0;
   shell(`<section class="learn-shell"><div class="container">
     <div class="learn-head">
-      <div><div class="eyebrow">${esc(levelLabel(level))}</div><h1>Your learning path</h1>
+      <div><div class="eyebrow">${esc(levelLabel(level))}</div><h1>Your learning path</h1><p class="path-count">${done} of ${cases.length} complete<progress aria-label="Level progress" value="${progress}" max="100"></progress></p>
       </div>
       <button class="btn btn-primary" data-action="change-level">Change starting point</button>
     </div>
@@ -502,9 +644,9 @@ function pathView() {
         ${finished?renderLevelCompletion(level):current ? `<section class="path-feature">
           <div><p class="eyebrow">${finished ? 'Review a case' : 'Up next'} · Case study ${cases.indexOf(current) + 1}</p><h2>${esc(current.title)}</h2>
           <p>${esc(current.topic)} · ${esc(current.content.minutes || 5)} min</p></div>
-          <button class="btn btn-primary" data-action="open-case" data-value="${esc(current.slug)}">${finished ? 'Review case' : 'Start case'}</button>
+          <button class="btn btn-primary" data-action="open-case" data-value="${esc(current.slug)}">${finished ? 'Review case' : done?'Continue learning':'Start case'}</button>
         </section>` : ''}
-        <section class="panel path-library">
+        ${studySummary()}<section class="panel path-library">
           <div class="panel-head"><h2>Cases in this path</h2><span class="pill">${cases.length} ${cases.length === 1 ? 'case' : 'cases'}</span></div>
           <div class="content-list">${levelSyllabus(level).modules.map((module,moduleIndex)=>`<details class="path-module" ${module.cases.some(c=>c.slug===current?.slug)?'open':''}><summary><span><small>Module ${moduleIndex+1}</small><b>${esc(module.title)}</b></span><small>${module.cases.filter(c=>progressFor(c.slug)?.is_completed).length} / ${module.cases.length} completed</small></summary><details class="lesson-extra module-about" ${!matchMedia('(max-width:760px)').matches?'open':''}><summary>About this module</summary><p class="path-module-intro">${esc(module.description)}</p></details>${module.cases.map(base => {
             const item=cases.find(c=>c.slug===base.slug)||base,index=cases.findIndex(c=>c.slug===item.slug);
@@ -530,13 +672,14 @@ function chartPath(points,width=280,height=100,color='var(--leaf)') {
   return `<path d="${path}" fill="none" stroke="${color}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
 }
 function contentOf(item) { return item.content || {}; }
-function openCase(slug) {
+function openCase(slug,reviewing=false) {
   replayingCase=false;caseRunId=crypto.randomUUID();
   state.activeCase=state.cases.find(c=>c.slug===slug) || null;
   if(!state.activeCase){toast('That case is not available.');return}
   if(!state.activeCase.classroom)state.classroomContext=null;
   const record=state.activeCase.classroom?classroomRecord(state.activeCase):progressFor(slug);
-  state.selectedChoice=record?.selected_choice_id||record?.selectedChoice||'';
+  replayingCase=reviewing&&!state.activeCase.classroom&&!!record?.is_completed;
+  state.selectedChoice=replayingCase?'':record?.selected_choice_id||record?.selectedChoice||'';
   state.caseFeedback = '';
   show('case');
 }
@@ -544,7 +687,7 @@ function caseView() {
   const item=state.activeCase; if(!item){state.screen='path';return pathView()}
   if (item.content.kind === 'historical') {
     const record = item.classroom ? classroomRecord(item) : progressFor(item.slug);
-    return shell(renderCaseStudy({item, cases:item.classroom ? state.classroomContext.sequence : learnerCases(item.learningLevel || selectedLearningLevel()), completed:slug => item.classroom ? Boolean(classroomRecord(state.classroomContext.sequence.find(c=>c.slug===slug)||{})?.completed) : progressFor(slug)?.is_completed,
+    return shell(renderCaseStudy({item,saved:notebook().saved(item.slug), cases:item.classroom ? state.classroomContext.sequence : learnerCases(item.learningLevel || selectedLearningLevel()), completed:slug => item.classroom ? Boolean(classroomRecord(state.classroomContext.sequence.find(c=>c.slug===slug)||{})?.completed) : progressFor(slug)?.is_completed,
       selected:state.selectedChoice, attempt:(record?.is_completed||record?.completed)&&!replayingCase ? (record.selected_choice_id||record.selectedChoice) : state.caseFeedback,
       levelLabel:levelLabel(item.learningLevel || item.difficulty),backAction:item.classroom?'classroom-return':'path',backLabel:item.classroom?'Back to classroom':'Back to path',}));
   }
@@ -650,7 +793,7 @@ function adminUsersView(){
  const people=state.adminDirectory||[];
  const rows=people.map(person=>{
   const searchable=[person.full_name,person.email,person.phone,person.organisation,person.institutions,person.location,person.learning_level].join(' ').toLowerCase();
-  return `<tr data-admin-user-row data-search="${esc(searchable)}"><td><div class="admin-user-name">${avatarMarkup({full_name:person.full_name,avatar:person.avatar},'admin-user-avatar')}<strong>${esc(person.full_name)}</strong></div></td><td><a href="mailto:${esc(person.email)}">${esc(person.email)}</a></td><td>${esc(person.phone||'—')}</td><td>${esc(person.organisation||'—')}</td><td>${esc(person.location||'—')}</td><td>${esc(levelLabel(person.learning_level||'beginner'))}</td><td>${Number(person.completed_cases)||0}</td><td>${directoryDate(person.created_at)}</td><td><details class="admin-user-details"><summary>More</summary><dl><div><dt>Last sign in</dt><dd>${directoryDate(person.last_sign_in_at)}</dd></div><div><dt>Phone country</dt><dd>${esc(person.phone_country||'—')}</dd></div><div><dt>Institutions</dt><dd>${esc(person.institutions||'—')}</dd></div><div><dt>About</dt><dd>${esc(person.bio||'—')}</dd></div></dl></details></td></tr>`;
+  return `<tr data-admin-user-row data-search="${esc(searchable)}"><td><div class="admin-user-name">${avatarMarkup({full_name:person.full_name,avatar:person.avatar},'admin-user-avatar')}<strong>${esc(person.full_name)}</strong></div></td><td><a href="mailto:${esc(person.email)}">${esc(person.email)}</a></td><td>${esc(person.phone||'—')}</td><td>${esc(person.organisation||'—')}</td><td>${esc(person.location||'—')}</td><td>${esc(levelLabel(person.learning_level||'beginner'))}</td><td>${Number(person.completed_cases)||0}</td><td>${directoryDate(person.created_at)}</td><td><details class="admin-user-details"><summary>Menu</summary><dl><div><dt>Last sign in</dt><dd>${directoryDate(person.last_sign_in_at)}</dd></div><div><dt>Phone country</dt><dd>${esc(person.phone_country||'—')}</dd></div><div><dt>Institutions</dt><dd>${esc(person.institutions||'—')}</dd></div><div><dt>About</dt><dd>${esc(person.bio||'—')}</dd></div></dl></details></td></tr>`;
  }).join('');
  const notice=state.adminDirectoryError?`<p class="admin-directory-error" role="status">${esc(state.adminDirectoryError)}</p>`:'';
  shell(`<section class="staff-shell"><div class="container"><header class="staff-head admin-student-head"><div><h1>Student accounts</h1><p>Search and review registered student details.</p></div></header>${notice}${adminInstitutionsPanel()}<section class="panel admin-directory"><header class="admin-directory-head"><div><h2>All students</h2><p>${people.length} ${people.length===1?'account':'accounts'}</p></div><label class="admin-directory-search" for="admin-user-search"><span>Search students</span><input id="admin-user-search" type="search" placeholder="Name, email, school, phone"></label></header><div class="admin-directory-table-wrap"><table class="admin-directory-table"><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>School / organisation</th><th>Location</th><th>Level</th><th>Cases</th><th>Joined</th><th>Details</th></tr></thead><tbody>${rows||`<tr><td colspan="9" class="admin-directory-empty">${state.adminDirectoryError?'The student directory is unavailable until its database migration is applied.':'No student accounts yet.'}</td></tr>`}</tbody></table></div></section></div></section>`);
@@ -660,9 +803,10 @@ function joinView() {
 }
 
 function openSection(id,heading,load,mount) {
-  shell(`<div id="${id}">${appLoadingMarkup({heading,message:'Opening this section…'})}</div>`);
+  shell(`<div id="${id}" aria-busy="true"></div>`);
   const root=document.getElementById(id);
-  load().then(module=>{
+  const waiting=setTimeout(()=>{if(root.isConnected)root.innerHTML=appLoadingMarkup({heading,message:'Opening this section…'});},120);
+  load().finally(()=>{clearTimeout(waiting);root.removeAttribute('aria-busy');}).then(module=>{
     if(root.isConnected)mount(module,root);
   }).catch(error=>{
     if(!root.isConnected)return;
@@ -672,19 +816,29 @@ function openSection(id,heading,load,mount) {
   });
 }
 function render() {
-  disposeInvestmentIntro();disposeInvestmentIntro=()=>{};
+
+  if(!withCurriculum&&['level','path','case','content','educator'].includes(state.screen)){
+    const screen=state.screen;
+    return openSection('lesson-root','Opening lessons',prepareLearning,()=>{
+      if(screen!==state.screen)return;
+      state.cases=withCurriculum(state.cases);render();
+    });
+  }
   disposeMarket();
   disposeClassrooms();disposeClassrooms=()=>{};
   disposeMarket = () => {};
   disposeLandingMarket();
   disposeLandingMarket = () => {};
+  if(state.session&&sessionStorage.getItem('setup-for')===state.session.user.id)state.screen='finish-signup';
+  if(!state.session&&state.screen==='finish-signup')state.screen='auth';
   if(!state.session&&requiresAccount(state.screen)&&!(state.screen==='classrooms'&&hasClassroomInvite())){state.screen='auth';}
   if(state.screen==='landing') return landing();
   if(state.screen==='investment') return investmentView();
   if(state.screen==='admin') return adminAccessView();
   if(state.screen==='admin-users') return state.role==='content_admin'&&state.session?adminUsersView():adminAccessView();
-  if(emailCode?.screen === state.screen) return shell(`<section class="level-shell"><div class="container"><div class="level-box form-stage otp-stage"><p class="eyebrow">${emailCode.screen==='demo-signup'?'3 of 3 · Verify email':'Email verification'}</p><h1>Check your email</h1>${emailCodeForm()}</div></div></section>`);
+  if(emailCode?.screen === state.screen) return shell(`<section class="level-shell"><div class="container"><div class="level-box form-stage otp-stage"><p class="eyebrow">${emailCode.screen==='demo-signup'?'2 of 3 · Verify email':'Email verification'}</p><h1>Check your email</h1>${emailCodeForm()}</div></div></section>`);
   if(state.screen==='auth') return authView();
+  if(state.screen==='finish-signup')return finishSignupView();
   if(state.screen==='demo-signup') return demoSignupView();
   if(state.screen==='reveal') return revealView();
   if(state.screen==='level') return levelView();
@@ -692,7 +846,7 @@ function render() {
   if(state.screen==='profile') return profileView();
   if(state.screen==='market') {
     return openSection('market-root','Opening your market',()=>import('./bidayaat-market.js'),({mountMarket},root)=>{
-      disposeMarket=mountMarket(root,state.user?.id||'guest',completedRewardCases());
+      disposeMarket=mountMarket(root,state.user.id,getClassroomToken);
     });
   }
   if(state.screen==='case') return caseView();
@@ -700,7 +854,8 @@ function render() {
     return openSection('classrooms-root','Opening classrooms',()=>import('./live-classroom.js'),({mountLiveClassroom},root)=>{
       disposeClassrooms=mountLiveClassroom(root,{getToken:getClassroomToken,onSignIn:code=>{
         state.pendingClassroomCode=code||'';
-        if(code)sessionStorage.setItem(CLASSROOM_CODE,code);
+        if(code)sessionStorage.setItem(CLASSROOM_CODE,code);else sessionStorage.removeItem(CLASSROOM_CODE);
+        sessionStorage.setItem(AUTH_RETURN,JSON.stringify({view:'classrooms'}));
         show('auth');
       }});
     });
@@ -710,13 +865,13 @@ function render() {
   if(state.screen==='join') return joinView();
   return landing();
 }
-function takeAuthReturn(){let target;try{target=JSON.parse(sessionStorage.getItem(AUTH_RETURN)||'null');}catch{}sessionStorage.removeItem(AUTH_RETURN);return target&&requiresAccount(target.view)?{view:target.view,item:typeof target.item==='string'?target.item:''}:null;}
+function takeAuthReturn(){let target;try{target=JSON.parse(sessionStorage.getItem(AUTH_RETURN)||'null');}catch{}sessionStorage.removeItem(AUTH_RETURN);return target&&(requiresAccount(target.view)||target.view==='classrooms')?{view:target.view,item:typeof target.item==='string'?target.item:''}:null;}
 function workspace(){return isAdminPath()&&state.role==='content_admin'?'admin-users':state.canEditContent&&isAdminPath()?'content':'path';}
 
 function screenRoute() {
   const screen = state.screen;
   const view = screen === 'auth' ? state.authMode : screen;
-  const item = screen === 'investment' ? `${state.investmentCompany}-${state.investmentOutcome}` : screen === 'case' ? state.activeCase?.slug : screen === 'content' ? state.editorCase?.slug : '';
+  const item = screen === 'investment' ? `${state.investmentCompany}-${state.investmentDay?"day"+state.investmentDay:state.investmentOutcome}` : screen === 'case' ? state.activeCase?.slug : screen === 'content' ? state.editorCase?.slug : '';
   const preview = state.demo && !['landing', 'investment', 'auth'].includes(screen)
     ? (state.role === 'student' ? 'student' : state.role === 'content_admin' ? '' : 'educator') : '';
   return {view, item: item || '', preview};
@@ -724,7 +879,7 @@ function screenRoute() {
 
 function paintScreen({focus = true, transition = false} = {}) {
   render();
-  if(state.screen==='demo-signup')ensureSignupInstitutions();
+  if(state.screen==='finish-signup')ensureSignupInstitutions();
   queueGuidedTour(state.screen);
   if (transition) $('main')?.classList.add('screen-enter');
   if (focus) {
@@ -736,7 +891,10 @@ function paintScreen({focus = true, transition = false} = {}) {
   }
 }
 
+const sectionOffsets=new Map();
 function show(screen, {replace = false, clearClassroom = false} = {}) {
+  const before=performance.now();
+  requestAnimationFrame(()=>track('route',performance.now()-before));
   if(state.screen==='profile'&&screen!=='profile'){profileDraft=null;profilePhotoVersion++;profilePhotoBusy=false;}
   emailCode = null;
   if(!state.session && requiresAccount(screen)&&!(screen==='classrooms'&&!clearClassroom&&hasClassroomInvite())){sessionStorage.setItem(AUTH_RETURN,JSON.stringify({view:screen,item:screen==='case'?state.activeCase?.slug||'':''}));screen='auth';}
@@ -745,13 +903,24 @@ function show(screen, {replace = false, clearClassroom = false} = {}) {
     replace = true;
   }
   if(!state.session&&['path','case','market','level'].includes(screen)&&state.role!=='student')ensurePractice();
+  const restore=state.screen==='case'&&screen==='path'?sectionOffsets.get('path'):0;
+  if(screen!=='case')sectionOffsets.clear();
+  if(state.screen==='path'&&screen==='case')sectionOffsets.set('path',window.scrollY);
   state.screen = screen;
   const current = new URL(location.href);
-  if(clearClassroom)current.searchParams.delete('classroom');
+  if(['auth','demo-signup'].includes(screen)&&current.searchParams.get('classroom')){
+    state.pendingClassroomCode=current.searchParams.get('classroom');
+    sessionStorage.setItem(CLASSROOM_CODE,state.pendingClassroomCode);
+  }
+  if(clearClassroom||screen==='landing'){
+    sessionStorage.removeItem(AUTH_RETURN);
+    current.searchParams.delete('classroom');
+    sessionStorage.removeItem(CLASSROOM_CODE);state.pendingClassroomCode='';
+  }
   const url = routeURL(current, screenRoute());
   if (url.href !== location.href) history[replace ? 'replaceState' : 'pushState'](null, '', url);
   paintScreen({transition:true});
-  window.scrollTo(0, 0);
+  window.scrollTo(0, restore||0);
 }
 
 function finishEmailReturn() {
@@ -768,7 +937,15 @@ async function restoreLocation(initial=false){
  const url=new URL(location.href),destination=emailReturnDestination(url)||(initial?emailReturn:'');
  if(destination){if(state.session)return finishEmailReturn();state.authMode='login';state.authError='Request a new sign-in code to continue.';return show('auth',{replace:true});}
  const route=readRoute(url);let {view,item}=route;
- if(view==='investment'){const match=/^([ab])(?:-([0-5]))?$/.exec(item);if(!match)return show('landing',{replace:true});state.investmentCompany=match[1];state.investmentOutcome=match[2]===undefined?drawInvestmentOutcome(match[1]):Number(match[2]);state.screen='investment';return paintScreen({focus:!initial});}
+ if(view==='investment'){
+  const current=/^([ab])-day([1-9]|1[0-9]|20)$/.exec(item);
+  state.investmentDay=current?Number(current[2]):null;
+  if(current){
+   state.investmentCompany=current[1];
+   state.screen='investment';
+   return paintScreen({focus:!initial});
+  }
+  const match=/^([ab])(?:-([0-5]))?$/.exec(item);if(!match)return show('landing',{replace:true});state.investmentCompany=match[1];state.investmentOutcome=match[2]===undefined?drawInvestmentOutcome(match[1]):Number(match[2]);state.screen='investment';return paintScreen({focus:!initial});}
  if(view==='join')view='classrooms';
  if(view==='reveal')view='market';
  if(view==='content'&&!state.canEditContent)return show('classrooms',{replace:true});
@@ -776,6 +953,7 @@ async function restoreLocation(initial=false){
  if(!state.session)ensurePractice();
  if(!state.session && requiresAccount(view)&&!(view==='classrooms'&&url.searchParams.get('classroom'))){sessionStorage.setItem(AUTH_RETURN,JSON.stringify({view,item}));return show('auth',{replace:true});}
  if(view==='case'){
+  await prepareLearning();
   state.classroomContext=null;
   const saved=JSON.parse(sessionStorage.getItem('bidayaat-classroom-case')||'null');
   if(saved?.slug===item&&saved.userId===(state.user?.id||null)){
@@ -816,11 +994,22 @@ async function currentSession() {
 async function loadCloud(restore = false) {
   if(!supabase || !state.session?.user || cloudLoading) return;
   const loadingUser=state.session.user.id;
+  if(state.session.user.user_metadata?.bidayaat_setup_pending||sessionStorage.getItem('setup-for')===loadingUser){
+    sessionStorage.setItem('setup-for',loadingUser);
+    state.screen='finish-signup';
+    return paintScreen({focus:true});
+  }
   if(cloudLoadedUserId===loadingUser && state.role)return;
   cloudLoading=true;
   try {
     await loadCloudData();
-    const requested=takeAuthReturn(),target=state.pendingClassroomJoined?{view:'classrooms'}:requested;
+    queueStudySync();
+    const requested=takeAuthReturn(),target=state.pendingClassroomJoined||state.pendingClassroomError?{view:'classrooms'}:requested;
+    if(state.joinedCode){
+      const destination=new URL(location.href);
+      destination.searchParams.set('classroom',state.joinedCode);
+      history.replaceState(null,'',destination);state.joinedCode='';
+    }
     if(target){if(target.view==='case'){try{const saved=JSON.parse(sessionStorage.getItem('bidayaat-classroom-case')||'null');if(saved?.preview&&!saved.userId&&saved.slug===target.item)sessionStorage.setItem('bidayaat-classroom-case',JSON.stringify({...saved,userId:state.user.id}));}catch{}}history.replaceState(null,'',routeURL(location.href,target));await restoreLocation(true);}
     else if (restore) await restoreLocation(true);
     else show(state.pendingClassroomJoined||state.pendingClassroomError?'classrooms':workspace());
@@ -830,18 +1019,22 @@ async function loadCloud(restore = false) {
 }
 async function loadCloudData(){
  state.demo=false;state.user=state.session.user;state.role='student';state.canEditContent=state.user.app_metadata?.role==='content_admin';
- const profile=await supabase.from('bidayaat_profiles').select('display_name').eq('user_id',state.user.id).maybeSingle();
+ const [profile,remote]=await Promise.all([
+  supabase.from('bidayaat_profiles').select('display_name').eq('user_id',state.user.id).maybeSingle(),
+  supabase.from('bidayaat_learner_state').select('familiarity,level,hook_choice,hook_completed').eq('user_id',state.user.id).maybeSingle(),
+  prepareLearning()
+ ]);
  state.profile=profile.data||{display_name:state.user.user_metadata?.display_name||'Learner'};
  accountProfile=null;profileDraft=null;await loadAccountProfile();
  const saved=savedPractice();
- const remote=await supabase.from('bidayaat_learner_state').select('familiarity,level,hook_choice,hook_completed').eq('user_id',state.user.id).maybeSingle();
- state.learner=saved?.learner||remote.data||{familiarity:1,level:'beginner'};const chosen=sessionStorage.getItem(LEVEL_INTENT);if(chosen){const familiarity=clampLevel(chosen);state.learner={...state.learner,familiarity,level:levelFor(familiarity)};sessionStorage.removeItem(LEVEL_INTENT);}state.progress=saved?.progress||[];state.cases=withCurriculum([]);
+
+ state.learner=saved?.learner||remote.data||{familiarity:1,level:'beginner'};const chosen=sessionStorage.getItem(LEVEL_INTENT);if(chosen){const familiarity=clampLevel(chosen);state.learner={...state.learner,familiarity,level:levelFor(familiarity)};sessionStorage.removeItem(LEVEL_INTENT);}state.progress=saved?.progress||[];state.cases=withCurriculum?.([])||seedCases;
  // Preserve completion recorded by the previous local curriculum implementation.
  for(const item of curriculumCases){if(state.progress.some(p=>p.case_slug===item.slug))continue;try{const p=JSON.parse(localStorage.getItem(`bidayaat-case-${state.user.id}-${item.slug}`)||'null');if(p?.is_completed)state.progress.push(p);}catch{}}
  savePractice();
  cloudLoadedUserId=state.user.id;
  const code=sessionStorage.getItem(CLASSROOM_CODE);
- if(code){try{await classroomRequest({action:'join',code},{token:getClassroomToken()});sessionStorage.removeItem(CLASSROOM_CODE);state.pendingClassroomJoined=true;}catch(error){state.pendingClassroomError=error.message;}finally{sessionStorage.removeItem(CLASSROOM_CODE);state.pendingClassroomCode='';}}
+ if(code){try{await classroomRequest({action:'join',code},{token:getClassroomToken()});sessionStorage.removeItem(CLASSROOM_CODE);state.pendingClassroomJoined=true;state.joinedCode=code.replace(/[^a-z0-9]/gi,'').toUpperCase();}catch(error){state.pendingClassroomError=error.message;}finally{sessionStorage.removeItem(CLASSROOM_CODE);state.pendingClassroomCode='';}}
 }
 async function reloadMemberships(userId) {
   const {data,error}=await supabase.from('bidayaat_institution_members').select('institution_id,role').eq('user_id',userId).order('created_at',{ascending:true});
@@ -899,6 +1092,7 @@ async function submitAdminInstitution(form){
  finally{if(button.isConnected)button.disabled=false;}
 }
 async function loadAdminWorkspace(session) {
+  await prepareLearning();
   const user=session.user;
   state.demo=false;state.session=session;state.user=user;state.role='content_admin';state.canEditContent=false;
   state.profile={display_name:user.user_metadata?.display_name||user.email?.split('@')[0]||'Bidayaat admin'};
@@ -945,10 +1139,14 @@ async function finishAdminSignIn(session) {
 
 async function submitAuth(form) {
   if (!state.passwordSignIn) return requestEmailCode(form);
-  const {email,password,classroom_code}=Object.fromEntries(new FormData(form));
-  if(classroom_code?.trim())sessionStorage.setItem(CLASSROOM_CODE,classroom_code.trim());else sessionStorage.removeItem(CLASSROOM_CODE);
+  const {email,password}=Object.fromEntries(new FormData(form));
+  if(form.ariaBusy==='true')return;
+  form.ariaBusy='true';
+  form.querySelector('[type=submit]').disabled=true;
+
   state.authError = '';
   try {
+    await supabaseReady;
     if (!supabase) throw new Error('Sign-in is unavailable right now. Please try again.');
     const {data,error} = await supabase.auth.signInWithPassword({email:email.trim(),password});
     if (error) throw error;
@@ -957,6 +1155,8 @@ async function submitAuth(form) {
   } catch(error) {
     state.authError = error.message || 'Could not sign in.';
     refreshAuth('#email');
+  } finally {
+    form.ariaBusy='false';form.querySelector('[type=submit]').disabled=false;
   }
 }
 
@@ -974,11 +1174,10 @@ async function requestEmailCode(form) {
   if (buttons.some(button => button.disabled)) return;
   const feedback = $('[data-code-error]', form);
   feedback.classList.add('hidden');
-  buttons.forEach(button => {button.disabled = true;});
+  form.setAttribute('aria-busy','true');buttons.forEach(button => {button.disabled = true;});
   const email = field.value.trim().toLowerCase();
-  const classroomCode=form.elements.namedItem('classroom_code')?.value.trim();
-  if(classroomCode)sessionStorage.setItem(CLASSROOM_CODE,classroomCode);else sessionStorage.removeItem(CLASSROOM_CODE);
-  const challenge = {email, form, screen:state.screen, options:{shouldCreateUser:false}};
+
+  const challenge = {email, form, attempts:0, screen:state.screen, options:{shouldCreateUser:false}};
   try {
     if (form.dataset.form === 'demo-signup') {
       const name = form.elements.namedItem('name').value.trim();
@@ -987,14 +1186,13 @@ async function requestEmailCode(form) {
       const passwordConfirm = String(form.elements.namedItem('password_confirm').value || '');
       if (password.length < 8) throw new Error('Your password must be at least 8 characters.');
       if (password !== passwordConfirm) throw new Error('The passwords do not match. Check both fields and try again.');
-      const signupInstitution=form.elements.namedItem('signup_institution_id')?.value;
-      if(!signupInstitution)throw new Error('Choose your institution or select independent learning.');
       const {familiarity, hook_choice} = state.learner;
       challenge.onboarding = {familiarity, hook_choice};
       challenge.password = password;
-      challenge.options = {shouldCreateUser:true, data:{display_name:name,bidayaat_onboarding:challenge.onboarding,...(signupInstitution!=='independent'?{bidayaat_signup_institution_id:signupInstitution}:{})}};
+      challenge.options = {shouldCreateUser:true, data:{display_name:name,bidayaat_onboarding:challenge.onboarding,bidayaat_setup_pending:true}};
     }
     await deliverEmailCode(challenge);
+    challenge.sentAt=Date.now();challenge.attempts=0;
     if (!form.isConnected) return;
     if (challenge.password) {
       form.elements.namedItem('password').value = '';
@@ -1009,7 +1207,7 @@ async function requestEmailCode(form) {
     feedback.textContent = error.message || 'Could not send a verification code.';
     feedback.classList.remove('hidden');
   } finally {
-    buttons.forEach(button => {button.disabled = false;});
+    form.removeAttribute('aria-busy');buttons.forEach(button => {button.disabled = false;});
   }
 }
 
@@ -1023,19 +1221,24 @@ async function submitEmailCode(form, resend) {
   const notice = $('[data-code-notice]', form);
   feedback.classList.add('hidden');
   notice.classList.add('hidden');
-  buttons.forEach(button => {button.disabled = true;});
+  form.setAttribute('aria-busy','true');buttons.forEach(button => {button.disabled = true;});
   try {
     if (resend) {
+      if(Date.now()-challenge.sentAt<30000)throw new Error('Wait 30 seconds after requesting a code before sending another.');
       await deliverEmailCode(challenge);
+      challenge.sentAt=Date.now();challenge.attempts=0;
       field.value = '';
       notice.textContent = 'A new code was sent. Use the most recent email.';
       notice.classList.remove('hidden');
       field.focus();
       return;
     }
+    if(challenge.attempts>=5)throw new Error('Too many attempts. Request a new code.');
+    challenge.attempts++;
     const {data,error} = await supabase.auth.verifyOtp({email,token:field.value.trim(),type:'email'});
     if (error) throw error;
     if (!data.session?.user) throw new Error('Could not start a signed-in session.');
+    if(password)sessionStorage.setItem('setup-for',data.session.user.id);
     emailCode = null;
     if (screen === 'admin') {
       await finishAdminSignIn(data.session);
@@ -1070,7 +1273,7 @@ async function submitEmailCode(form, resend) {
       else render();
     }
   } finally {
-    buttons.forEach(button => {button.disabled = false;});
+    form.removeAttribute('aria-busy');buttons.forEach(button => {button.disabled = false;});
   }
 }
 
@@ -1090,15 +1293,14 @@ async function markCaseComplete(item,choice,userId){
  const latest=savedPractice()?.progress||[];
  const merged=new Map(state.progress.map(p=>[p.case_slug||p.case_id,p]));for(const p of latest)merged.set(p.case_slug||p.case_id,p);state.progress=[...merged.values()];
  const old=state.progress.find(p=>p.case_slug===item.slug),source=item.originalSlug||item.slug;
- const previous=old?.reward_claim_ids|| (old?.is_completed?[old.reward_case_slug||source]:[]);
- let round=0;try{round=await currentRewardRound(userId);}catch{}
- // Existing completed cases from earlier versions already earned their first-round reward.
- const newClaim=completionClaimId(source,round,Boolean(old?.is_completed));
- const claims=[...new Set([...previous,...(newClaim?[newClaim]:[])])];
- const record={case_slug:item.slug,reward_case_slug:source,reward_claim_ids:claims,selected_choice_id:choice.id,is_completed:true};
+ const record={...old,case_slug:item.slug,reward_case_slug:source,selected_choice_id:choice.id,is_completed:true};
  const index=state.progress.findIndex(p=>p.case_slug===item.slug);if(index<0)state.progress.push(record);else state.progress[index]=record;savePractice();
- try{return await syncLearningRewards(userId,completedRewardCases());}
- catch{toast('Case completed. Open Bidayaat Market to collect your learning reward.');return 0;}
+ try{
+  if(item.classroom&&!item.originalSlug)return 0;
+  const reward=await marketRequest(getClassroomToken(),{action:'reward',id:caseRunId,slug:source,choice:choice.id});
+  return reward.amount;
+ }
+ catch{toast('Case completed. Reward unconfirmed. Retry the case when connected.');return 0;}
 }
 function levelSave(value){const familiarity=clampLevel(value||$('#familiarity')?.value||1);updateLearner({familiarity,level:levelFor(familiarity)});if(!state.session){sessionStorage.setItem(LEVEL_INTENT,String(familiarity));sessionStorage.setItem(AUTH_RETURN,JSON.stringify({view:'path'}));show('demo-signup');}else show('path');}
 function editCase(slug) {
@@ -1174,9 +1376,11 @@ async function saveCaseProgress() {
         completed=result.progress.completed&&choice.isCorrect&&!ctx.preview;
       }
     } else completed=item.content.kind!=='historical'||choice.isCorrect;
-    if(completed)reward=await markCaseComplete(item,choice,userId);
+    const practiceReview=replayingCase&&!item.classroom&&progressFor(item.slug)?.is_completed;
+    if(completed&&!practiceReview)reward=await markCaseComplete(item,choice,userId);
     if(!stillOpen())return;
-    if(completed)replayingCase=false;
+    if(completed&&!practiceReview)replayingCase=false;
+    if(!item.classroom&&!guidedTour)notebook().record(item.slug,!!choice.isCorrect);
     state.caseFeedback=choice.id;
     render();
     const outcome = $('#case-outcome');
@@ -1204,13 +1408,15 @@ app.addEventListener('click',async event=>{
       render();
       $(`form[data-form="${form.dataset.form}"]`).replaceWith(form);
       const field = form.elements.namedItem('email');
+      if(form.dataset.stage)form.dataset.stage='profile';
       field.value = email;
       field.focus();
       return;
     }
     if(action==='demo-student'){show('landing');$('#market-preview-title')?.scrollIntoView({behavior:'smooth'});return;}
     if(action==='create-account'){if(!state.session)ensurePractice();return show('demo-signup');}
-    if(action==='continue-onboarding'){if(!state.session)ensurePractice();state.learner.hook_choice=state.investmentCompany;return show('level');}
+    if(action==='challenge-replay')return show('landing');
+    if(action==='continue-onboarding'){if(state.session)return show('path');ensurePractice();state.learner.hook_choice=state.investmentCompany;return show('demo-signup');}
     if(action==='educator-preview'){sessionStorage.setItem('bidayaat-preview-actor','teacher');state.classroomContext=null;return show('educator');}
     if(action==='classroom-return'){return show(state.classroomContext?.preview?'educator':'classrooms');}
     if(action==='classrooms'){state.classroomContext=null;return show('classrooms',{clearClassroom:true});}
@@ -1243,12 +1449,26 @@ app.addEventListener('click',async event=>{
     if(action==='market-surprises'){
       return show('market');
     }
+    if(action==='review-case'){return openCase(value,true)}
     if(action==='open-case'){return openCase(value)}
     if(action==='choose'){
       if(!replayingCase&&(state.activeCase.classroom?classroomRecord(state.activeCase)?.completed:progressFor(state.activeCase.slug)?.is_completed))return;
+      if(caseSaving)return;
       state.selectedChoice=value;
-      render();
+      if(button.closest('.practice-case')){
+        for(const option of app.querySelectorAll('.lesson-choices .choice')){
+          option.setAttribute('aria-pressed',String(option===button));
+        }
+        app.querySelector('.lesson-submit').disabled=false;
+      }else render();
       $('.choice[aria-pressed="true"]')?.focus({preventScroll:true});
+      return;
+    }
+    if(action==='save-study'&&state.activeCase&&!state.activeCase.classroom){
+      const log=notebook(),slug=state.activeCase.slug;
+      if(!log.toggle(slug))return toast('Saving is unavailable on this device.');
+      button.setAttribute('aria-pressed',String(log.saved(slug)));
+      button.textContent=log.saved(slug)?'Saved · Remove':'Save case';
       return;
     }
     if(action==='retry-case'){
@@ -1258,7 +1478,12 @@ app.addEventListener('click',async event=>{
       $('.lesson-question')?.scrollIntoView({block:'center'});
       return;
     }
-    if(action==='submit-choice'){if(!state.selectedChoice)return;return saveCaseProgress()}
+    if(action==='submit-choice'){
+      if(!state.selectedChoice||caseSaving)return;
+      button.disabled=true;
+      button.setAttribute('aria-busy','true');
+      return saveCaseProgress().finally(()=>{button.disabled=false;button.removeAttribute('aria-busy');});
+    }
     if(action==='next-case'){if(value)return openCase(value);return show('path')}
     if(action==='educator'){if(state.role==='student'){toast('This view is for school staff.');return}return show('educator')}
   if(action==='retry-institution-list'){state.signupInstitutionsLoaded=false;state.signupInstitutionsError='';return ensureSignupInstitutions()}
@@ -1276,7 +1501,9 @@ app.addEventListener('click',async event=>{
   } catch(error) { console.error(error);toast(error.message||'That action could not be completed.'); }
 });
 app.addEventListener('submit',event=>{
+  if(event.defaultPrevented)return;
   const form=event.target.closest('[data-form]');if(!form)return;event.preventDefault();
+  if(form.dataset.form==='preferences')return savePreferences(form);
   if (state.session && form.dataset.form === 'demo-signup') return show(workspace(), {replace:true});
   if(form.dataset.form==='demo-signup')return requestEmailCode(form);
   if(form.dataset.form==='admin-institution')return submitAdminInstitution(form);
@@ -1307,6 +1534,14 @@ async function init() {
   const confirmingSignup = initialURL.searchParams.has('code')
     || initialURL.hash.includes('access_token=') || Boolean(sessionStorage.getItem(PENDING));
   const initialRoute = readRoute(initialURL);
+  if(['login','demo-signup'].includes(initialRoute.view)&&initialURL.searchParams.has('classroom')){
+    const invite=initialURL.searchParams.get('classroom').replace(/[^a-z0-9]/gi,'').toUpperCase();
+    if(invite){
+      state.pendingClassroomCode=invite;
+      sessionStorage.setItem(CLASSROOM_CODE,invite);
+      sessionStorage.setItem(AUTH_RETURN,JSON.stringify({view:'classrooms'}));
+    }
+  }
   const adminRoute=isAdminPath();
   await supabaseReady;
   if(adminRoute){
@@ -1330,7 +1565,8 @@ async function init() {
       if (state.session) return show('classrooms', {replace: true});
     }
     supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'INITIAL_SESSION') return;
+      if(event==='INITIAL_SESSION'||(event==='SIGNED_IN'&&emailCode))return;
+      if(event==='USER_UPDATED'){state.session=session;return;}
       const hadSession = Boolean(state.session);
       state.session = session?.user.is_anonymous ? null : session;
       if (state.session) {
@@ -1356,7 +1592,7 @@ init();
 
 // Restore inline desktop sections even when a phone rotates mid-session.
 matchMedia('(max-width:760px)').addEventListener('change',({matches})=>{
- for(const details of document.querySelectorAll('.market-trading .market-context,.optional-code,.market-options,.lesson-extra')){
+ for(const details of document.querySelectorAll('.market-trading .market-context,.optional-code,.market-options,.lesson-extra:not(.supplemental-history)')){
   details.open=!matches||details.matches('.optional-code')&&!!details.querySelector('input')?.value;
  }
 });
@@ -1371,7 +1607,7 @@ document.addEventListener('click',event=>{
  if(!button)return;
  const form=button.form;
  if(button.hasAttribute('data-stage-back'))return signupStage(form,'profile');
- for(const field of form.querySelectorAll('#demo-signup-name,#demo-signup-email,#signup-institution')){
+ for(const field of form.querySelectorAll('#demo-signup-name,#demo-signup-email')){
   if(field.disabled||!field.reportValidity())return;
  }
  signupStage(form,'password');
@@ -1379,13 +1615,13 @@ document.addEventListener('click',event=>{
 });
 document.addEventListener('invalid',event=>{
  const field=event.target;
- if(!field.form?.dataset.stage||!matchMedia('(max-width:760px)').matches)return;
+ if(!field.form?.dataset.stage)return;
  if(field.form.querySelector(':invalid')!==field)return;
  signupStage(field.form,field.type==='password'?'password':'profile');
 },true);
 
 document.addEventListener('keydown',event=>{
- if(event.key==='Enter'&&!event.isComposing&&event.target.matches('form[data-stage=profile] input')&&matchMedia('(max-width:760px)').matches){
+ if(event.key==='Enter'&&!event.isComposing&&event.target.matches('form[data-stage=profile] input')){
   event.preventDefault();
   event.target.form.querySelector('[data-stage-next]').click();
  }

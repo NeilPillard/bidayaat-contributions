@@ -1,0 +1,54 @@
+<!doctype html><title>Responsive regression</title><pre>Testing</pre><iframe title="Test application"></iframe>
+<script type="module">
+const frame=document.querySelector('iframe'),log=document.querySelector('pre'),key='bidayaat-appearance-v2',saved=localStorage.getItem(key);
+const sizes=[[320,568],[360,800],[375,667],[390,844],[412,915],[430,932],[768,1024],[1024,768],[1366,768],[1440,900],[1920,1080],[2560,1440]];
+const cases=[['landing','.investment-budget'],['login','#email'],['path&student','.path-feature'],['market&student','.market-page'],['classrooms&student','.live-create-grid']];
+const failures=[],counts={};let total=0;
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+try{
+if(location.pathname==='/activities'){
+ const post=async(cmd,token='local-fixture')=>{
+  const response=await fetch('/api/classrooms/',{method:'POST',headers:{Authorization:'Bearer '+token},body:JSON.stringify(cmd)});
+  const result=await response.json();
+  if(!response.ok)throw Error(result.error);
+  return result.room;
+ };
+ cases.length=0;
+ for(const mode of ['quiz','market']){
+  const {code,id:roomId}=await post({action:'create',name:'Matrix '+mode});
+  if(mode==='market')await post({action:'set-game-mode',roomId,mode});
+  await post({action:'join',code},'local-learner');
+  if(mode==='quiz')await post({action:'start-game',roomId,liveVersion:2,timerSeconds:120,questions:[{prompt:'Which answer is larger?',points:1000,choices:[{title:'Ten',isCorrect:true},{title:'Five'}]}]});
+  else await post({action:'start-market',roomId,liveVersion:2,durationMinutes:5,startingCash:1000000,interestRatePercent:4,symbols:['MVID','PEAR']});
+  cases.push(['classrooms&student&learner&classroom='+code,mode==='quiz'?'.live-choices':'.trading-strip']);
+ }
+}
+for(const theme of ['light','dark']){
+ localStorage.setItem(key,theme);
+ for(const [route,selector] of cases){
+  const loaded=new Promise(r=>frame.onload=r);
+  frame.src='/?view='+route;await loaded;
+  const d=frame.contentDocument,win=frame.contentWindow;
+  for(let i=0;i<220&&!d.querySelector(selector)?.offsetHeight;i++)await wait(30);
+  for(const [width,height] of sizes){
+   frame.width=width;frame.height=height;
+   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+   const errors=[];
+   if(!d.querySelector(selector)?.offsetHeight)errors.push('missing '+selector);
+   if(d.documentElement.dataset.theme!==theme)errors.push('theme');
+   if(d.documentElement.scrollWidth>width+1)errors.push('overflow '+d.documentElement.scrollWidth);
+   const nav=[...d.querySelectorAll('.topnav button')].filter(b=>b.offsetWidth);
+   if(nav.some(b=>b.getBoundingClientRect().right>width+1||b.scrollWidth>b.clientWidth+2))errors.push('clipped tab');
+   if(new Set(nav.map(b=>b.offsetTop)).size>1)errors.push('wrapped');
+   if(win.innerWidth!==width||win.innerHeight!==height)errors.push('viewport');
+   if(errors.length)failures.push({route,theme,width,errors});
+   total++;counts[route]=(counts[route]||0)+1;
+   log.textContent=JSON.stringify({total,counts,failures});
+  }
+ }
+}
+}catch(error){log.textContent=String(error);throw error;}finally{
+ if(saved==null)localStorage.removeItem(key);else localStorage.setItem(key,saved);
+ frame.remove();log.textContent+=' DONE';
+}
+</script>
