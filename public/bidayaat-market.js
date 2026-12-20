@@ -112,6 +112,7 @@ export function mountMarket(root, userId, getToken) {
   try{stars=new Set(JSON.parse(localStorage.getItem(key+'-stars')||'[]'));}catch{}
   const trading=find('.market-trading');
   trading.insertAdjacentHTML('afterbegin','<div class="detail-tools"><button class="back-list" data-view="market">← Companies</button><button class="watch-toggle" data-market-action="star"></button></div>');
+  find('.market-chart-inspection').insertAdjacentHTML('afterend','<details class="chart-guide"><summary>How to read this chart</summary><p>Line shows the last price in each interval. A candle shows where the price opened and closed. Its thin ends mark the highest and lowest prices.</p><p>Switch time windows to see whether a sharp move is part of a longer trend. Check the company news before you trade.</p></details>');
   trading.append(find('.market-context'),find('.market-more-data'),find('.market-number-help'));
   trading.insertAdjacentHTML('beforeend','<div class="trade-dock"><button class="btn btn-primary" data-ticket="buy">Buy</button><button class="btn btn-outline" data-ticket="sell">Sell</button></div>');
   workspace.append(ticket);

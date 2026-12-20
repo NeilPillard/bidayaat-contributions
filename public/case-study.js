@@ -8,6 +8,7 @@ export function renderCaseStudy({item, cases, completed, selected, attempt, leve
   const answer = content.choices.find(choice => choice.id === attempt);
   const correct = content.choices.find(choice => choice.isCorrect);
   const next = cases[index + 1];
+  const done=cases.filter(c=>completed(c.slug)||(answer?.isCorrect&&c.slug===item.slug)).length;
   const finalLevel = !item.classroom && item.learningLevel===10;
   return `<section class="lesson-page practice-case"><div class="container">
     <header class="lesson-page-heading"><div><p class="eyebrow">${esc(levelLabel)} · Case study ${index + 1} of ${cases.length}</p><h1>${esc(item.title)}</h1></div><button class="btn btn-outline btn-small" data-action="${esc(backAction)}">${esc(backLabel)}</button></header>
@@ -24,6 +25,7 @@ export function renderCaseStudy({item, cases, completed, selected, attempt, leve
         <div class="lesson-decision-area"><h2 class="lesson-question" id="practice-prompt">${esc(content.prompt)}</h2>
         ${answer ? `<div class="lesson-answer ${answer.isCorrect ? 'is-correct' : 'is-incorrect'}">
           <p class="lesson-feedback-label">${answer.isCorrect ? '✓ Decision checked' : 'Let’s work through it'}</p><h3 id="case-outcome" tabindex="-1">${answer.isCorrect ? 'Right decision' : 'Wrong decision'}</h3>
+          ${!item.classroom?`<div class="study-progress"><progress aria-label="Cases completed in this level" value="${done}" max="${cases.length}"></progress><span>${done} of ${cases.length} complete</span></div>`:''}
           <p class="lesson-chosen">You chose ${esc(answer.title)}</p>
           <p>${esc(answer.explanation)}</p>
           ${content.calculation ? `<div class="lesson-calculation"><strong>Work it through</strong><p>${esc(content.calculation)}</p></div>` : ''}

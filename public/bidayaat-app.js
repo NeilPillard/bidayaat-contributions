@@ -85,9 +85,9 @@ const guidedSteps={
     {targets:['.market-portfolio','.desk-tabs','.market-account'],title:'Inspect your holdings',body:'The example leaves 900 QAR and one share worth 100 QAR. Your real practice portfolio is unchanged.'}
   ],
   classrooms:[
-    {targets:['.live-heading'],title:'Join a classroom',body:'An invite link fills the class code. For a quiz, guests only need a name. Try the example code BD1234.',task:'join'},
+    {targets:['.live-heading'],title:'Join a classroom',body:'A quiz link fills the code for you. Guests only need a name. Try BD1234 here.',task:'join'},
     {targets:['.live-create-form[data-form="join"]','.live-join-form','.live-heading'],title:'Choose an activity',body:'Quizzes reward accurate, quick answers. Market rankings use virtual portfolio value. Which requires a verified account?',task:'activity'},
-    {targets:['.live-create-form[data-form="create"] h2','.live-setup-modes','.live-heading'],title:'Host a session',body:'Teachers use a laptop to choose an activity, name the class, share its QR code and start once students are ready.'}
+    {targets:['.live-create-form[data-form="create"] h2','.live-setup-modes','.live-heading'],hostOnly:true,title:'Host a session',body:'Teachers use a laptop to choose an activity, name the class, share its QR code and start once students are ready.'}
   ],
 };
 let guidedTour=null,guidedTourWait=0;
@@ -247,7 +247,8 @@ function moveGuidedTour(direction,completed=false){
 function startGuidedTour(area=state.screen,startIndex=0){
  if(app.querySelector('[data-immersive],dialog[open]'))return;
  if(area==='market')app.querySelector('.desk-tabs [data-view="market"]')?.click();
- const steps=guidedSteps[area]?.map(step=>({...step,target:findTourTarget(step)})).filter(step=>step.target||['market','case'].includes(area));
+ const canHost=app.querySelector('[data-form="create"]')?.offsetHeight>0;
+ const steps=guidedSteps[area]?.filter(step=>!step.hostOnly||canHost).map(step=>({...step,target:findTourTarget(step)})).filter(step=>step.target||['market','case'].includes(area));
  if(!steps?.length)return;
  const trigger=document.activeElement;clearGuidedTour(false);
  const layer=document.createElement('div');layer.className='guided-tour-layer';
@@ -300,7 +301,7 @@ function header() {
   const admin=isAdminPath()||state.role==='content_admin';
   const links=admin?'':[ ['path','Practice'],['market-surprises','Bidayaat Market'],['classrooms','Classrooms']].map(([action,label])=>`<button class="nav-link" data-action="${action}" ${active===(action==='market-surprises'?'market':action)?'aria-current="page"':''}><span>${label}</span></button>`).join('');
   const tourArea=tourAreaForScreen(state.screen);
-  const account=`<details class="account-menu"><summary aria-label="Account and appearance">${signed?avatarMarkup(accountProfile||state.profile,'user-dot'):'Menu'}</summary>
+  const account=`<details class="account-menu"><summary aria-label="${signed?'Account and appearance':'Settings and information'}">${signed?avatarMarkup(accountProfile||state.profile,'user-dot'):'More'}</summary>
     <nav aria-label="Account and settings">${signed?`${admin?'':`<button data-action="profile">${esc(name)} · Profile</button>`}<button data-action="signout">Sign out</button>`:''}
     <button data-use-system>Use device theme</button><a href="/about/">About</a><a href="/terms/">Terms</a><a href="/privacy/">Privacy</a></nav></details>`;
   return `<header class="topbar site-shell ${state.screen==='landing'?'landing-nav':'workspace-nav'}">${brand()}<nav class="topnav" aria-label="Main navigation">${links}</nav><div class="topbar-end">${tourArea?`<button class="shell-action" aria-label="Tour" data-action="start-tour" data-value="${tourArea}">Tour</button>`:''}${themeToggleMarkup}${!signed&&state.screen!=='auth'?'<button class="shell-action" data-action="login">Sign in</button>':''}${account}</div></header>`;
@@ -363,7 +364,7 @@ function landing() {
           <div class="investment-heading">
             <h1 id="market-preview-title">Where would you invest?</h1><aside class="investment-budget" aria-label="Virtual budget"><span>Virtual budget</span><strong>100 QAR</strong></aside>
           </div>
-          <p class="challenge-guide">Choose a company for 10 days. Drag the chart to change your starting day. Simulation only · No real money.</p>
+          <p class="challenge-guide">Invest your virtual 100 QAR for 10 days. Drag the chart to choose a start date. <span class="simulation-note">Simulation only · No real money.</span></p>
           ${createLandingMarket()}
         </section>
       </div>

@@ -1,17 +1,17 @@
 /* Phone layouts keep the same content and actions with less visual weight. */
 @media (max-width: 760px) {
   .workspace.page-wrap { padding-block: 10px 24px; }
-  .workspace :is(.panel,.level-box,.lesson-information,.market-trading,.market-portfolio,.profile-card) { border-radius: 16px; box-shadow: none; }
+  .workspace :is(.panel,.level-box,.lesson-information,.market-trading,.market-portfolio,.profile-card) { border-radius: var(--radius-small); box-shadow: none; }
   .workspace :is(h1,h2) { line-height: 1.18; }
 
   .landing-hero { padding-block: 12px 20px; }
-  .landing-hero .market-preview { padding: 15px; border-radius: 17px; }
+  .landing-hero .market-preview { padding: 15px; border-radius: var(--radius-small); }
   .landing .investment-heading { gap: 8px; margin-bottom: 12px; }
   .landing .investment-heading h1 { font-size: 27px; line-height: 1.08; }
   .landing .investment-budget { padding: 7px 8px; }
   .landing .investment-budget strong { font-size: 18px; }
   .landing .investment-news { gap: 8px; }
-  .landing .market-preview .investment-news-item { padding: 12px; border-radius: 14px; }
+  .landing .market-preview .investment-news-item { padding: 12px; border-radius: var(--radius-control); }
   .landing .market-preview .investment-news-company { font-size: 17px; }
   .landing .market-preview .investment-news-copy { font-size: 11px; line-height: 1.45; }
   .investment-plot { height: 170px; }
@@ -22,7 +22,7 @@
   .learn-head .eyebrow { font-size: 10px; }
   .workspace .learn-head .btn { min-height: 44px; width: auto; max-width: 126px; padding: 7px 10px; font-size: 11px; line-height: 1.25; }
   .workspace .learn-grid { gap: 12px; padding-bottom: 24px; }
-  .workspace .path-feature { padding: 15px; gap: 10px; margin-bottom: 10px; border-radius: 16px; }
+  .workspace .path-feature { padding: 15px; gap: 10px; margin-bottom: 10px; border-radius: var(--radius-small); }
   .workspace .path-feature h2 { font-size: 21px; margin: 3px 0; }
   .workspace .path-feature p { font-size: 11px; }
   .workspace .path-feature .btn { min-height: 44px; width: 100%; }
@@ -42,7 +42,7 @@
   .lesson-page { padding-block: 14px 30px; }
   .lesson-page-heading { gap: 9px; margin-bottom: 12px; }
   .workspace .lesson-page-heading h1 { font-size: 26px; }
-  .lesson-page .lesson-intro,.lesson-page .lesson-decision-area,.workspace .lesson-facts { padding: 15px; border-radius: 16px; }
+  .lesson-page .lesson-intro,.lesson-page .lesson-decision-area,.workspace .lesson-facts { padding: 15px; border-radius: var(--radius-small); }
   .lesson-story { font-size: 14px; line-height: 1.65; }
   .workspace .lesson-question { font-size: 18px; margin: 18px 0 11px; }
   .workspace .lesson-choices .choice { padding: 12px; }
@@ -57,7 +57,7 @@
   .market-header-actions { width: 100%; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
   .market-header-actions .btn { min-height: 44px; padding-inline: 8px; font-size: 12px; }
   .market-page .market-pulse { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; margin-bottom: 8px; }
-  .market-snapshot-tile { display: flex; flex-direction: column; justify-content: space-between; min-height: 82px; padding: 10px 11px; gap: 3px; border-radius: 14px; box-shadow: none; }
+  .market-snapshot-tile { display: flex; flex-direction: column; justify-content: space-between; min-height: 82px; padding: 10px 11px; gap: 3px; border-radius: var(--radius-control); box-shadow: none; }
   .market-pulse .snapshot-label { font-size: 10px; margin: 0; }
   .market-pulse .snapshot-value { min-height: 0; font-size: 17px; line-height: 1.15; }
   .market-pulse .snapshot-caption { display: none; }
@@ -65,7 +65,7 @@
   .market-breadth-values small { font-size: 9px; }
   .market-pulse .market-breadth-values { gap: 3px; }
   .market-account { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; }
-  .market-account > div,.market-account > div:last-child { grid-column: auto; padding: 11px; border-radius: 14px; box-shadow: none; }
+  .market-account > div,.market-account > div:last-child { grid-column: auto; padding: 11px; border-radius: var(--radius-control); box-shadow: none; }
   .market-account > div:last-child { grid-column: 1 / -1; }
   .market-account > div > span { font-size: 10px; margin-bottom: 3px; }
   .market-account strong { font-size: 18px; }
@@ -77,7 +77,7 @@
   .market-watch-row { min-height: 50px; padding: 7px 8px; gap: 8px; }
   .market-watch-row small { margin-top: 2px; }
   .mobile-chart-link { min-height: 44px; margin: 8px 5px 0; width: calc(100% - 10px); }
-  .workspace .market-trading,.workspace .market-portfolio { padding: 14px; border-radius: 16px; }
+  .workspace .market-trading,.workspace .market-portfolio { padding: 14px; border-radius: var(--radius-small); }
   .market-company-heading { gap: 7px; }
   .market-company-heading h2 { font-size: 20px; }
   .market-company-heading > div > strong { font-size: 18px; }
@@ -101,7 +101,7 @@
   .classroom-toolbar .btn { min-height: 44px; width: auto; padding-inline: 15px; }
   .classroom-start-actions { gap: 8px; margin: 8px 0 15px; }
   .classroom-refined:has(.compact-entry) .classroom-start-actions { display: none; }
-  .classroom-action-card { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 58px; width: 100%; padding: 12px 15px; border-radius: 16px; box-shadow: none; }
+  .classroom-action-card { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 58px; width: 100%; padding: 12px 15px; border-radius: var(--radius-small); box-shadow: none; }
   .classroom-action-card .eyebrow,.classroom-action-card p { display: none; }
   .classroom-action-card h2 { margin: 0; font-size: 16px; }
   .classroom-action-card .classroom-card-link { display: inline-flex; margin: 0; font-size: 0; }
@@ -113,7 +113,7 @@
   .classroom-entry .classroom-row-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); width: 100%; gap: 7px; }
   .classroom-entry .classroom-row-actions .btn { min-height: 44px; width: 100%; padding-inline: 6px; }
   .classroom-room-list { gap: 8px; }
-  .classroom-room-item { padding: 6px 12px 10px; border-radius: 16px; }
+  .classroom-room-item { padding: 6px 12px 10px; border-radius: var(--radius-small); }
   .classroom-room-list .classroom-room-card { padding: 10px 4px 5px; }
   .classroom-room-list .classroom-room-card h2 { font-size: 16px; }
   .classroom-room-list .classroom-card-link { margin-top: 6px; }
@@ -128,7 +128,7 @@
   .live-heading { margin-bottom: 12px; }
   .live-heading h1 { font-size: 28px; }
   .live-create-grid { gap: 8px; margin-top: 10px; }
-  .live-create-form,.live-join-form { padding: 15px; gap: 8px; border-radius: 16px; }
+  .live-create-form,.live-join-form { padding: 15px; gap: 8px; border-radius: var(--radius-small); }
   .live-create-form h2 { font-size: 17px; margin: 0; }
   .live-join-form :is(input,button),.live-create-form :is(input,button) { min-height: 44px; }
   .live-signin { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 7px; text-align: left; font-size: 12px; line-height: 1.35; }
@@ -154,10 +154,10 @@
 .live-question-summary > span:nth-child(2) { display:grid; gap:3px; min-width:0; flex:1; }
 .live-question-summary strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .live-question-summary small { color:var(--muted); font-size:12px; }
-.live-question-number { width:30px; height:30px; flex:none; display:grid; place-items:center; border-radius:10px; background:#f0f2f5; font-weight:700; }
+.live-question-number { width:30px; height:30px; flex:none; display:grid; place-items:center; border-radius:var(--radius-compact); background:#f0f2f5; font-weight:700; }
 .live-question-body { display:grid; gap:12px; padding-top:14px; }
 .live-answer-explanation summary { display:grid; gap:2px; }
-.live-market-advanced { border:1px solid var(--line); border-radius:14px; }
+.live-market-advanced { border:1px solid var(--line); border-radius:var(--radius-control); }
 .live-market-advanced summary { display:grid; gap:2px; padding:12px; cursor:pointer; font-weight:650; }
 .live-market-advanced summary span { color:var(--muted); font-size:12px; font-weight:400; }
 .live-market-advanced .live-market-settings-grid { padding:0 12px 12px; }
@@ -191,7 +191,7 @@
   .live-market-settings-grid select { width:100%; min-height:44px; font-size:12px; }
   .live-market-setup { display:grid; gap:10px; }
   .live-market-setup .live-setup-note { font-size:12px; margin:0; }
-  .live-custom-question { display:block!important; padding:12px!important; border-radius:16px!important; }
+  .live-custom-question { display:block!important; padding:12px!important; border-radius:var(--radius-small)!important; }
   .live-custom-question + .live-custom-question { margin-top:8px; }
   .live-question-summary { min-height:44px; font-size:13px; }
   .live-question-summary strong { max-width:28ch; }
