@@ -1,3 +1,7 @@
+import {settleAccount} from '../lib/market-account.mjs';
+import {classroomCommand} from '../lib/classrooms-store.mjs';
+let account;
+const db={rooms:[]};
 // Local-only test double. No project keys, real accounts, email or production updates.
 import {createServer} from 'node:http';
 import {readFileSync as read} from 'node:fs';
@@ -13,6 +17,17 @@ createServer(async(req,res)=>{
    const cmd=JSON.parse(body||'{}');
    const room={id:'training',code:'DEMO12',name:'Demo class',role:'student',assignments:[],members:[],progress:{},memberCount:1};
    res.setHeader('Content-Type','application/json');
+   if(process.env.LIVE_QA==='1'&&!path.includes('profile')){
+    try{
+     if(path.includes('market')){
+      const {db:next,result}=settleAccount(account,cmd);account=next;
+      return res.end(JSON.stringify(result));
+     }
+     const teacher=!!req.headers.authorization;
+     const actor={id:teacher?'qa':'guest',name:teacher?'Test Teacher':'Guest',isGuest:!teacher,space:'accounts'};
+     return res.end(JSON.stringify({...classroomCommand(db,actor,cmd),canTeach:teacher}));
+    }catch(error){res.statusCode=409;return res.end(JSON.stringify({error:error.message}));}
+   }
    return res.end(JSON.stringify(path.includes('profile')?{profile:{full_name:'Test Student'}}:cmd.action==='inspect'?{invitation:{name:room.name,mode:cmd.code==='MARKET'?'market':'quiz'}}:cmd.action==='join'?{room}:{rooms:req.headers.authorization?[room]:[]}));
   }
   if(path==='/cases'){

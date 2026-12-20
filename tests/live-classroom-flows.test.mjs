@@ -88,3 +88,47 @@ test('personal rank stays separate from shared standings even with duplicate nam
  assert.deepEqual(actors.map(actor=>view(actor).myRank).sort(),[1,2,3,4,5]);
  for(const actor of actors)assert.deepEqual(view(actor).rankings,shared.rankings);
 });
+
+test('five teacher questions with a fifth choice, twelve participants, no duplicate seats or early answer leaks',()=>{
+ const db={rooms:[]},quiz=room(db,'Investing principles'),roomId=quiz.id;
+ for(const actor of students)for(let i=0;i<2;i++)run(db,actor,{action:'join',code:quiz.code});
+ assert.equal(db.rooms[0].members.length,12);
+ const questions=Array.from({length:5},(_,i)=>({
+  prompt:'What is '+(i+1)+'% of 100 QAR?',points:100+i,explanation:'One percent of 100 is one.',
+  choices:Array.from({length:5},(_,j)=>({title:(j+1)+' QAR',isCorrect:j===i}))
+ }));
+ const start={action:'start-game',roomId,questions,timerSeconds:30};
+ assert.throws(()=>run(db,students[1],start));
+ run(db,teacher,start);
+ let now=1000,game;
+ for(const [i,q] of questions.entries()){
+  const current=run(db,students[0],{action:'list'},++now).rooms[0].liveGame;
+  assert.equal(current.question.prompt,q.prompt);
+  assert.equal(current.question.correctChoiceId,undefined);
+  for(const actor of students)run(db,actor,{action:'answer',roomId,choiceId:'option-'+(i+1)},now+=100);
+  game=run(db,teacher,{action:'next-question',roomId},++now).room.liveGame;
+ }
+ assert.equal(game.status,'finished');
+ assert.equal(game.rankings.length,12);
+ assert.ok(game.rankings[0].points>game.rankings[11].points);
+});
+
+test('bank points are validated and scored using the configured base',async()=>{
+ const db={rooms:[]},quiz=room(db,'Bank'),roomId=quiz.id;
+ const {curriculumCases}=await import('../public/curriculum.js');
+ const item=curriculumCases[0];
+ run(db,students[0],{action:'join',code:quiz.code});
+ const start={action:'start-game',roomId,caseSlugs:[item.slug],timerSeconds:30};
+ assert.throws(()=>run(db,teacher,{...start,bankPoints:-1}),/points/);
+ run(db,teacher,{...start,bankPoints:400});
+ const {room:answered}=run(db,students[0],{action:'answer',roomId,choiceId:item.content.choices.find(c=>c.isCorrect).id},16000);
+ assert.equal(answered.liveGame.rankings[0].points,400);
+});
+
+test('a market invitation requires an account from the instant the room is created',()=>{
+ const db={rooms:[]};
+ const {room}=run(db,teacher,{action:'create',name:'Market lab',mode:'market'});
+ assert.equal(run(db,guest,{action:'inspect',code:room.code}).invitation.mode,'market');
+ assert.throws(()=>run(db,guest,{action:'join',code:room.code,name:'Guest'}),/Sign in/);
+ assert.equal(run(db,students[0],{action:'join',code:room.code}).room.challengeMode,'market');
+});

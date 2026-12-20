@@ -1,4 +1,4 @@
-import {syncLearningRewards,currentRewardRound,completionClaimId} from './learning-rewards.js';
+import {marketRequest} from './market-client.js';
 
 import {joinPhone} from './country-codes.js';
 import {themeToggleMarkup} from './theme-toggle.js';
@@ -712,7 +712,7 @@ function render() {
   if(state.screen==='profile') return profileView();
   if(state.screen==='market') {
     return openSection('market-root','Opening your market',()=>import('./bidayaat-market.js'),({mountMarket},root)=>{
-      disposeMarket=mountMarket(root,state.user?.id||'guest',completedRewardCases());
+      disposeMarket=mountMarket(root,state.user.id,getClassroomToken);
     });
   }
   if(state.screen==='case') return caseView();
@@ -1146,15 +1146,14 @@ async function markCaseComplete(item,choice,userId){
  const latest=savedPractice()?.progress||[];
  const merged=new Map(state.progress.map(p=>[p.case_slug||p.case_id,p]));for(const p of latest)merged.set(p.case_slug||p.case_id,p);state.progress=[...merged.values()];
  const old=state.progress.find(p=>p.case_slug===item.slug),source=item.originalSlug||item.slug;
- const previous=old?.reward_claim_ids|| (old?.is_completed?[old.reward_case_slug||source]:[]);
- let round=0;try{round=await currentRewardRound(userId);}catch{}
- // Existing completed cases from earlier versions already earned their first-round reward.
- const newClaim=completionClaimId(source,round,Boolean(old?.is_completed));
- const claims=[...new Set([...previous,...(newClaim?[newClaim]:[])])];
- const record={case_slug:item.slug,reward_case_slug:source,reward_claim_ids:claims,selected_choice_id:choice.id,is_completed:true};
+ const record={...old,case_slug:item.slug,reward_case_slug:source,selected_choice_id:choice.id,is_completed:true};
  const index=state.progress.findIndex(p=>p.case_slug===item.slug);if(index<0)state.progress.push(record);else state.progress[index]=record;savePractice();
- try{return await syncLearningRewards(userId,completedRewardCases());}
- catch{toast('Case completed. Open Bidayaat Market to collect your learning reward.');return 0;}
+ try{
+  if(item.classroom&&!item.originalSlug)return 0;
+  const reward=await marketRequest(getClassroomToken(),{action:'reward',id:caseRunId,slug:source,choice:choice.id});
+  return reward.amount;
+ }
+ catch{toast('Case completed. Reward unconfirmed. Retry the case when connected.');return 0;}
 }
 function levelSave(value){const familiarity=clampLevel(value||$('#familiarity')?.value||1);updateLearner({familiarity,level:levelFor(familiarity)});if(!state.session){sessionStorage.setItem(LEVEL_INTENT,String(familiarity));sessionStorage.setItem(AUTH_RETURN,JSON.stringify({view:'path'}));show('demo-signup');}else show('path');}
 function editCase(slug) {
