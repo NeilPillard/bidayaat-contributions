@@ -7,9 +7,7 @@ import './phone-refresh.css';
 import './tour.css';
 import './phone-compact.css';
 import './classroom-visibility.css';
-import './phone-final.css';
-import './phone-theme-audit.css';
-import './phone-redesign.css';
+import './phone-layout.css';
 import './shell.css';
 import './trading.css';
 import './rounds.css';
@@ -30,6 +28,8 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        <link rel="modulepreload" href="/bidayaat-app.js" />
+        <script async src="/startup.js" />
         <script src="/theme.js" />
         <link rel="preconnect" href="https://esm.sh" crossOrigin="anonymous" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />

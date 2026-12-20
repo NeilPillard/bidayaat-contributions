@@ -1,0 +1,6 @@
+{"count":10,"retries":0,"join":{"peak":10,"p95":4,"max":4},"answer":{"peak":10,"p95":9,"max":9},"market-trade":{"peak":10,"p95":4,"max":4},"integrity":"pass"}
+{"count":30,"retries":0,"join":{"peak":29,"p95":9,"max":9},"answer":{"peak":30,"p95":13,"max":13},"market-trade":{"peak":30,"p95":9,"max":9},"integrity":"pass"}
+{"count":60,"retries":0,"join":{"peak":59,"p95":9,"max":9},"answer":{"peak":60,"p95":22,"max":22},"market-trade":{"peak":60,"p95":16,"max":16},"integrity":"pass"}
+{"count":100,"retries":0,"join":{"peak":90,"p95":11,"max":11},"answer":{"peak":100,"p95":36,"max":37},"market-trade":{"peak":100,"p95":31,"max":31},"integrity":"pass"}
+{"count":250,"retries":0,"join":{"peak":136,"p95":26,"max":26},"answer":{"peak":250,"p95":101,"max":102},"market-trade":{"peak":250,"p95":121,"max":122},"integrity":"pass"}
+{"count":500,"retries":120,"join":{"peak":290,"p95":175,"max":195},"answer":{"peak":500,"p95":583,"max":596},"market-trade":{"peak":500,"p95":624,"max":628},"integrity":"pass"}

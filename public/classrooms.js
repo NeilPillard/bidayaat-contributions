@@ -6,7 +6,21 @@ import {appLoadingMarkup} from './app-loading.js';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const when=v=>v?new Date(v).toLocaleString('en',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):'Not started';
 export async function classroomRequest(command,{token,preview}={}){
- let response;try{response=await fetch('/api/classrooms/'+(preview?'?preview='+preview:''),{method:command?'POST':'GET',headers:{...(command?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{})},...(command?{body:JSON.stringify(command)}:{})});}catch{throw new Error('Could not connect to Bidayaat. Make sure the app is running, then try again.');}
+ let response;
+ const attempts=command?.action==='join'?3:1;
+ for(let i=0;i<attempts;i++){
+  try{
+   response=await fetch('/api/classrooms/'+(preview?'?preview='+preview:''),{
+    method:command?'POST':'GET',signal:AbortSignal.timeout(command?15000:6000),
+    headers:{...(command?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{})},
+    ...(command?{body:JSON.stringify(command)}:{})
+   });
+   break;
+  }catch{
+   if(i+1===attempts)throw new Error('Could not connect to Bidayaat. Check your connection and try again.');
+   await new Promise(resolve=>setTimeout(resolve,80*(i+1)+Math.random()*100));
+  }
+ }
  if(!response.ok){let data;try{data=await response.json();}catch{}throw new Error(data?.error||'Classrooms are unavailable. Please try again.');}
  if(command?.action==='attachment')return response.blob();
  try{return await response.json();}catch{throw new Error('Classrooms are temporarily unavailable. Please try again.');}

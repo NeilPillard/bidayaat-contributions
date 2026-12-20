@@ -1,18 +1,23 @@
-import {marketRequest} from './market-client.js';
+import {track,installMetrics} from './metrics.js';
+installMetrics();
+const marketRequest=async(...args)=>(await import('./market-client.js')).marketRequest(...args);
+let renderLevelPicker,renderLevelSelection,renderLevelSkills,completedAtLevel,renderLevelCompletion,
+ levelSyllabus,mountClassrooms,classroomRequest,renderStockLessonChart,renderCaseGraph,curriculumCases,
+ withCurriculum,renderCaseStudy,learning;
+function prepareLearning(){
+ return learning??=import('./learning-bundle.js').then(module=>{
+  ({renderLevelPicker,renderLevelSelection,renderLevelSkills,completedAtLevel,renderLevelCompletion,
+   levelSyllabus,mountClassrooms,classroomRequest,renderStockLessonChart,renderCaseGraph,curriculumCases,
+   withCurriculum,renderCaseStudy}=module);
+ }).catch(error=>{learning=null;throw error;});
+}
 
 import {joinPhone} from './country-codes.js';
 import {themeToggleMarkup} from './theme-toggle.js';
-import {renderLevelPicker,renderLevelSelection,renderLevelSkills,completedAtLevel,renderLevelCompletion} from './level-picker.js';
-import {levelSyllabus} from './syllabus.js';
 import {profileRequest,renderProfile,avatarMarkup,prepareProfilePhoto} from './profile.js';
-import {mountClassrooms,classroomRequest} from './classrooms.js';
 import {appLoadingMarkup} from './app-loading.js';
-import {renderStockLessonChart} from './stock-lesson-chart.js';
 import {learningLevels, clampLevel, difficultyFor, learningLevelLabel} from './learning-levels.js';
-import {renderCaseGraph} from './case-graph.js';
 
-import { curriculumCases, withCurriculum } from './curriculum.js';
-import { renderCaseStudy } from './case-study.js';
 import { investmentOutcomes, nextInvestmentOutcome } from './investment-outcomes.js';
 import { createLandingMarket, bindLandingMarket, challengeResult, bindResult } from './landing-market.js';
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
@@ -44,7 +49,7 @@ const supabaseReady = import('https://esm.sh/@supabase/supabase-js@2').then(({cr
   console.warn('Supabase client unavailable; student and educator previews remain available.', error);
 });
 
-const state = {caseFeedback:'',investmentDay:null,investmentOutcome:0,investmentCompany:'',screen:'landing',authMode:'login',passwordSignIn:false,user:null,session:null,profile:null,membership:null,institution:null,role:null,canEditContent:false,cases:withCurriculum(seedCases),progress:[],learner:{},surprise:null,surpriseRound:[],selectedChoice:'',activeCase:null,authError:'',authNotice:'',demo:false,toastTimer:0,codes:[],roster:[],editorCase:null,editorOpen:false,adminDirectory:[],adminDirectoryError:'',adminInstitutions:[],adminInstitutionError:'',adminInstitutionNotice:'',signupInstitutions:[],signupInstitutionsLoaded:false,signupInstitutionsLoading:false,signupInstitutionsError:'',pendingClassroomCode:''};
+const state = {caseFeedback:'',investmentDay:null,investmentOutcome:0,investmentCompany:'',screen:'landing',authMode:'login',passwordSignIn:false,user:null,session:null,profile:null,membership:null,institution:null,role:null,canEditContent:false,cases:seedCases,progress:[],learner:{},surprise:null,surpriseRound:[],selectedChoice:'',activeCase:null,authError:'',authNotice:'',demo:false,toastTimer:0,codes:[],roster:[],editorCase:null,editorOpen:false,adminDirectory:[],adminDirectoryError:'',adminInstitutions:[],adminInstitutionError:'',adminInstitutionNotice:'',signupInstitutions:[],signupInstitutionsLoaded:false,signupInstitutionsLoading:false,signupInstitutionsError:'',pendingClassroomCode:''};
 let cloudLoading=false, cloudLoadedUserId='';
 let emailReturn = '';
 let emailCode = null;
@@ -340,7 +345,7 @@ function savePractice(){localStorage.setItem(practiceKey(),JSON.stringify({learn
 function ensurePractice(){
  if(state.session)return;
  state.demo=false;state.user=null;state.role='student';state.profile={display_name:'Guest'};state.canEditContent=false;
- const saved=savedPractice();state.learner=saved?.learner||{familiarity:1,level:'beginner'};state.progress=saved?.progress||[];state.cases=withCurriculum([]);
+ const saved=savedPractice();state.learner=saved?.learner||{familiarity:1,level:'beginner'};state.progress=saved?.progress||[];state.cases=withCurriculum?.([])||seedCases;
 }
 function getClassroomToken(){return state.session?.access_token;}
 async function openClassroomCase(item,context){
@@ -720,9 +725,10 @@ function joinView() {
 }
 
 function openSection(id,heading,load,mount) {
-  shell(`<div id="${id}">${appLoadingMarkup({heading,message:'Opening this section…'})}</div>`);
+  shell(`<div id="${id}" aria-busy="true"></div>`);
   const root=document.getElementById(id);
-  load().then(module=>{
+  const waiting=setTimeout(()=>{if(root.isConnected)root.innerHTML=appLoadingMarkup({heading,message:'Opening this section…'});},120);
+  load().finally(()=>{clearTimeout(waiting);root.removeAttribute('aria-busy');}).then(module=>{
     if(root.isConnected)mount(module,root);
   }).catch(error=>{
     if(!root.isConnected)return;
@@ -733,6 +739,13 @@ function openSection(id,heading,load,mount) {
 }
 function render() {
 
+  if(!withCurriculum&&['level','path','case','content','educator'].includes(state.screen)){
+    const screen=state.screen;
+    return openSection('lesson-root','Opening lessons',prepareLearning,()=>{
+      if(screen!==state.screen)return;
+      state.cases=withCurriculum(state.cases);render();
+    });
+  }
   disposeMarket();
   disposeClassrooms();disposeClassrooms=()=>{};
   disposeMarket = () => {};
@@ -801,6 +814,8 @@ function paintScreen({focus = true, transition = false} = {}) {
 }
 
 function show(screen, {replace = false, clearClassroom = false} = {}) {
+  const before=performance.now();
+  requestAnimationFrame(()=>track('route',performance.now()-before));
   if(state.screen==='profile'&&screen!=='profile'){profileDraft=null;profilePhotoVersion++;profilePhotoBusy=false;}
   emailCode = null;
   if(!state.session && requiresAccount(screen)&&!(screen==='classrooms'&&!clearClassroom&&hasClassroomInvite())){sessionStorage.setItem(AUTH_RETURN,JSON.stringify({view:screen,item:screen==='case'?state.activeCase?.slug||'':''}));screen='auth';}
@@ -856,6 +871,7 @@ async function restoreLocation(initial=false){
  if(!state.session)ensurePractice();
  if(!state.session && requiresAccount(view)&&!(view==='classrooms'&&url.searchParams.get('classroom'))){sessionStorage.setItem(AUTH_RETURN,JSON.stringify({view,item}));return show('auth',{replace:true});}
  if(view==='case'){
+  await prepareLearning();
   state.classroomContext=null;
   const saved=JSON.parse(sessionStorage.getItem('bidayaat-classroom-case')||'null');
   if(saved?.slug===item&&saved.userId===(state.user?.id||null)){
@@ -920,12 +936,16 @@ async function loadCloud(restore = false) {
 }
 async function loadCloudData(){
  state.demo=false;state.user=state.session.user;state.role='student';state.canEditContent=state.user.app_metadata?.role==='content_admin';
- const profile=await supabase.from('bidayaat_profiles').select('display_name').eq('user_id',state.user.id).maybeSingle();
+ const [profile,remote]=await Promise.all([
+  supabase.from('bidayaat_profiles').select('display_name').eq('user_id',state.user.id).maybeSingle(),
+  supabase.from('bidayaat_learner_state').select('familiarity,level,hook_choice,hook_completed').eq('user_id',state.user.id).maybeSingle(),
+  prepareLearning()
+ ]);
  state.profile=profile.data||{display_name:state.user.user_metadata?.display_name||'Learner'};
  accountProfile=null;profileDraft=null;await loadAccountProfile();
  const saved=savedPractice();
- const remote=await supabase.from('bidayaat_learner_state').select('familiarity,level,hook_choice,hook_completed').eq('user_id',state.user.id).maybeSingle();
- state.learner=saved?.learner||remote.data||{familiarity:1,level:'beginner'};const chosen=sessionStorage.getItem(LEVEL_INTENT);if(chosen){const familiarity=clampLevel(chosen);state.learner={...state.learner,familiarity,level:levelFor(familiarity)};sessionStorage.removeItem(LEVEL_INTENT);}state.progress=saved?.progress||[];state.cases=withCurriculum([]);
+
+ state.learner=saved?.learner||remote.data||{familiarity:1,level:'beginner'};const chosen=sessionStorage.getItem(LEVEL_INTENT);if(chosen){const familiarity=clampLevel(chosen);state.learner={...state.learner,familiarity,level:levelFor(familiarity)};sessionStorage.removeItem(LEVEL_INTENT);}state.progress=saved?.progress||[];state.cases=withCurriculum?.([])||seedCases;
  // Preserve completion recorded by the previous local curriculum implementation.
  for(const item of curriculumCases){if(state.progress.some(p=>p.case_slug===item.slug))continue;try{const p=JSON.parse(localStorage.getItem(`bidayaat-case-${state.user.id}-${item.slug}`)||'null');if(p?.is_completed)state.progress.push(p);}catch{}}
  savePractice();
@@ -989,6 +1009,7 @@ async function submitAdminInstitution(form){
  finally{if(button.isConnected)button.disabled=false;}
 }
 async function loadAdminWorkspace(session) {
+  await prepareLearning();
   const user=session.user;
   state.demo=false;state.session=session;state.user=user;state.role='content_admin';state.canEditContent=false;
   state.profile={display_name:user.user_metadata?.display_name||user.email?.split('@')[0]||'Bidayaat admin'};

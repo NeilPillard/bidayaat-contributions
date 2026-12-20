@@ -1,0 +1,6 @@
+{"count":10,"join":{"peak":10,"p95":14,"max":14},"answer":{"peak":10,"p95":16,"max":16},"market-trade":{"peak":10,"p95":10,"max":10},"integrity":"pass"}
+{"count":30,"join":{"peak":29,"p95":18,"max":18},"answer":{"peak":29,"p95":32,"max":32},"market-trade":{"peak":30,"p95":24,"max":24},"integrity":"pass"}
+{"count":60,"join":{"peak":58,"p95":26,"max":28},"answer":{"peak":57,"p95":55,"max":57},"market-trade":{"peak":60,"p95":40,"max":42},"integrity":"pass"}
+{"count":100,"join":{"peak":98,"p95":42,"max":43},"answer":{"peak":95,"p95":80,"max":83},"market-trade":{"peak":100,"p95":69,"max":73},"integrity":"pass"}
+{"count":250,"integrity":"22 requests failed: Error: connect ECONNRESET 127.0.0.1:56650"}
+{"count":500,"integrity":"144 requests failed: Error: connect ECONNRESET 127.0.0.1:56650"}

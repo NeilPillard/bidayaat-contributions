@@ -176,13 +176,16 @@ export function mountMarket(root, userId, getToken) {
     profit.dataset.direction = value >= (state.startingCash||MARKET_START_CASH) ? 'up' : 'down';
     for (const item of state.companies) {
       const priceCell=find(`[data-price="${item.symbol}"]`);
+      const row=priceCell.closest('[data-symbol]');
+      if(row&&row.getAttribute('aria-pressed')!==String(selected===item.symbol))row.setAttribute('aria-pressed',String(selected===item.symbol));
+      if(previousQuotes[item.symbol]===item.price){delete priceCell.dataset.flash;continue;}
       priceCell.textContent=money(item.price);
       if(previousQuotes[item.symbol]!==item.price){priceCell.dataset.flash=item.price>previousQuotes[item.symbol]?'up':'down';previousQuotes[item.symbol]=item.price;}else delete priceCell.dataset.flash;
       const change = (item.price / item.open - 1) * 100;
       const quote = find(`[data-change="${item.symbol}"]`);
       quote.textContent = `${change >= 0 ? '+' : ''}${change.toFixed(2)}%`;
       quote.dataset.direction = change >= 0 ? 'up' : 'down';
-      find(`[data-symbol="${item.symbol}"]`).setAttribute('aria-pressed', String(selected === item.symbol));
+
     }
     find('[data-market-sector]').textContent = `${company.symbol} · ${company.sector}`;
     find('[data-market-name]').textContent = company.name;
@@ -422,9 +425,11 @@ export function mountMarket(root, userId, getToken) {
     if(event.target.id==='market-search')filterWatch();
   }
   const refresh=()=>transact().then(()=>{
+    if(disposed)return;
     root.querySelector('[data-app-loading]')?.remove();root.classList.remove('market-is-loading');root.removeAttribute('aria-busy');
     delete page.dataset.offline;find('.market-connection').hidden=true;
   }).catch(error=>{
+    if(disposed)return;
     root.querySelector('[data-app-loading]')?.remove();root.classList.remove('market-is-loading');root.removeAttribute('aria-busy');
     if(revision<0)page.dataset.offline='true';
     find('.market-connection').hidden=false;find('.market-connection').textContent=error.message;

@@ -1,3 +1,5 @@
+import {startAllowed} from '../../../lib/pilot.mjs';
+import {watchRoom,notifyRoom} from '../../../lib/room-events.mjs';
 import {hasSameRequestOrigin} from '../../../lib/request-origin.mjs';
 import {NextResponse} from 'next/server';
 import {randomBytes,createHash} from 'node:crypto';
@@ -81,7 +83,15 @@ async function handle(request){
   const {actor,cookie,guestCookie,authenticated}=await identity(request,request.nextUrl.searchParams.get('preview'),command);
   if(['start','attempt'].includes(command.action)&&!authenticated)throw new ClassroomError('Sign in to practice this case.',401);
   if(command.action==='create'&&actor.space==='accounts'&&!actor.canTeach)throw new ClassroomError('A teacher account is required to create a classroom.',403);
+  if(!startAllowed(actor,command.action))throw new ClassroomError("New activities are currently restricted. Your classroom is saved.",503);
   const result=await runCommand(actor,command);
+  const watch=request.nextUrl.searchParams.get('watch');
+  if(watch&&command.action==='list'){
+   if(!result.rooms.some(room=>room.id===watch))throw new ClassroomError('Classroom not found.',404);
+   if(await cloudflareStore())return new Response(null,{status:204});
+   return new Response(watchRoom(actor.space+':'+watch,request.signal),{headers:{'Content-Type':'text/event-stream','Cache-Control':'private, no-store','X-Accel-Buffering':'no'}});
+  }
+  if(command.action!=='list'&&(result.room?.id||result.roomId))notifyRoom(actor.space+':'+(result.room?.id||result.roomId));
   if(command.action==='list')result.canTeach=Boolean(actor.canTeach||actor.previewRole==='teacher');
   // File content is never included in ordinary classroom responses.
   if(result.attachment){const a=result.attachment;const response=new NextResponse(Buffer.from(a.data,'base64'),{headers:{'Content-Type':a.type,'Content-Disposition':`attachment; filename="${a.name.replace(/[^a-zA-Z0-9._-]/g,'_')}"`,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});return response;}

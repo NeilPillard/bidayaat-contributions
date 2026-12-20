@@ -52,3 +52,13 @@
 .guided-tour-card .guided-task button{background:#e4f4ea;color:#154729;border:1px solid #92b49f;font-weight:600}
 .guided-tour-card .guided-task input{border-color:#759380}
 .guided-tour-card .guided-task button:focus-visible{outline:3px solid #4d926b;outline-offset:1px}
+:where(button,a,select,input,textarea,summary,[tabindex]):focus-visible{outline:3px solid #12623b;outline-offset:3px}
+html[data-theme=dark] :where(button,a,select,input,textarea,summary,[tabindex]):focus-visible{outline-color:#9ce0b2}
+.workspace [data-connection]{position:sticky;top:0;z-index:20;padding:12px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:14px}
+.live-page .live-leaderboard li{overflow-wrap:anywhere}
+.live-page .intermission [data-countdown]{color:var(--ink)}
+@media(pointer:coarse),(max-width:760px){
+ .workspace :is(.live-page button,.market-page button,.live-page summary,.market-page summary,.live-page input:not([type=checkbox],[type=radio])){min-height:44px}
+ .workspace .live-page :is(input,textarea,select){font-size:16px}
+ .guided-tour-card .guided-tour-actions button{min-height:44px}
+}
