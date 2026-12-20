@@ -574,10 +574,10 @@ function notebook(){
 }
 function studySummary(){
  const {topics,week,review,saved}=notebook().report(state.cases.filter(c=>!c.classroom&&c.is_published!==false));
- const list=items=>items.map(c=>`<button data-action="open-case" data-value="${esc(c.slug)}">${esc(c.title)} →</button>`).join('');
+ const list=(items,reviewing=false)=>items.map(c=>`<button data-action="${reviewing?'review-case':'open-case'}"  data-value="${esc(c.slug)}">${esc(c.title)} →</button>`).join('');
  return `<details class="study-log"><summary>My study log · ${saved.length} saved</summary>
  <p>${week} distinct cases attempted in the last 7 days on this device.</p>
- <h3>Suggested revision</h3>${list(review)||'<p>Cases you find challenging will appear here.</p>'}
+ <h3>Suggested revision</h3><p>Missed cases appear here. After a correct retry, review them again after 1, 3 and then 7 days.</p>${list(review,true)||'<p>Cases you find challenging will appear here.</p>'}
  <h3>Saved cases</h3>${list(saved)||'<p>Use Save case while studying to return here.</p>'}
  <h3>First attempts by topic</h3>${Array.from(topics,([topic,n])=>`<p>${esc(topic)} · ${n.right} of ${n.total} correct</p>`).join('')||'<p>Answer a question to start tracking progress.</p>'}
  </details>`;
@@ -628,13 +628,14 @@ function chartPath(points,width=280,height=100,color='var(--leaf)') {
   return `<path d="${path}" fill="none" stroke="${color}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
 }
 function contentOf(item) { return item.content || {}; }
-function openCase(slug) {
+function openCase(slug,reviewing=false) {
   replayingCase=false;caseRunId=crypto.randomUUID();
   state.activeCase=state.cases.find(c=>c.slug===slug) || null;
   if(!state.activeCase){toast('That case is not available.');return}
   if(!state.activeCase.classroom)state.classroomContext=null;
   const record=state.activeCase.classroom?classroomRecord(state.activeCase):progressFor(slug);
-  state.selectedChoice=record?.selected_choice_id||record?.selectedChoice||'';
+  replayingCase=reviewing&&!state.activeCase.classroom&&!!record?.is_completed;
+  state.selectedChoice=replayingCase?'':record?.selected_choice_id||record?.selectedChoice||'';
   state.caseFeedback = '';
   show('case');
 }
@@ -1330,9 +1331,10 @@ async function saveCaseProgress() {
         completed=result.progress.completed&&choice.isCorrect&&!ctx.preview;
       }
     } else completed=item.content.kind!=='historical'||choice.isCorrect;
-    if(completed)reward=await markCaseComplete(item,choice,userId);
+    const practiceReview=replayingCase&&!item.classroom&&progressFor(item.slug)?.is_completed;
+    if(completed&&!practiceReview)reward=await markCaseComplete(item,choice,userId);
     if(!stillOpen())return;
-    if(completed)replayingCase=false;
+    if(completed&&!practiceReview)replayingCase=false;
     if(!item.classroom&&!guidedTour)notebook().record(item.slug,!!choice.isCorrect);
     state.caseFeedback=choice.id;
     render();
@@ -1402,6 +1404,7 @@ app.addEventListener('click',async event=>{
     if(action==='market-surprises'){
       return show('market');
     }
+    if(action==='review-case'){return openCase(value,true)}
     if(action==='open-case'){return openCase(value)}
     if(action==='choose'){
       if(!replayingCase&&(state.activeCase.classroom?classroomRecord(state.activeCase)?.completed:progressFor(state.activeCase.slug)?.is_completed))return;

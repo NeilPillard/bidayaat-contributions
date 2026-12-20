@@ -98,3 +98,77 @@ test('response distribution is teacher-only after the reveal',()=>{
  assert.deepEqual(reveal.distribution,[1,0]);assert.equal(reveal.revisit,false);
  assert.equal(run('a','list',14002).rooms[0].liveGame.distribution,undefined);
 });
+
+test('closed quiz excludes later joins, preserves export and forbids stale controls',()=>{
+ const {run}=setup('quiz');
+ const config={liveVersion:2,readyOnly:true,questions:[question]};
+ const g=run('host','start-game',100,config).room.liveGame;
+ assert.throws(()=>run('host','reset-game',101),/Finish/);
+ run('a','answer',4100,{gameId:g.id,index:0,choiceId:'option-1'});
+ run('late','join',4200);
+ const final=run('host','finish-game',5000).room;
+ assert.equal(final.liveGame.topThree.length,1);
+ assert.equal(final.results[0].rows.length,4);
+ const after=run('new','join',5100).room.liveGame;
+ assert.equal(after.myRank,0);
+ assert.equal(after.summary,null);
+ assert.deepEqual(after.rankings,final.liveGame.rankings);
+ run('host','reset-game',5200,{gameId:g.id});
+ assert.throws(()=>run('host','start-game',5300,config),/check in/);
+ run('b','ready',5400);run('b','ready',5401);
+ const next=run('host','start-game',5500,config).room.liveGame;
+ assert.equal(next.participantCount,1);
+ assert.throws(()=>run('host','finish-game',5600,{gameId:g.id}),/changed/);
+ assert.equal(run('a','list',5700).rooms[0].liveGame.needsCheckIn,true);
+ assert.equal(run('a','join',5800).room.liveGame.participantCount,2);
+ assert.equal(run('host','finish-game',5900).room.liveGame.topThree.length,0);
+});
+
+test('duplicate student names stay distinct through a profile change and export',()=>{
+ const {db,run,room}=setup('quiz');
+ for(const id of ['e','f']) classroomCommand(db,{...actor(id),name:'Alex'},{action:'join',code:room.code},2);
+ run('host','start-game',100,{liveVersion:2,questions:[question]});
+ const final=run('host','finish-game',5000).room;
+ assert.deepEqual(final.results[0].rows.slice(-2).map(r=>r.name),['Alex','Alex (2)']);
+ assert.deepEqual(run('e','list',6000).rooms[0].liveGame.rankings.map(r=>r.name),final.results[0].rows.map(r=>r.name));
+});
+
+test('quiz pause blocks answers without losing time, per-question durations scale and reports exclude skips from mean',()=>{
+ const {run}=setup('quiz');
+ const config={liveVersion:2,questions:[{...question,seconds:'10'},{...question,seconds:20}],timeScale:1.5};
+ const game=run('host','start-game',0,config).room.liveGame;
+ const ref={gameId:game.id,index:0};
+ assert.equal(game.deadline,18000);
+ assert.throws(()=>run('a','pause-quiz',5000,ref));
+ run('host','pause-quiz',5000,ref);
+ assert.throws(()=>run('a','answer',6000,{...ref,choiceId:'option-1'}));
+ assert.equal(run('host','resume-quiz',25000,ref).room.liveGame.deadline,38000);
+ run('a','answer',26000,{...ref,choiceId:'option-1'});
+ run('host','reveal',39000,ref);
+ const next=run('host','next-question',40000,ref).room.liveGame;
+ assert.equal(next.timerSeconds,30);
+ assert.throws(()=>run('host','pause-quiz',45000,ref));
+ const result=run('host','finish-game',46000).room.results[0];
+ assert.deepEqual(result.questions[0].counts,[1,0]);
+ assert.equal(result.questions[0].skipped,3);
+ assert.equal(result.questions[0].mean,3);
+ assert.equal(result.questions[1].mean,null);
+ assert.equal(run('a','list',47000).rooms[0].results,undefined);
+});
+
+test('only the owner can rotate invites, rename or adjust readiness before a launch',()=>{
+ const {run,room}=setup('quiz');
+ for(const action of ['mark-away','rename-room','rotate-invite'])assert.throws(()=>run('a',action,10,{name:'Changed',memberId:'b'}),/access/);
+ assert.throws(()=>run('host','mark-away',10,{memberId:'host'}));
+ assert.equal(run('host','rename-room',10,{name:'Finance 101'}).room.name,'Finance 101');
+ const replacement=run('host','rotate-invite',11).room.code;
+ assert.notEqual(replacement,room.code);
+ assert.throws(()=>run('next','join',12),/not found/);
+ run('next','join',13,{code:replacement});
+ run('host','mark-away',14,{memberId:'a'});
+ const g=run('host','start-game',15,{questions:[question],liveVersion:2,readyOnly:true}).room.liveGame;
+ assert.equal(g.participantCount,4);
+ assert.throws(()=>run('host','rotate-invite',16));
+ const finish=run('host','finish-game',4100).room;
+ assert.ok(finish.liveGame.rankings.every(r=>r.rank===null));
+});

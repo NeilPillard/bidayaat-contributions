@@ -11,7 +11,13 @@ export function studyLog(user,storage,now=Date.now()){
  return {
   saved:slug=>!!get(slug).saved,
   toggle:slug=>write(slug,{saved:!get(slug).saved}),
-  record:(slug,right)=>write(slug,{first:get(slug).first??right,missed:get(slug).missed||!right,last:now,solved:right}),
+  record(slug,right){
+   const old=get(slug);
+   const missed=old.missed||!right;
+   const stage=!right?0:Math.min(3,(old.stage||0)+(now>=(old.due||0)?1:0));
+   const due=!right?now:old.due>now?old.due:now+[0,1,3,7][stage]*86400000;
+   return write(slug,{first:old.first??right,missed,last:now,solved:right,stage,due});
+  },
   report(cases){
    const topics=new Map(),review=[],saved=[];
    let week=0;
@@ -20,7 +26,7 @@ export function studyLog(user,storage,now=Date.now()){
     if(r.saved)saved.push(item);
     if(typeof r.first!=='boolean')continue;
     if(now-r.last<7*86400000&&now>=r.last)week++;
-    if(r.missed)review.push(item);
+    if(r.missed&&(!r.solved||now>=(r.due??r.last+86400000)))review.push(item);
     const topic=item.topic||'Investing';
     const count=topics.get(topic)||{right:0,total:0};
     count.total++;count.right+=Number(r.first);topics.set(topic,count);

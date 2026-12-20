@@ -142,3 +142,17 @@ html[data-theme=dark] .investment-blue{--investment-color:#84afff}
  .workspace .live-page .quiz-prompt{line-height:1.35;overflow-wrap:anywhere}
  .workspace .live-page .live-game.panel{padding:16px}
 }
+
+.workspace .question-order{display:flex;flex-wrap:wrap;gap:8px}
+.workspace .question-order button,.quiz-history summary{min-height:44px;padding:10px 14px;cursor:pointer;color:var(--ink);background:var(--surface-subtle);border-radius:var(--radius-control);font:inherit}
+.workspace .question-order button:disabled{opacity:.45;cursor:default}
+.question-seconds{display:grid;gap:6px;font-size:.9rem}
+.quiz-history{margin-block:16px;overflow-wrap:anywhere}
+.quiz-history details{padding:8px}
+.quiz-history p{padding-block:12px;border-bottom:1px solid var(--line);line-height:1.6}
+.workspace .live-podium{max-height:45vh;overflow:auto}
+@media(max-width:760px){
+ .workspace .live-page .live-game-top{position:sticky;top:env(safe-area-inset-top,0px);background:var(--surface);z-index:2}
+ .workspace .quiz-material summary{min-height:44px;align-content:center}
+ .workspace .live-choice{overflow-wrap:anywhere;min-height:48px;line-height:1.45}
+}
