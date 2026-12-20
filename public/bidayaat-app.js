@@ -55,9 +55,10 @@ function isAdminPath() { return location.pathname.replace(/\/+$/, '') === '/admi
 function hasClassroomInvite(){const url=new URL(location.href);return url.searchParams.get('view')==='classrooms'&&Boolean(url.searchParams.get('classroom'));}
 const guidedSteps={
   case:[
-    {targets:['.lesson-story'],title:'Read the situation',body:'Identify the decision and the assumptions before looking at the numbers.'},
-    {targets:['.lesson-facts'],title:'Check the evidence',body:'Compare the figures here with the chart. Open exact values when available.'},
-    {targets:['.lesson-question'],title:'Make your decision',body:'Select one answer, then check your decision to see the reasoning.'}
+   {targets:['.lesson-story','.case-intro','.case-head'],title:'Read the situation',body:'Identify the decision. Now open the supporting details.',task:'inspect',label:'Inspect evidence'},
+   {targets:['.lesson-facts dt','.lesson-facts','.data-point','.lesson-question'],title:'Check the evidence',body:'Compare the figures before answering. This is a rehearsal.',task:'choose',label:'Try the question'},
+   {targets:['.lesson-question','.case-prompt'],title:'Make a decision',body:'Choose an answer to see why. No progress or rewards will be recorded.',task:'answer'},
+   {targets:['.lesson-question','.case-prompt'],title:'Check your reasoning',body:'Correct decisions can earn 500 virtual QAR once per case per market round.'}
   ],
   investment:[
     {targets:['.challenge-return'],title:'Your return',body:'Compare the final value with your original 100 QAR.'},
@@ -69,25 +70,19 @@ const guidedSteps={
     {targets:['.investment-news','.investment-news-item'],title:'Choose a company',body:'Read both headlines, then select the company you would invest in to see the outcome.'},
   ],
   path:[
-    {targets:['.learn-head'],title:'Your learning path',body:'Choose a level to see its case studies.'},
-    {targets:['.path-feature .btn','.path-feature','.path-library .panel-head'],title:'Start with a case',body:'Open the next case, read the situation, choose what you would do, then review the explanation. Your decisions are for learning, not grades.'},
-    {targets:['.path-library .panel-head','.path-library'],title:'Browse the cases',body:'The case list is grouped into modules. Open a module to see its lessons and your completion progress.'},
-    {targets:['.path-progress'],title:'Track your progress',body:'This shows how many cases you have completed in this level. You can change your starting level at any time.'},
+    {targets:['.learn-head'],title:'Your learning path',body:'Open a case and try a decision. Your answer here won’t affect your progress.',task:'case',label:'Open case'}
   ],
   market:[
-    {targets:['.market-pulse','.market-snapshot-tile'],title:'Read the market snapshot',body:'The index starts at 100. It rises or falls as company prices change.'},
-    {targets:['.market-watch .market-search'],title:'Choose a company',body:'Search by name or symbol, then select a company from the list to see its details.'},
-    {targets:['.market-chart-controls'],title:'Explore the chart',body:'Switch between candles and a line, change the time window, or pause the chart to inspect a move.'},
-    {targets:['.market-order','.market-order-fields','.market-order-tabs'],title:'Place a practice order',body:'Enter whole shares and check the estimated cost or proceeds before placing a virtual order.'},
-    {targets:['.market-account','.market-cash-card'],title:'Keep track of your portfolio',body:'Available cash, total value, and profit or loss update as your simulated holdings change. Your balance has no real-world cash value.'},
+    {targets:['.market-account','.market-cash-card'],title:'Virtual money',body:'Available cash is what you can spend. Portfolio value includes the shares you own.',label:'Find a company',task:'list'},
+    {targets:['.market-watch-row'],title:'Choose a company',body:'Select a stock to open its chart. This walkthrough won’t place an order.',task:'company'},
+    {targets:['.market-chart-inspection','.market-price-chart','.market-chart-controls'],title:'Read the price',body:'The line connects closing prices. Compare its beginning with the latest point.',task:'line',label:'Show line chart'},
+    {targets:['.trade-dock','.market-order-tabs','.market-order'],title:'Try a purchase',body:'Example only · Buy one share at 100 QAR from a 1,000 QAR balance.',task:'buy',label:'Simulate purchase'},
+    {targets:['.market-portfolio','.desk-tabs','.market-account'],title:'Inspect your holdings',body:'The example leaves 900 QAR and one share worth 100 QAR. Your real practice portfolio is unchanged.'}
   ],
   classrooms:[
-    {targets:['.live-heading'],title:'Learn together',body:'Classrooms let teachers host live quizzes and give students a place to join and play.'},
-    {targets:['.live-create-form[data-form="create"] h2','.live-desktop-note'],title:'Create a classroom',body:'Teachers can create a room on a laptop, then share its join code or link with students.'},
-    {targets:['.live-create-form[data-form="join"]','.live-join-form','#join-code-account','#join-code','.live-join-form button[type="submit"]'],title:'Join with a code',body:'Use a code or invite link to join. For a market competition, sign in with your student email.'},
-    {targets:['.live-existing-rooms .live-section-head','.live-lobby-main .live-section-head'],title:'Open a classroom',body:'Your rooms appear here. Open one to see who has joined, share its link, and prepare the quiz.'},
-    {targets:['.live-setup-modes'],title:'Set up an activity',body:'Choose a live quiz or a Bidayaat Market competition. Quizzes can use existing questions or your own; market competitions let you set the market direction, interest rate, starting balance, and duration.'},
-    {targets:['.live-leaderboard .live-section-head','.live-market-stats','.live-game-top'],title:'Play and follow the scores',body:'Quiz scores reward faster correct answers. In a market competition, students trade with virtual QAR and compare portfolio values on the live leaderboard.'},
+    {targets:['.live-heading'],title:'Join a classroom',body:'An invite link fills the class code. For a quiz, guests only need a name. Try the example code BD1234.',task:'join'},
+    {targets:['.live-create-form[data-form="join"]','.live-join-form','.live-heading'],title:'Choose an activity',body:'Quizzes reward accurate, quick answers. Market rankings use virtual portfolio value. Which requires a verified account?',task:'activity'},
+    {targets:['.live-create-form[data-form="create"] h2','.live-setup-modes','.live-heading'],title:'Host a session',body:'Teachers use a laptop to choose an activity, name the class, share its QR code and start once students are ready.'}
   ],
 };
 let guidedTour=null,guidedTourWait=0;
@@ -108,7 +103,7 @@ function clearGuidedTour(markSeen=false){
  if(!guidedTour)return;
  const {area,layer,onKey,trigger,frame}=guidedTour;
  if(frame)cancelAnimationFrame(frame);
- guidedTour.observer?.disconnect();
+ guidedTour.observer?.disconnect();guidedTour.guard?.disconnect();
  if(markSeen){try{localStorage.setItem(TOUR_SEEN+area,'1');}catch{}}
  document.body.classList.remove('guided-tour-open');app.inert=false;
  const footer=document.querySelector('.site-footer');if(footer)footer.inert=false;
@@ -184,9 +179,46 @@ function resizeTour(){
 function showGuidedStep(){
  if(!guidedTour)return;
  const {steps,layer}=guidedTour;
- const step=steps[guidedTour.index],target=step?.target;
- if(!target?.isConnected){clearGuidedTour(true);return;}
+ const step=steps[guidedTour.index],target=step&&findTourTarget(step);
+ if(!target?.isConnected||!target.offsetWidth){if(guidedTour.index<steps.length-1){guidedTour.index++;return showGuidedStep();}clearGuidedTour(true);return;}
  guidedTour.target=target;
+ const actions=layer.querySelector('.guided-tour-actions'),next=layer.querySelector('[data-tour="next"]');
+ next.hidden=!!step.task;
+ layer.querySelector('.guided-task')?.remove();
+ const task=document.createElement('div');task.className='guided-task';
+ actions.before(task);
+ const offer=(label,fn)=>{
+  const button=document.createElement('button');button.textContent=label;button.onclick=fn;task.append(button);
+ };
+ const advance=()=>moveGuidedTour(1,true);
+ const marketNav=view=>document.querySelector('.desk-tabs [data-view="'+view+'"]')?.click();
+ if(step.task==='case')offer(step.label,()=>{
+  const slug=document.querySelector('[data-action="open-case"]')?.dataset.value;
+  if(!slug)return clearGuidedTour();
+  openCase(slug);guidedTour.area='case';guidedTour.screen='case';guidedTour.index=0;
+  guidedTour.steps=guidedSteps.case.map(x=>({...x,target:findTourTarget(x)}));showGuidedStep();
+ });
+ if(step.task==='inspect')offer(step.label,()=>{
+  for(const details of app.querySelectorAll('.lesson-story details,.case-reference,details:has(.lesson-facts)'))details.open=true;
+  advance();
+ });
+ if(step.task==='choose')offer(step.label,advance);
+ if(step.task==='answer')for(const choice of state.activeCase.content.choices)offer(choice.title,()=>{
+  steps[guidedTour.index+1].body=(choice.isCorrect?'Correct. ':'Try again in Practice. ')+(choice.explanation||'')+' '+guidedSteps.case.at(-1).body;
+  advance();
+ });
+ if(step.task==='list')offer(step.label,()=>{marketNav('market');advance();});
+ if(step.task==='company'){
+  for(const row of [...app.querySelectorAll('.market-watch-row:not([hidden])')].slice(0,3))offer(row.dataset.symbol,()=>{row.click();advance();});
+ }
+ if(step.task==='line')offer(step.label,()=>{app.querySelector('[data-mode="line"]')?.click();advance();});
+ if(step.task==='buy')offer(step.label,()=>{marketNav('portfolio');advance();});
+ if(step.task==='join'){
+  const field=document.createElement('input');field.placeholder='Example code';field.setAttribute('aria-label','Example class code');task.append(field);
+  offer('Try joining',()=>{if(field.value.trim().toUpperCase()==='BD1234')advance();else{field.setCustomValidity('Enter BD1234 for this example.');field.reportValidity();field.oninput=()=>field.setCustomValidity('');}});
+ }
+ if(step.task==='activity'){offer('Live quiz',()=>layer.querySelector('.guided-tour-copy').textContent='Guests can join quizzes by name. Try the other activity.');offer('Market competition',advance);}
+ if(!task.children.length)next.hidden=false;
  layer.querySelector('.guided-tour-count').textContent=`${String(guidedTour.index+1).padStart(2,'0')} / ${String(steps.length).padStart(2,'0')}`;
  layer.querySelector('.guided-tour-title').textContent=step.title;
  layer.querySelector('.guided-tour-copy').textContent=step.body;
@@ -195,15 +227,22 @@ function showGuidedStep(){
  layer.querySelector('[data-tour="next"]').textContent=guidedTour.index===steps.length-1?'Done':'Next';
  guidedTour.card.scrollTop=0;
  scrollGuidedTour();
- layer.querySelector('[data-tour="next"]').focus({preventScroll:true});
+ (task.firstElementChild||next).focus({preventScroll:true});
 }
-function moveGuidedTour(direction){
+function moveGuidedTour(direction,completed=false){
+ if(direction>0&&!completed&&guidedTour?.layer.querySelector('[data-tour=next]').hidden)return;
  if(!guidedTour)return;
+ if(direction<0&&guidedTour.area==='market'){
+  if(guidedTour.index===2)app.querySelector('.desk-tabs [data-view="market"]')?.click();
+  if(guidedTour.index===4)app.querySelector('.market-watch-row[aria-pressed="true"]')?.click();
+ }
  if(direction>0&&guidedTour.index===guidedTour.steps.length-1){clearGuidedTour(true);return;}
  guidedTour.index=Math.max(0,guidedTour.index+direction);showGuidedStep();
 }
 function startGuidedTour(area=state.screen,startIndex=0){
- const steps=guidedSteps[area]?.map(step=>({...step,target:findTourTarget(step)})).filter(step=>step.target);
+ if(app.querySelector('[data-immersive],dialog[open]'))return;
+ if(area==='market')app.querySelector('.desk-tabs [data-view="market"]')?.click();
+ const steps=guidedSteps[area]?.map(step=>({...step,target:findTourTarget(step)})).filter(step=>step.target||['market','case'].includes(area));
  if(!steps?.length)return;
  const trigger=document.activeElement;clearGuidedTour(false);
  const layer=document.createElement('div');layer.className='guided-tour-layer';
@@ -220,6 +259,10 @@ function startGuidedTour(area=state.screen,startIndex=0){
  window.addEventListener('scroll',alignSpotlight,{passive:true});
  window.addEventListener('resize',resizeTour);
  guidedTour={spacer,area,screen:state.screen,steps,index:Math.min(startIndex,steps.length-1),target:null,layer,card:layer.querySelector('.guided-tour-card'),focus:layer.querySelector('.guided-tour-focus'),onKey,trigger:trigger instanceof HTMLElement&&trigger!==document.body?trigger:null};
+ guidedTour.guard=new MutationObserver(()=>{
+  if(guidedTour&&(state.screen!==guidedTour.screen||app.querySelector('[data-immersive]')||!guidedTour.target?.isConnected))clearGuidedTour();
+ });
+ guidedTour.guard.observe(app,{childList:true,subtree:true});
  showGuidedStep();
  if(guidedTour && typeof ResizeObserver!=='undefined'){
   const tour=guidedTour;
@@ -232,7 +275,7 @@ function startGuidedTour(area=state.screen,startIndex=0){
   tour.observer.observe(tour.card);
  }
 }
-function queueGuidedTour(screen,force=false){clearTimeout(guidedTourWait);if(guidedTour||!force||!guidedSteps[screen])return;guidedTourWait=setTimeout(()=>startGuidedTour(screen),180);}
+function queueGuidedTour(screen,force=false){clearTimeout(guidedTourWait);if(guidedTour||!force||!guidedSteps[screen])return;startGuidedTour(screen);}
 function saveDemo() {
   if (!state.demo) return;
   const learnerName = state.role === 'student' ? state.profile.display_name : demoStore()?.learnerName;

@@ -1,6 +1,7 @@
 export function createClient(){
- const user={id:'qa',email:'test@example.invalid',user_metadata:{display_name:'Test Student'}};
- const session={user,access_token:'local-fixture'};
+ const learner=new URLSearchParams(location.search).has('learner');
+ const user={id:learner?'learner':'qa',email:'test@example.invalid',user_metadata:{display_name:'Test Student'}};
+ const session={user,access_token:learner?'local-learner':'local-fixture'};
  const query={select:()=>query,eq:()=>query,maybeSingle:async()=>({data:null}),upsert:async()=>({})};
  return {from:()=>query,rpc:async()=>({data:[]}),auth:{
   getSession:async()=>({data:{session:new URLSearchParams(location.search).has('student')?session:null}}),

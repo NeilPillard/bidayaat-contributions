@@ -426,8 +426,6 @@ html[data-theme="dark"] .live-page .live-negative { color:#ff9d92; }
 }
 @media(max-width:760px){
  .workspace .live-market-summary .live-game-top {min-height:44px}
- .workspace .live-market-summary .market-context:not([open]) {position:absolute;left:0;top:6px}
- .workspace .live-market-summary:has(.market-context:not([open])) .live-game-top .live-chip {visibility:hidden}
  .workspace .live-market-summary .market-context summary {font-size:14px}
  .workspace .live-market-summary .personal-rank {display:flex;align-items:center;min-height:44px}
  .workspace .live-market-summary .live-game-top {display:grid;grid-template-columns:minmax(0,1fr) auto auto;column-gap:10px}

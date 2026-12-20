@@ -27,3 +27,28 @@
 .workspace .live-page .trading-strip{position:sticky;top:0;z-index:12;display:flex;justify-content:space-between;align-items:center;background:var(--surface);color:var(--ink);padding:8px 12px;border-radius:16px;gap:8px;font-variant-numeric:tabular-nums}
 .trading-strip .personal-rank{display:inline-flex!important;align-items:center;min-height:44px}
 @media(max-width:480px){.workspace .live-page .trading-strip{font-size:12px;padding:4px 8px;flex-wrap:wrap}}
+.guided-task{display:flex;flex-wrap:wrap;gap:6px;max-width:440px}
+.guided-task:empty,.guided-tour-actions button[hidden]{display:none!important}
+.guided-task :is(input,button){font:inherit;font-size:14px;line-height:1.35;border-radius:14px;min-height:44px;padding:8px 14px;border:1px solid white;color:#123525;background:white;max-width:100%}
+.guided-task input{width:150px;font-size:16px}
+.guided-tour-card:has(.guided-task:not(:empty)){max-height:52dvh}
+.guided-tour-content:has(.guided-task:not(:empty)){align-items:center}
+.guided-task button:focus-visible{outline:3px solid #ffcf65;outline-offset:1px}
+@media(max-width:900px){.guided-tour-content:has(.guided-task:not(:empty)){display:block}.guided-task{margin-top:6px}.guided-tour-actions{margin-top:8px}}
+@media(prefers-reduced-motion:no-preference){
+ button{transition:background-color .12s,color .12s,box-shadow .12s}
+ [role=switch]{transition:background-color .18s}
+ .panel{transition:box-shadow .22s}
+ dialog[open]{animation:arrive .28s ease-out}
+ .workspace{animation:arrive .24s ease-out}
+ .live-podium{animation:arrive .85s ease-out}
+ .live-leaderboard li{transition:background-color .45s}
+ .market-account strong,[data-worth]{transition:color .3s}
+ @keyframes arrive{from{opacity:.75;transform:translateY(4px)}to{opacity:1;transform:none}}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
+}
+.guided-tour-card .guided-task button{background:#e4f4ea;color:#154729;border:1px solid #92b49f;font-weight:600}
+.guided-tour-card .guided-task input{border-color:#759380}
+.guided-tour-card .guided-task button:focus-visible{outline:3px solid #4d926b;outline-offset:1px}

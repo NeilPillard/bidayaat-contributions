@@ -23,8 +23,9 @@ createServer(async(req,res)=>{
       const {db:next,result}=settleAccount(account,cmd);account=next;
       return res.end(JSON.stringify(result));
      }
-     const teacher=!!req.headers.authorization;
-     const actor={id:teacher?'qa':'guest',name:teacher?'Test Teacher':'Guest',isGuest:!teacher,space:'accounts'};
+     const learner=req.headers.authorization==='Bearer local-learner';
+     const teacher=!!req.headers.authorization&&!learner;
+     const actor=learner?{id:'learner',name:'QA Student',space:'accounts'}:{id:teacher?'qa':'guest',name:teacher?'Test Teacher':'Guest',isGuest:!teacher,space:'accounts'};
      return res.end(JSON.stringify({...classroomCommand(db,actor,cmd),canTeach:teacher}));
     }catch(error){res.statusCode=409;return res.end(JSON.stringify({error:error.message}));}
    }
