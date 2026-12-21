@@ -20,7 +20,7 @@ import {appLoadingMarkup} from './app-loading.js';
 import {learningLevels, clampLevel, difficultyFor, learningLevelLabel} from './learning-levels.js';
 
 import { investmentOutcomes, nextInvestmentOutcome } from './investment-outcomes.js';
-import { createLandingMarket, bindLandingMarket, challengeResult } from './landing-market.js';
+import { createLandingMarket, bindLandingMarket, challengeResult, nextStory } from './landing-market.js';
 import { investmentIntroMarkup, bindInvestmentIntro } from './investment-intro.js';
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
 import { marketSurprises, nextSurpriseRound } from './market-surprises.js';
@@ -383,7 +383,6 @@ function landing() {
           <div class="investment-heading">
             <h1 id="market-preview-title">Where would you invest?</h1><aside class="investment-budget" aria-label="Virtual budget"><span>Virtual budget</span><strong>100 QAR</strong></aside>
           </div>
-          <p class="challenge-guide"><span class="simulation-note">Simulation only · No real money.</span></p>
           ${createLandingMarket()}
         </section>
       </div>
@@ -392,6 +391,7 @@ function landing() {
   disposeLandingMarket = bindLandingMarket(app, (company,day) => {
     state.investmentCompany=company;
     state.investmentDay=day;
+    state.storyIndex=nextStory(company,day);
     state.investmentIntro=true;
     show('investment');
   });
@@ -419,7 +419,7 @@ function investmentView() {
       });
       return;
     }
-    shell(challengeResult(state.investmentCompany,state.investmentDay));
+    shell(challengeResult(state.investmentCompany,state.investmentDay,state.storyIndex));
     return;
   }
   // Preserve the result of old bookmarked challenge links.
@@ -626,14 +626,17 @@ function notebook(){
 }
 function studySummary(){
  const {topics,week,review,saved,upcoming}=notebook().report(state.cases.filter(c=>!c.classroom&&c.is_published!==false));
- const list=(items,reviewing=false)=>items.map(c=>`<button data-action="${reviewing?'review-case':'open-case'}"  data-value="${esc(c.slug)}">${esc(c.title)} →</button>`).join('');
- return `<details class="study-log"><summary>My study log · ${review.length?review.length+' to review':saved.length+' saved'}</summary>
- <p>${week} distinct cases attempted in the last 7 days.</p>
- <p role="status" data-study-status>${studyStatus}</p>
- ${upcoming.length?`<p>Next review · ${esc(upcoming[0].item.title)} on ${new Date(upcoming[0].due).toLocaleDateString()}</p>`:''}
- <h3>Suggested revision</h3><p>Missed cases appear here. After a correct retry, review them again after 1, 3 and then 7 days.</p>${list(review,true)||'<p>Cases you find challenging will appear here.</p>'}
- <h3>Saved cases</h3>${list(saved)||'<p>Use Save case while studying to return here.</p>'}
- <h3>First attempts by topic</h3>${Array.from(topics,([topic,n])=>`<p>${esc(topic)} · ${n.right} of ${n.total} correct</p>`).join('')||'<p>Answer a question to start tracking progress.</p>'}
+ const list=(heading,items,action)=>items.length?`<section><h3>${heading} <span>${items.length}</span></h3>${items.map(c=>`<button data-action="${action}" data-value="${esc(c.slug)}">${esc(c.title)}<span aria-hidden="true">→</span></button>`).join('')}</section>`:'';
+ const next=upcoming[0];
+ return `<details class="study-log"><summary>My study log <small>${review.length?review.length+' to review':saved.length+' saved'}</small></summary>
+ <div class="study-body">
+ ${week?`<p>${week} ${week===1?'case':'cases'} attempted in the last 7 days</p>`:''}
+ ${list('Ready to review',review,'review-case')}
+ ${next?`<p>Next review · ${new Date(next.due).toLocaleDateString('en-GB',{day:'numeric',month:'short'})} · ${esc(next.item.title)}</p>`:''}
+ ${list('Saved cases',saved,'open-case')}
+ ${topics.size?`<section><h3>First attempts <span>Correct</span></h3>${Array.from(topics,([topic,n])=>`<div class="study-score"><span>${esc(topic)}</span><strong>${n.right} / ${n.total}</strong></div>`).join('')}</section>`:''}
+ ${!saved.length&&!topics.size?'<p>Save a case to revisit it here. After your first answer, you’ll see your results by topic.</p>':''}
+ <small role="status" data-study-status>${esc(studyStatus)}</small></div>
  </details>`;
 }
 function pathView() {
@@ -952,6 +955,7 @@ async function restoreLocation(initial=false){
   state.investmentDay=current?Number(current[2]):null;
   if(current){
    state.investmentCompany=current[1];
+   state.storyIndex=nextStory(current[1],state.investmentDay,false);
    state.screen='investment';
    return paintScreen({focus:!initial});
   }

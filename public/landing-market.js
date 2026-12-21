@@ -46,22 +46,65 @@ export function settleChallenge(id,day){
   return {day,id,entry,exit,values,final:values.at(-1)};
 }
 
-// The legacy stories describe a complete wipeout. These alternatives also
-// work for partial losses and stay the same when a result is revisited.
-const lossStories = {
-  a: [
-    'Investors worried the merger would cost more than it saved. Your 100 riyals bought the confetti.',
-    'Combining two businesses looked expensive. Apparently, even the spreadsheets needed couples counselling.',
-    'Investors lost faith in the merger savings. Your 100 riyals attended a very expensive first date.',
+const stories={
+ a:{
+  gain:[
+   'Investors liked the bigger route network. Your money got a window seat.',
+   'One merger, fewer duplicate routes. Your portfolio just skipped traffic.',
+   'The two bus companies agreed on a timetable. Investors needed a moment to recover from the shock.',
+   'Investors expected cheaper trips after the merger. Your 100 QAR took the express.',
+   'The merger made new routes possible. Your money made a few connections of its own.',
+   'Sharing depots could cut costs. Even the buses found roommates.',
+   'More stops could bring more customers. For once, an extra stop got you ahead.'
   ],
-  b: [
-    'Investors had doubts about demand for the new product. Your 100 riyals bought a coming-soon page.',
-    'The launch got plenty of attention. Unfortunately, the checkout button was feeling lonely.',
-    'Buyers looked less excited than investors expected. Your 100 riyals briefly enjoyed being right.',
-    'Investors worried the new product wouldn’t sell. Your 100 riyals became shelf decoration.',
+  loss:[
+   'Investors worried about merger costs. Someone forgot to budget for repainting every bus.',
+   'Combining the two fleets looked expensive. Even the spreadsheets needed couples counselling.',
+   'Investors doubted the savings. Your money took the scenic route downhill.',
+   'The routes overlapped more than expected. Two buses, one passenger.',
+   'Investors expected delays. Your returns are still waiting at the bus stop.',
+   'The merger looked harder to manage. Both companies wanted the driver’s seat.',
+   'Investors saw more costs than savings. Your money paid for the detour.'
+  ]
+ },
+ b:{
+  gain:[
+   'Demand beat expectations. The checkout button finally got some cardio.',
+   'Buyers loved the launch. The warehouse is now mostly echoes.',
+   'Investors saw strong preorders. Apparently everyone needed one in a different colour.',
+   'The new device caught on. Even the office printer wanted an upgrade.',
+   'Sales picked up faster than expected. The packing team has asked for reinforcements.',
+   'Investors liked the new product. The launch queue had its own postcode.',
+   'Buyers came back for more. The sold-out sign is working overtime.'
   ],
+  loss:[
+   'Demand fell short. The checkout button was feeling lonely.',
+   'Investors expected more orders. The waitlist turned out to be one very patient person.',
+   'Sales disappointed. The new device is now an extremely well-reviewed paperweight.',
+   'Buyers thought it cost too much. Even the price tag looked embarrassed.',
+   'The launch drew a crowd, but most of them were there for the snacks.',
+   'Demand cooled off. The warehouse has plenty of room for optimism, but no more boxes.',
+   'Shoppers held out for a discount. The share price got one first.'
+  ]
+ }
 };
-export function challengeResult(id,day){
+
+const storyCounters=new Map();
+export function nextStory(id,day,advance=true){
+ const {final}=settleChallenge(id,day);
+ const outcome=final<10000?'loss':'gain';
+ const key='bidayaat-story-'+id+'-'+outcome;
+ const bookmark=key+'-'+day;
+ const read=k=>{try{return Number(sessionStorage.getItem(k)??storyCounters.get(k))||0;}catch{return storyCounters.get(k)||0;}};
+ const write=(k,v)=>{storyCounters.set(k,v);try{sessionStorage.setItem(k,String(v));}catch{}};
+ if(!advance)return read(bookmark);
+ const index=read(key)%stories[id][outcome].length;
+ write(bookmark,index);
+ write(key,index+1);
+ return index;
+}
+
+export function challengeResult(id,day,index=0){
   const {entry,exit,values,final}=settleChallenge(id,day);
   const low=Math.min(...values),span=Math.max(1,Math.max(...values)-low);
   const points=values.map((value,i)=>[10+i*48,110-(value-low)/span*96]);
@@ -78,9 +121,9 @@ export function challengeResult(id,day){
       <polyline points="${points.join(' ')}" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="3" pathLength="1"/>
       ${points.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="3" fill="currentColor"/>`).join('')}
     </svg><figcaption><span>Day ${day} · 100 QAR</span><span>Day ${day+10} · ${money(final/100)}</span></figcaption></figure>
-    ${final<10000?`<div class="challenge-loss"><h2>Why did I lose money?</h2>
-      <p>${name} fell from ${money(entry)} to ${money(exit)} per share.</p>
-      <p>${lossStories[id][(day-1)%lossStories[id].length]}</p></div>`:''}
+    ${final!==10000?`<div class="challenge-loss"><h2>${final<10000?'Why did I lose money?':'Why did I make money?'}</h2>
+      <p>${name} ${final<10000?'fell':'rose'} from ${money(entry)} to ${money(exit)} per share.</p>
+      <p>${stories[id][label][index]}</p></div>`:''}
     <div class="challenge-actions"><button class="btn btn-primary" data-action="continue-onboarding">Continue learning</button></div>
   </section>`;
 }

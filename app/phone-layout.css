@@ -327,9 +327,11 @@ html[data-theme="dark"] .live-page .live-negative { color:#ff9d92; }
  :is(.workspace,.landing) .container,.workspace .auth-shell {
   width:calc(100% - 2 * var(--phone-gap));max-width:620px;margin-inline:auto;padding-inline:0;
  }
- .workspace :is(.market-page,.lesson-page,.profile-page,.learn-shell,.level-shell,#market-root,#classrooms-root),
+ .workspace :is(#market-root,.market-page,.lesson-page,.learn-shell,.level-shell,#classrooms-root),
  .landing .landing-hero {width:100%;min-width:0;margin-inline:auto;padding-inline:0}
- .workspace .profile-page:not(:has(.container)) {width:calc(100% - 2 * var(--phone-gap))}
+ .workspace.page-wrap .profile-page.container {box-sizing:border-box;width:100%;max-width:652px;padding:14px var(--phone-gap) 32px}
+ .workspace .profile-page .learn-head:not(.case-head) {padding:0;margin:0 0 12px}
+ .workspace .profile-page .learn-head:not(.case-head) .btn {font-size:13px;padding-inline:8px;max-width:none}
  .workspace .container .container {width:100%}
  .workspace .container>*,.landing .container>* {min-width:0;max-width:100%}
  .mobile-only {display:flex!important;align-items:center;gap:8px}
@@ -421,8 +423,6 @@ html[data-theme="dark"] .live-page .live-negative { color:#ff9d92; }
  .workspace .market-page .market-chart-controls {display:flex;flex-wrap:wrap;gap:4px}
  .workspace .market-chart-controls button {padding:4px 9px;font-size:13px}
  .workspace .market-order {padding-bottom:10px}
- .workspace .market-order-tabs [aria-pressed=true] {background:#205f3a;color:white}
- .workspace .market-order-tabs [data-side=sell][aria-pressed=true] {background:#913b30}
  .workspace .market-order .market-shares-entry input {font-size:16px}
 
 
@@ -510,7 +510,7 @@ html[data-theme="dark"] .live-page .live-negative { color:#ff9d92; }
  .workspace .zoom-chart {font-size:14px;min-height:44px;cursor:pointer;color:var(--leaf)}
  .workspace .zoom-chart input {width:18px;min-height:0;height:18px;accent-color:var(--leaf)}
  .chart-viewport,.market-chart-inspection:has(.market-price-chart) {display:block;max-width:100%;overflow-x:auto}
- .zoom-chart:has(:checked)+.chart-viewport svg,.zoom-chart:has(:checked)+.market-chart-inspection .market-price-chart {min-width:540px}
+ .zoom-chart:has(:checked)+.chart-viewport svg {min-width:540px}
  .workspace .market-page .market-workspace {margin-top:6px}
  .workspace .market-page .market-header-actions {display:flex;justify-content:space-between;gap:8px}
  .workspace .market-page .market-header-actions>.btn {flex:none;width:auto}

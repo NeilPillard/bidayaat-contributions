@@ -2,7 +2,7 @@
 <script type="module">
 const frame=document.querySelector('iframe'),log=document.querySelector('pre'),key='bidayaat-appearance-v2',saved=localStorage.getItem(key);
 const sizes=[[320,568],[360,800],[375,667],[390,844],[412,915],[430,932],[768,1024],[1024,768],[1366,768],[1440,900],[1920,1080],[2560,1440]];
-const cases=[['landing','.investment-budget'],['login','#email'],['path&student','.path-feature'],['market&student','.market-page'],['classrooms&student','.live-create-grid']];
+const cases=[['landing','.investment-budget'],['login','#email'],['profile&student','.profile-card'],['path&student','.path-feature'],['market&student','.market-page'],['classrooms&student','.live-create-grid']];
 const failures=[],counts={};let total=0;
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 try{
@@ -58,6 +58,15 @@ for(const theme of ['light','dark']){
    if(nav.some(b=>b.getBoundingClientRect().right>width+1||b.scrollWidth>b.clientWidth+2))errors.push('clipped tab');
    if(new Set(nav.map(b=>b.offsetTop)).size>1)errors.push('wrapped');
    if(win.innerWidth!==width||win.innerHeight!==height)errors.push('viewport');
+   if(selector==='.live-choices'){
+    const [a,b]=[...d.querySelectorAll('.student-quiz .live-choice')].map(el=>el.getBoundingClientRect());
+    if(!a||!b||a.height<44||Math.max(b.top-a.bottom,b.left-a.right)<10)errors.push('answer spacing');
+    if(d.querySelector('.live-speed-hint,.prompt-reminder'))errors.push('duplicate quiz copy');
+   }
+   if(route==='profile&student'){
+    const card=d.querySelector('.profile-card')?.getBoundingClientRect();
+    if(!card||card.left<10||card.right>width-10||card.width>741)errors.push('profile gutters');
+   }
    if(route==='market&student'&&width<=760){
     const get=s=>d.querySelector(s);
     const visible=s=>[...d.querySelectorAll(s)].filter(b=>b.offsetHeight);
@@ -66,6 +75,10 @@ for(const theme of ['light','dark']){
     if(!get('.mobile-market-chart svg')?.getBoundingClientRect().height||!get('[data-mobile-market-line]')?.getAttribute('d'))errors.push('chart');
     if(rows.length){
      const last=rows.at(-1),name=last.querySelector('strong').textContent;
+     const picker=get('[data-chart-company]');
+     picker.value=last.dataset.symbol;
+     picker.dispatchEvent(new win.Event('change',{bubbles:true}));
+     if(picker.options.length!==rows.length||get('[data-mobile-market-open]').dataset.symbol!==picker.value||!get('.mobile-market-chart').offsetHeight)errors.push('chart company');
      const search=get('#market-search');
      search.value=name;
      search.dispatchEvent(new win.Event('input',{bubbles:true}));
@@ -74,6 +87,20 @@ for(const theme of ['light','dark']){
      if(get('[data-market-name]')?.textContent!==name||!get('[data-inspect-chart]')?.getBoundingClientRect().width)errors.push('company detail');
      if(!visible('[data-ticket=buy]').length||!visible('[data-ticket=sell]').length)errors.push('trade actions');
      if(d.documentElement.scrollWidth>width+1)errors.push('detail overflow');
+     get('.expand-price-chart').click();
+     const viewer=get('.price-viewer');
+     if(!viewer.open||!viewer.querySelector('[data-inspect-chart]')||viewer.scrollWidth>width+1)errors.push('expanded chart');
+     const plot=viewer.querySelector('[data-inspect-chart]').getBoundingClientRect();
+     const bottom=viewer.querySelector('[data-market-y="3"]').getBoundingClientRect();
+     if(Math.abs(bottom.top+bottom.height/2-plot.top-plot.height*185/240)>2)errors.push('price labels');
+     viewer.querySelector('[data-mode=candles]').click();
+     viewer.querySelector('[data-range="30"]').click();
+     viewer.querySelector('[data-close-viewer]').click();
+     await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+     if(viewer.open||!get('[data-inspect-chart]').getBoundingClientRect().width)errors.push('chart restore');
+     const dock=get('.trade-dock');
+     if(win.getComputedStyle(dock).backgroundColor!=='rgba(0, 0, 0, 0)'||
+        visible('[data-ticket]').filter(b=>win.getComputedStyle(b).backgroundColor==='rgb(22, 115, 66)').length!==2)errors.push('trade dock');
      get('[data-ticket=buy]')?.click();
      if(!get('.trade-sheet')?.open||!get('[data-market-submit]')?.offsetHeight)errors.push('order sheet');
      const quantity=get('#market-quantity');

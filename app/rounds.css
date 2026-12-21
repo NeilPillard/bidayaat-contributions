@@ -140,8 +140,16 @@ html[data-theme=dark] .investment-blue{--investment-color:#84afff}
  .workspace .live-page .question-settings>*{display:grid;grid-column:auto;grid-template-columns:minmax(0,1fr);align-items:end;gap:6px;padding:0;margin:0;border:none;background:transparent;color:var(--ink);font-size:14px;font-weight:600}
  .workspace .question-settings input,.workspace .visual-meta input,.workspace [data-exhibit-row] input{width:100%!important;min-width:0;min-height:44px;padding:8px 12px;box-sizing:border-box}
  .workspace .live-page .question-workspace .live-custom-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
- .workspace .live-page .live-custom-options .live-custom-option{display:grid;grid-template-columns:30px minmax(0,1fr) 32px;gap:4px;padding:6px;align-items:center}
- .workspace .live-custom-options .live-correct-toggle{padding:4px;justify-content:center}
+ .workspace .live-page .live-custom-options .live-custom-option{display:grid;grid-template-columns:36px minmax(0,1fr) 32px;gap:6px;padding:8px;align-items:center}
+ .workspace .live-custom-options .live-correct-toggle{grid-area:1/1;justify-content:center;padding:0;min-height:42px;background:none;border:none}
+ .workspace .live-custom-options .live-correct-toggle input[type=radio]{appearance:auto;width:18px!important;height:18px!important;min-height:0!important;margin:0;padding:0;box-shadow:none;cursor:pointer}
+ .workspace .live-custom-option .live-option-entry{grid-area:1/2}
+ .workspace .live-custom-option .live-remove-option{grid-area:1/3}
+ .workspace .live-page .live-question-body{gap:16px}
+ .workspace .live-question-body .live-custom-options-head{display:flex;align-items:baseline;gap:6px 14px;flex-wrap:wrap}
+ .workspace .live-question-body .live-custom-options-head span{margin:0}
+ .workspace .question-workspace .live-custom-options .live-custom-option:has(input:checked){border-color:var(--leaf)}
+ .workspace .live-custom-options .live-correct-toggle:has(input:focus-visible){outline:2px solid var(--leaf);border-radius:10px}
  .workspace .live-custom-options .live-option-entry{display:flex;gap:6px;align-items:center;min-width:0}
  .workspace .live-custom-options .live-option-entry input{min-width:0;width:100%}
  .workspace .live-custom-options .live-remove-option{padding:0;min-width:0;font-size:20px}
@@ -235,3 +243,55 @@ html[data-theme=dark] .investment-blue{--investment-color:#84afff}
 .live-question-topic{display:grid;grid-template-columns:1fr auto;align-items:end;gap:4px 12px;padding-top:12px;border-top:1px solid var(--line)}
 .live-question-topic small{color:var(--muted);font-size:12px;font-weight:500;text-align:right}
 .live-question-topic input{grid-column:1/-1}
+
+/* The teacher preview and the live student share the same question layout. */
+.student-quiz .live-game .live-game-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-inline:0}
+.student-quiz .live-game .live-chip{background:none;padding:0;color:var(--muted);font-size:14px}
+.student-quiz .live-game .live-clock{font-size:18px;font-variant-numeric:tabular-nums;color:var(--ink)}
+.student-quiz .live-game .live-progress{height:5px;margin:8px 0 16px}
+.student-quiz .live-game h2.quiz-prompt{margin:12px 0 16px;font-size:clamp(18px,2vw,24px);line-height:1.4;overflow-wrap:anywhere}
+.student-quiz .live-game .live-choices{display:grid;gap:12px;margin:16px 0 0;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+.student-quiz .live-game .live-choices .live-choice{
+ display:flex;align-items:center;gap:12px;padding:12px 14px;min-height:56px;min-width:0;
+ background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius-control);
+ box-shadow:none;font-size:16px;line-height:1.45;overflow-wrap:anywhere;text-align:left;transform:none
+}
+.student-quiz .live-game .live-choices .live-choice>span{
+ flex:0 0 30px;height:30px;border-radius:10px;background:var(--surface-subtle);color:var(--ink)
+}
+.student-quiz .live-game .live-choices button:hover{background:var(--surface-subtle)}
+.student-quiz .live-game .live-choices .live-choice:is([aria-pressed=true],.is-correct,:active){
+ border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)
+}
+.student-quiz .live-game .live-choices .live-choice:is([aria-pressed=true],.is-correct)>span{background:var(--ink);color:var(--surface)}
+.student-quiz .live-game .live-choices .live-choice>b{white-space:nowrap}
+.student-quiz .live-game :is(.live-answer-saved,.live-explanation,.live-score-callout,.live-waiting){margin:16px 0 0;line-height:1.5}
+.student-quiz .live-game .live-score-callout{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px;background:var(--surface-subtle);color:var(--ink);border-radius:var(--radius-control);padding:14px}
+.student-quiz .live-score-callout small{width:100%;color:var(--muted)}
+@media(max-width:760px){
+ .workspace .live-page .student-quiz .live-game.panel{padding:14px}
+ .student-quiz .live-game .live-choices{grid-template-columns:minmax(0,1fr)}
+ .student-quiz .live-game .live-choices .live-choice{padding:11px 12px;gap:10px;font-size:15px}
+ .teacher-preview :is(.preview-head,.preview-body,.preview-nav){padding:12px 14px}
+}
+html[data-theme=dark] .workspace .live-page .live-room-row .btn.live-delete{
+ color:#ffada6;background:transparent;border:1px solid #95534f;box-shadow:none
+}
+html[data-theme=dark] .workspace .live-page .live-room-row .btn.live-delete:is(:hover,:focus-visible),
+html[data-theme=dark] .workspace .live-confirm-dialog .live-confirm-icon{background:#48272b;color:#ffbbb4}
+html[data-theme=dark] .workspace .live-confirm-dialog{background:var(--surface);color:var(--ink);border-color:var(--line)}
+html[data-theme=dark] .workspace .live-confirm-dialog p{color:var(--muted)}
+html[data-theme=dark] .workspace .live-confirm-actions .btn.live-delete-confirm{color:white;background:#b82f2b;border-color:transparent}
+
+/* The immersive shell already applies the safe area to the workspace. */
+body:has(.live-page[data-immersive]){padding-block:0!important}
+.workspace .live-page[data-immersive]{padding-top:8px}
+.workspace .live-page .live-game h2[tabindex="-1"]:focus,
+.teacher-preview [data-preview-heading]:focus{outline:none}
+.workspace .live-page .live-game.intermission{gap:12px;align-content:center;min-height:0}
+.workspace .live-page .live-game.intermission :is(h2,p){margin:0}
+@media(max-width:760px){
+ .workspace .live-page[data-immersive]:has(.intermission) .live-heading{display:none}
+ .workspace .live-page[data-immersive] .intermission{margin:clamp(24px,8vh,64px) auto 24px}
+ .workspace .live-page[data-immersive] .student-quiz .live-game-top{border-radius:0}
+}
