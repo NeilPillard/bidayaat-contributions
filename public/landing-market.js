@@ -1,13 +1,13 @@
 const companies = [
   {
-    id: 'a', name: 'Company A', brand:'Dune Transit', icon:'M4 16V6Q4 3 8 3H16Q20 3 20 6V16H4ZM4 11H20M8 16V20M16 16V20M8 13.5H9M15 13.5H16', color: 'red',
+    id: 'a', name: 'Company A', brand:'Dune Transit', color: 'red',
     headline: 'A proposed merger',
     news: 'A larger network could attract customers. Combining the businesses could also be costly.',
     shortNews: 'More customers, but higher costs.',
     prices: [64, 58, 72, 49, 24, 38, 68, 91, 77, 83, 110, 225, 244, 198, 151, 179, 235, 266, 223, 209, 252, 294, 271, 230, 249, 306, 322, 281, 303, 327, 340],
   },
   {
-    id: 'b', name: 'Company B', brand:'Pearl Devices', icon:'M7 2H17Q19 2 19 4V20Q19 22 17 22H7Q5 22 5 20V4Q5 2 7 2ZM10 5H14M11 19H13M9 10L12 8L15 10V13L12 15L9 13Z', color: 'blue',
+    id: 'b', name: 'Company B', brand:'Pearl Devices', color: 'blue',
     headline: 'A new product',
     news: 'A launch could open a new market. Demand is still uncertain.',
     shortNews: 'New sales, but uncertain demand.',
@@ -37,7 +37,6 @@ export function allocationValue(entry,exit){
   if(!Number.isFinite(entry)||entry<=0||!Number.isFinite(exit)||exit<0)throw new RangeError('Invalid quote');
   return Math.round(10000*exit/entry);
 }
-
 export function settleChallenge(id,day){
   const company=companies.find(c=>c.id===id);
   if(!company||!Number.isInteger(day)||day<1||day>samples+1)throw new RangeError('Invalid investment');
@@ -47,6 +46,21 @@ export function settleChallenge(id,day){
   return {day,id,entry,exit,values,final:values.at(-1)};
 }
 
+// The legacy stories describe a complete wipeout. These alternatives also
+// work for partial losses and stay the same when a result is revisited.
+const lossStories = {
+  a: [
+    'Investors worried the merger would cost more than it saved. Your 100 riyals bought the confetti.',
+    'Combining two businesses looked expensive. Apparently, even the spreadsheets needed couples counselling.',
+    'Investors lost faith in the merger savings. Your 100 riyals attended a very expensive first date.',
+  ],
+  b: [
+    'Investors had doubts about demand for the new product. Your 100 riyals bought a coming-soon page.',
+    'The launch got plenty of attention. Unfortunately, the checkout button was feeling lonely.',
+    'Buyers looked less excited than investors expected. Your 100 riyals briefly enjoyed being right.',
+    'Investors worried the new product wouldn’t sell. Your 100 riyals became shelf decoration.',
+  ],
+};
 export function challengeResult(id,day){
   const {entry,exit,values,final}=settleChallenge(id,day);
   const low=Math.min(...values),span=Math.max(1,Math.max(...values)-low);
@@ -55,8 +69,6 @@ export function challengeResult(id,day){
   const change=(final-10000)/100;
   const signed=(change>0?'+':'')+change.toFixed(2);
   const name='Company '+id.toUpperCase();
-  const other=settleChallenge(id==='a'?'b':'a',day);
-  const insight=id==='a'?'A merger can expand a business, but integration costs matter.':'A product launch can open a market, but the company still needs buyers.';
   return `<section class="challenge-result" data-outcome="${label}" aria-labelledby="challenge-title">
     <p class="eyebrow">${name} · Day ${day} to day ${day+10}</p>
     <h1 id="challenge-title">Your 100 QAR became <strong>${money(final/100)}</strong></h1>
@@ -66,20 +78,16 @@ export function challengeResult(id,day){
       <polyline points="${points.join(' ')}" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="3" pathLength="1"/>
       ${points.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="3" fill="currentColor"/>`).join('')}
     </svg><figcaption><span>Day ${day} · 100 QAR</span><span>Day ${day+10} · ${money(final/100)}</span></figcaption></figure>
-    <button type="button" class="btn btn-outline" data-result-play>Replay ten days</button>
-    <h2>What happened?</h2>
-    <p>${id==="a"?"Investors weighed the merger’s expansion plans against integration costs.":"Investors reassessed demand after the launch."} The simulated share price moved from ${money(entry)} to ${money(exit)}. Your virtual investment followed the same percentage change.</p>
-    <details><summary>See the calculation</summary><p>100 QAR × ${exit} ÷ ${entry} = ${money(final/100)}. The simulation allows fractional shares and charges no fees.</p></details>
-    <h2>What can you learn?</h2><p>${insight} A headline alone cannot predict a return. Compare the same company on a different starting day.</p>
-    <details><summary>What if you chose Company ${other.id.toUpperCase()}?</summary><p>Over the same 10 days, 100 QAR would have become <strong>${money(other.final/100)}</strong> (${((other.final-10000)/100).toFixed(2)}%). Its price moved from ${money(other.entry)} to ${money(other.exit)}. A different start day can change the comparison.</p></details>
-    <div class="challenge-actions"><button class="btn btn-primary" data-action="continue-onboarding">Continue learning</button>
-    <button class="btn btn-outline" data-action="challenge-replay">Try another investment</button></div>
+    ${final<10000?`<div class="challenge-loss"><h2>Why did I lose money?</h2>
+      <p>${name} fell from ${money(entry)} to ${money(exit)} per share.</p>
+      <p>${lossStories[id][(day-1)%lossStories[id].length]}</p></div>`:''}
+    <div class="challenge-actions"><button class="btn btn-primary" data-action="continue-onboarding">Continue learning</button></div>
   </section>`;
 }
 
 export function createLandingMarket() {
   return `<div class="investment-news" role="group" aria-label="Choose a company for your 100 QAR">
-    ${companies.map((company, index) => `<button type="button" class="investment-news-item investment-${company.color}" data-investment-company="${index}" aria-label="Choose ${company.name}" aria-describedby="investment-news-${company.id}"><span class="investment-news-company"><svg class="venture-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${company.icon}"/></svg>Company <span class="investment-company-letter">${company.id.toUpperCase()}</span></span><span class="venture-name">${company.brand}</span><span class="investment-news-headline">${company.headline}</span><span class="investment-news-copy" id="investment-news-${company.id}">${company.news}</span><span class="investment-news-short" aria-hidden="true">${company.shortNews}</span><span class="choose-company">Choose ${company.id.toUpperCase()} →</span></button>`).join('')}
+    ${companies.map((company, index) => `<button type="button" class="investment-news-item investment-${company.color}" data-investment-company="${index}" aria-label="Choose ${company.name}" aria-describedby="investment-news-${company.id}"><span class="investment-news-company">Company <span class="investment-company-letter">${company.id.toUpperCase()}</span></span><span class="venture-name">${company.brand}</span><span class="investment-news-headline">${company.headline}</span><span class="investment-news-copy" id="investment-news-${company.id}">${company.news}</span><span class="investment-news-short" aria-hidden="true">${company.shortNews}</span><span class="choose-company">Choose ${company.id.toUpperCase()} →</span></button>`).join('')}
   </div><div class="market-chart investment-chart">
     <div class="investment-chart-head">
     <div class="investment-prices" role="group" aria-label="Share prices at the displayed day">
@@ -114,7 +122,6 @@ export function bindLandingMarket(root, onChoose) {
   }
   function hideTip(){tip.hidden=true;}
   let point = samples;
-  let selectionTimer;
   let playing = false;
   let frame;
   let previousTime;
@@ -161,7 +168,6 @@ export function bindLandingMarket(root, onChoose) {
   }
 
   function inspect(event) {
-    if(selectionTimer)return;
     const rect=plot.getBoundingClientRect();
     const i=Math.round(Math.max(0,Math.min(samples,((event.clientX-rect.left)/rect.width*800-10)/780*samples)));
     if(event.type==='pointermove'&&!event.buttons){if(!playing&&i<=point)describeDay(i);else hideTip();return;}
@@ -177,7 +183,6 @@ export function bindLandingMarket(root, onChoose) {
 
   function leavePlot() {
     hideTip();
-    if(selectionTimer)return;
     if (!resumeAfterHover) return;
     resumeAfterHover = false;
     playing = point < samples;
@@ -196,7 +201,7 @@ export function bindLandingMarket(root, onChoose) {
 
   function choose(event) {
     const button = event.target.closest('[data-investment-company]');
-    if (!button || selectionTimer) return;
+    if (!button) return;
     const selected = Number(button.dataset.investmentCompany);
     playing=false;
     cancelAnimationFrame(frame);
@@ -205,17 +210,7 @@ export function bindLandingMarket(root, onChoose) {
       option.setAttribute('aria-pressed', String(option===button));
       option.disabled=true;
     }
-    button.querySelector('.choose-company').textContent='Investing 100 QAR…';
-    range.disabled=play.disabled=true;
-    const finish=()=>onChoose(companies[selected].id,day);
-    if(matchMedia('(prefers-reduced-motion: reduce)').matches)return finish();
-    const budget=root.querySelector('.investment-budget strong')?.getBoundingClientRect();
-    const target=button.querySelector('.choose-company');
-    if(budget&&target.animate){
-      const box=target.getBoundingClientRect();
-      target.animate([{transform:`translate(${budget.left-box.left}px,${budget.top-box.top}px)`,opacity:.25},{transform:'none',opacity:1}],{duration:420,easing:'ease-out'});
-    }
-    selectionTimer=setTimeout(finish,550);
+    onChoose(companies[selected].id,day);
   }
 
   play.addEventListener('click', togglePlayback);
@@ -229,7 +224,6 @@ export function bindLandingMarket(root, onChoose) {
   if (playing) frame = requestAnimationFrame(animate);
   return () => {
     cancelAnimationFrame(frame);
-    clearTimeout(selectionTimer);
     play.removeEventListener('click', togglePlayback);
     plot.removeEventListener('pointermove', inspect);
     plot.removeEventListener('pointerdown', inspect);
@@ -238,31 +232,4 @@ export function bindLandingMarket(root, onChoose) {
     range.removeEventListener('blur',hideTip);tip.remove();
     range.removeEventListener('input', scrub);
   };
-}
-
-export function bindResult(root){
-  const button=root.querySelector('[data-result-play]');
-  const line=root.querySelector('polyline');
-  const dots=root.querySelectorAll('circle');
-  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  let animation;
-  function play(){
-    if(reduced.matches){button.hidden=true;return;}
-    if(animation?.playState==='running'){
-      animation.pause();button.textContent='Resume';return;
-    }
-    if(animation?.playState==='paused')animation.play();
-    else{
-      dots.forEach(dot=>dot.style.visibility='hidden');
-      animation=line.animate([{strokeDasharray:'1',strokeDashoffset:'1'},{strokeDasharray:'1',strokeDashoffset:'0'}],{duration:2400});
-      animation.onfinish=()=>{
-        dots.forEach(dot=>dot.style.visibility='');
-        button.textContent='Replay ten days';
-      };
-    }
-    button.textContent='Pause';
-  }
-  button.onclick=play;
-  play();
-  return ()=>animation?.cancel();
 }

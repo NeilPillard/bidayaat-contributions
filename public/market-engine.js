@@ -155,11 +155,12 @@ export function portfolioValue(state) {
   return state.companies.reduce((total, company) => total + company.price * (state.holdings[company.symbol]?.quantity || 0), state.cash);
 }
 
-export function executeTrade(current, {symbol, side, quantity}, now = Date.now()) {
+export function executeTrade(current, {symbol, side, quantity}, now = Date.now(), verifiedPrice) {
   const company = current.companies.find(item => item.symbol === symbol);
   if (!company || !['buy','sell'].includes(side)) throw new Error('Choose a company and a valid order type.');
   if (!Number.isSafeInteger(quantity) || quantity < 1) throw new Error('Enter a whole number of shares greater than zero.');
-  const executionPrice = side === 'buy' ? company.ask : company.bid;
+  const executionPrice = verifiedPrice ?? (side === 'buy' ? company.ask : company.bid);
+  if(!Number.isSafeInteger(executionPrice)||executionPrice<=0)throw Error('Invalid price.');
   const amount = executionPrice * quantity;
   if (!Number.isSafeInteger(amount)) throw new Error('That order is too large.');
   const holding = current.holdings[symbol] || {quantity:0, cost:0};

@@ -21,7 +21,14 @@ export async function classroomRequest(command,{token,preview}={}){
    await new Promise(resolve=>setTimeout(resolve,80*(i+1)+Math.random()*100));
   }
  }
- if(!response.ok){let data;try{data=await response.json();}catch{}throw new Error(data?.error||'Classrooms are unavailable. Please try again.');}
+ if(!response.ok){
+  let data;try{data=await response.json();}catch{}
+  const reason=data?.error;
+  if(response.status>=500||/failed to fetch|fetch failed|load failed|networkerror/i.test(reason)){
+   throw new Error('Classroom connection interrupted. Reconnect to check the latest activity.');
+  }
+  throw new Error(reason||'Classrooms are unavailable. Please try again.');
+ }
  if(command?.action==='attachment')return response.blob();
  try{return await response.json();}catch{throw new Error('Classrooms are temporarily unavailable. Please try again.');}
 }

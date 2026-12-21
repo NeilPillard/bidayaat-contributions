@@ -30,6 +30,23 @@ for(const theme of ['light','dark']){
   frame.src='/?view='+route;await loaded;
   const d=frame.contentDocument,win=frame.contentWindow;
   for(let i=0;i<220&&!d.querySelector(selector)?.offsetHeight;i++)await wait(30);
+  if(route==='market&student'){
+   const notice=d.querySelector('.market-connection');
+   const original=win.fetch;
+   try{
+    win.fetch=async(url,init)=>{
+     if(url==='/api/market/')throw new TypeError('Failed to fetch');
+     return original.call(win,url,init);
+    };
+    for(let i=0;i<90&&notice.hidden;i++)await wait(30);
+    if(notice.hidden||!notice.textContent.includes('last known prices')||/failed to fetch/i.test(d.body.innerText)){
+     failures.push({route,theme,errors:['offline message']});
+    }
+   }finally{win.fetch=original;}
+   notice.querySelector('button').click();
+   for(let i=0;i<90&&!notice.hidden;i++)await wait(30);
+   if(!notice.hidden)failures.push({route,theme,errors:['retry']});
+  }
   for(const [width,height] of sizes){
    frame.width=width;frame.height=height;
    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
@@ -41,6 +58,39 @@ for(const theme of ['light','dark']){
    if(nav.some(b=>b.getBoundingClientRect().right>width+1||b.scrollWidth>b.clientWidth+2))errors.push('clipped tab');
    if(new Set(nav.map(b=>b.offsetTop)).size>1)errors.push('wrapped');
    if(win.innerWidth!==width||win.innerHeight!==height)errors.push('viewport');
+   if(route==='market&student'&&width<=760){
+    const get=s=>d.querySelector(s);
+    const visible=s=>[...d.querySelectorAll(s)].filter(b=>b.offsetHeight);
+    const rows=visible('.market-watch-row');
+    if(rows.length!==20)errors.push(rows.length+' companies');
+    if(!get('.mobile-market-chart svg')?.getBoundingClientRect().height||!get('[data-mobile-market-line]')?.getAttribute('d'))errors.push('chart');
+    if(rows.length){
+     const last=rows.at(-1),name=last.querySelector('strong').textContent;
+     const search=get('#market-search');
+     search.value=name;
+     search.dispatchEvent(new win.Event('input',{bubbles:true}));
+     if(visible('.market-watch-row').length!==1||!last.offsetHeight)errors.push('search');
+     last.click();
+     if(get('[data-market-name]')?.textContent!==name||!get('[data-inspect-chart]')?.getBoundingClientRect().width)errors.push('company detail');
+     if(!visible('[data-ticket=buy]').length||!visible('[data-ticket=sell]').length)errors.push('trade actions');
+     if(d.documentElement.scrollWidth>width+1)errors.push('detail overflow');
+     get('[data-ticket=buy]')?.click();
+     if(!get('.trade-sheet')?.open||!get('[data-market-submit]')?.offsetHeight)errors.push('order sheet');
+     const quantity=get('#market-quantity');
+     quantity.value='9999999';
+     quantity.dispatchEvent(new win.Event('input',{bubbles:true}));
+     if(!get('[data-market-submit]').disabled||!get('[data-order-limit]').offsetHeight)errors.push('cash limit');
+     if(get('.trade-sheet').scrollWidth>get('.trade-sheet').clientWidth+1)errors.push('order overflow');
+     get('[data-dismiss]')?.click();
+     get('.back-list')?.click();
+     if(!last.offsetHeight||search.value!==name)errors.push('back to results');
+     search.value='';search.dispatchEvent(new win.Event('input',{bubbles:true}));
+     for(const tab of ['portfolio','orders','market']){
+      get('.desk-tabs [data-view='+tab+']')?.click();
+      if(!visible('.desk-tabs [data-view='+tab+'][aria-pressed=true]').length)errors.push('tab '+tab);
+     }
+    }
+   }
    if(errors.length)failures.push({route,theme,width,errors});
    total++;counts[route]=(counts[route]||0)+1;
    log.textContent=JSON.stringify({total,counts,failures});

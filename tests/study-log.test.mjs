@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {studyLog} from '../public/study-log.js';
 import {breakdown} from '../public/portfolio-guide.js';
-import {challengeResult,settleChallenge} from '../public/landing-market.js';
+import {challengeResult} from '../public/landing-market.js';
 test('study records separate students, keep first responses and count distinct cases',()=>{
  const m=new Map(),storage={getItem:key=>m.get(key),setItem:(k,v)=>m.set(k,v)};
  const cases=[{slug:'a',topic:'Risk'}];
@@ -24,10 +24,12 @@ test('portfolio weights include cash and distinguish unrealised losses',()=>{
  assert.equal(p.open,-45);assert.equal(p.realized,10);assert.equal(p.total,1000);
  assert.deepEqual(p.weights.map(w=>w.pct),[30,70]);
 });
-test('alternate company always uses the same entry and horizon',()=>{
+test('each investment result has one next step',()=>{
  for(const id of ['a','b'])for(let day=1;day<=20;day++){
-  const alt=settleChallenge(id==='a'?'b':'a',day);
-  assert.ok(challengeResult(id,day).includes('would have become <strong>'+(alt.final/100).toFixed(2)+' QAR'));
+  const result=challengeResult(id,day);
+  assert.equal(result.match(/<button/g).length,1);
+  assert.match(result,/continue-onboarding/);
+  assert.doesNotMatch(result,/What happened|What can you learn/);
  }
 });
 

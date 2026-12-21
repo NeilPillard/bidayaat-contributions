@@ -20,7 +20,8 @@ import {appLoadingMarkup} from './app-loading.js';
 import {learningLevels, clampLevel, difficultyFor, learningLevelLabel} from './learning-levels.js';
 
 import { investmentOutcomes, nextInvestmentOutcome } from './investment-outcomes.js';
-import { createLandingMarket, bindLandingMarket, challengeResult, bindResult } from './landing-market.js';
+import { createLandingMarket, bindLandingMarket, challengeResult } from './landing-market.js';
+import { investmentIntroMarkup, bindInvestmentIntro } from './investment-intro.js';
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
 import { marketSurprises, nextSurpriseRound } from './market-surprises.js';
 import { emailReturnDestination, requiresAccount, readRoute, routeURL } from './bidayaat-navigation.js';
@@ -71,8 +72,8 @@ const guidedSteps={
     {targets:['.challenge-result figure'],title:'Follow the ten days',body:'Each point shows the value of your investment at the end of a simulated day.'}
   ],
   landing:[
-    {targets:['.investment-heading','.investment-budget'],title:'Start with 100 QAR',body:'Use this virtual budget to make your first investment decision.'},
-    {targets:['.investment-chart','.investment-chart-head','.investment-playback'],title:'Compare the share prices',body:'Drag the timeline to set a starting day. The result uses the price ten days later.'},
+    {targets:['.investment-budget','.investment-heading'],title:'Start with 100 QAR',body:'Use this virtual budget to make your first investment decision.'},
+    {targets:['.investment-chart','.investment-plot-wrap','.investment-plot'],title:'Compare the share prices',body:'Drag the timeline to set a starting day. The result uses the price ten days later.'},
     {targets:['.investment-news','.investment-news-item'],title:'Choose a company',body:'Pick one company to see your ten-day result.',task:'invest'},
   ],
   path:[
@@ -86,7 +87,7 @@ const guidedSteps={
     {targets:['.market-portfolio','.desk-tabs','.market-account'],title:'Inspect your holdings',body:'The example leaves 900 QAR and one share worth 100 QAR. Your real practice portfolio is unchanged.'}
   ],
   classrooms:[
-    {targets:['.live-heading'],title:'Join a classroom',body:'A quiz link fills the code for you. Guests only need a name. Try BD1234 here.',task:'join'},
+    {targets:['.live-create-form[data-form="join"]','.live-join-form','.live-heading'],title:'Join a classroom',body:'A quiz link fills the code for you. Guests only need a name. Try BD1234 here.',task:'join'},
     {targets:['.live-create-form[data-form="join"]','.live-join-form','.live-heading'],title:'Choose an activity',body:'Quizzes reward accurate, quick answers. Market rankings use virtual portfolio value. Which requires a verified account?',task:'activity'},
     {targets:['.live-create-form[data-form="create"] h2','.live-setup-modes','.live-heading'],hostOnly:true,task:'host',title:'Host a session',body:'Teachers use a laptop to choose an activity, name the class, share its QR code and start once students are ready.'}
   ],
@@ -305,6 +306,7 @@ function saveDemo() {
   localStorage.setItem(STORAGE, JSON.stringify({learnerName,surprise:state.surprise,role:state.role,institution:state.institution,learner:state.learner,progress:state.progress,cases:state.cases}));
 }
 function toast(message) {
+  if(/failed to fetch|fetch failed|networkerror|load failed/i.test(message))message='Connection interrupted. Check your connection and try again.';
   let el = $('.toast');
   if (!el) { el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role','status'); document.body.append(el); }
   el.textContent = message; clearTimeout(state.toastTimer); state.toastTimer = setTimeout(()=>el.remove(),3500);
@@ -381,7 +383,7 @@ function landing() {
           <div class="investment-heading">
             <h1 id="market-preview-title">Where would you invest?</h1><aside class="investment-budget" aria-label="Virtual budget"><span>Virtual budget</span><strong>100 QAR</strong></aside>
           </div>
-          <p class="challenge-guide">Invest your virtual 100 QAR for 10 days. Drag the chart to choose a start date. <span class="simulation-note">Simulation only · No real money.</span></p>
+          <p class="challenge-guide"><span class="simulation-note">Simulation only · No real money.</span></p>
           ${createLandingMarket()}
         </section>
       </div>
@@ -390,6 +392,7 @@ function landing() {
   disposeLandingMarket = bindLandingMarket(app, (company,day) => {
     state.investmentCompany=company;
     state.investmentDay=day;
+    state.investmentIntro=true;
     show('investment');
   });
 }
@@ -408,8 +411,15 @@ function drawInvestmentOutcome(company) {
 }
 function investmentView() {
   if(state.investmentDay){
+    if(state.investmentIntro){
+      shell(investmentIntroMarkup(state.investmentCompany));
+      disposeLandingMarket=bindInvestmentIntro(app.querySelector('.investment-processing'),state.investmentCompany,()=>{
+        state.investmentIntro=false;
+        investmentView();
+      });
+      return;
+    }
     shell(challengeResult(state.investmentCompany,state.investmentDay));
-    disposeLandingMarket=bindResult(app.querySelector('.challenge-result'));
     return;
   }
   // Preserve the result of old bookmarked challenge links.
@@ -419,7 +429,7 @@ function investmentView() {
     <h1><span>You just lost</span> <strong>100 QAR.</strong></h1>
     <p class="investment-result-story">${esc(story.trim())}</p>
     <p class="investment-result-punchline">Your 100 riyals${esc(punchline)}</p>
-    <button class="btn btn-primary investment-back" data-action="continue-onboarding">Let’s learn how to invest</button>
+    <button class="btn btn-primary investment-back" data-action="continue-onboarding">Continue learning</button>
   </div></div></section>`);
 }
 function authView() {
@@ -635,9 +645,9 @@ function pathView() {
   const progress = cases.length ? Math.round(done / cases.length * 100) : 0;
   shell(`<section class="learn-shell"><div class="container">
     <div class="learn-head">
-      <div><div class="eyebrow">${esc(levelLabel(level))}</div><h1>Your learning path</h1><p class="path-count">${done} of ${cases.length} complete<progress aria-label="Level progress" value="${progress}" max="100"></progress></p>
+      <div><h1>${esc(levelLabel(level))}</h1><p class="path-count">${done} of ${cases.length} complete<progress aria-label="Level progress" value="${progress}" max="100"></progress></p>
       </div>
-      <button class="btn btn-primary" data-action="change-level">Change starting point</button>
+      <button class="btn btn-primary" data-action="change-level">Change level</button>
     </div>
     <div class="learn-grid path-grid">
       <section class="lesson-main">

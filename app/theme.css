@@ -128,15 +128,14 @@ body > #app { flex:1 0 auto; }
 .investment-processing-chart { margin:24px 0; }
 .investment-processing-chart svg { display:block; width:100%; height:100px; fill:none; }
 .intro-grid { stroke:var(--line); }
-.intro-chart-line { stroke:var(--ink); stroke-width:2.5; stroke-linecap:round; stroke-dasharray:700; stroke-dashoffset:700; animation:intro-chart 2.4s ease forwards; }
+.intro-chart-line { stroke:var(--ink); stroke-width:2.5; stroke-linecap:round; stroke-dasharray:700; stroke-dashoffset:700; }
 .investment-processing-amount { display:flex; justify-content:center; align-items:baseline; gap:10px; margin:18px 0; font-variant-numeric:tabular-nums; }
 .investment-processing-amount strong { font-size:56px; min-width:3ch; text-align:right; }
 .investment-processing-amount span { font-size:18px; color:var(--muted); }
 .investment-processing-stage { font-size:14px; min-height:24px; }
 .investment-processing-progress { height:5px; border-radius:99px; background:var(--line); overflow:hidden; margin:20px 0; }
-.investment-processing-progress span { display:block; width:100%; height:100%; background:var(--muted); transform-origin:left; animation:intro-progress 2.4s linear forwards; }
+.investment-processing-progress span { display:block; width:100%; height:100%; background:var(--muted); transform-origin:left; }
 .investment-processing-card small { color:var(--muted); font-size:12px; }
-@keyframes intro-chart {to{stroke-dashoffset:0;}}
 @keyframes intro-progress {from{transform:scaleX(0);}to{transform:scaleX(1);}}
 @media(max-width:650px){.topbar .topnav .nav-link{font-size:11px;padding-inline:9px;}.investment-processing-card{padding:26px 20px;}}
 @media(prefers-reduced-motion:reduce){.intro-chart-line,.investment-processing-progress span{animation:none;stroke-dashoffset:0;}}

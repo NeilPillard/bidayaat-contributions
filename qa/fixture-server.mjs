@@ -1,4 +1,6 @@
 import {mergeStudy} from '../public/study-merge.js';
+import {renderAboutContent} from '../public/about-content.js';
+import {renderLegalContent} from '../public/legal-content.js';
 const studyAccounts=new Map();
 import {gzipSync} from 'node:zlib';
 import {settleAccount} from '../lib/market-account.mjs';
@@ -25,6 +27,11 @@ createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store');
  try{
   if(path==='/fixture.css'){res.setHeader('Content-Type','text/css');return send(css);}
+  if(['/about/','/terms/','/privacy/'].includes(path)){
+   const kind=path.split('/')[1];
+   res.setHeader('Content-Type','text/html; charset=utf-8');
+   return send('<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/fixture.css"><a href="/">Back to Bidayaat</a><main class="workspace legal-page"><div class="container">'+(kind==='about'?renderAboutContent():renderLegalContent(kind))+'</div></main>');
+  }
   if(path==='/favicon.ico'){res.writeHead(204);return send();}
   if(path.startsWith('/api/')){
    let body='';for await(const buf of req)body+=buf;
