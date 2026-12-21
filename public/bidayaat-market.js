@@ -30,7 +30,6 @@ export function mountMarket(root, userId, getToken) {
   let side = 'buy';
   let disposed = false;
   let busy = false;
-  let executingOrder=false;
 
   let lastNews = '';
   let newsFilter=selected;
@@ -41,7 +40,7 @@ export function mountMarket(root, userId, getToken) {
   state=createMarket();
   root.classList.add('market-is-loading');root.setAttribute('aria-busy','true');
   root.innerHTML = `${appLoadingMarkup()}<section class="market-page" aria-live="off"><div class="container">
-    <header class="market-page-heading"><div><p class="eyebrow">Practice market</p><h1>Bidayaat Market</h1><p>Follow companies, read the news, and manage your investments.</p></div><div class="market-header-actions"><button class="btn btn-outline" data-market-action="news">Company news</button><details class="market-options" ${matchMedia('(max-width:760px)').matches?'':'open'}><summary>Options</summary><button class="btn btn-quiet" data-market-action="reset">Reset market</button></details></div></header>
+    <header class="market-page-heading"><div><p class="eyebrow">Practice market</p><h1>Bidayaat Market</h1><p>Follow companies, read the news, and manage your investments.</p></div><div class="market-header-actions"><button class="btn btn-outline" data-market-action="news"><span class="news-prefix">Company </span>News</button><details class="market-options" ${matchMedia('(max-width:760px)').matches?'':'open'}><summary>Options</summary><button class="btn btn-quiet" data-market-action="reset">Reset market</button></details></div></header>
     <section class="market-pulse" aria-label="Market snapshot">
       <div class="market-snapshot-tile"><span class="snapshot-label">Market index</span><strong class="snapshot-value" data-market-index></strong><small class="snapshot-caption">Bidayaat 20 · starts at 100</small></div>
       <div class="market-snapshot-tile"><span class="snapshot-label">Companies moving</span><div class="snapshot-value market-breadth-values" data-market-breadth aria-label="Company price directions"><div><b data-market-up>0</b><small>Up</small></div><div><b data-market-down>0</b><small>Down</small></div><div><b data-market-flat>20</b><small>Flat</small></div></div><small class="snapshot-caption">Compared with their starting prices</small></div>
@@ -58,10 +57,11 @@ export function mountMarket(root, userId, getToken) {
     <div class="market-workspace">
       <section class="mobile-market-chart" aria-labelledby="mobile-market-chart-title">
         <header><div><span data-mobile-market-symbol></span><h2 id="mobile-market-chart-title" data-mobile-market-name></h2></div><div><strong data-mobile-market-price></strong><span data-mobile-market-change></span></div></header>
-        <svg viewBox="0 0 320 112" preserveAspectRatio="none" role="img" aria-label="Recent simulated company price chart"><path class="mobile-market-grid" d="M4 20H316M4 56H316M4 92H316"/><path data-mobile-market-line/></svg>
-        <footer><span>Recent simulated prices</span><button type="button" data-market-action="company" data-mobile-market-open>Open company and trade →</button></footer>
+        <svg viewBox="0 0 320 112" preserveAspectRatio="none" role="img" aria-label="Recent simulated company price chart"><path class="mobile-market-grid" d="M4 20H316M4 56H316M4 92H316"/><path data-mobile-market-line/><circle data-last-point r="4" fill="currentColor"/></svg>
+        <div class="price-scale"><span data-price-start></span><span>Now</span></div>
+        <footer><span data-price-range></span><button type="button" data-market-action="company" data-mobile-market-open aria-label="Open company and trade">View &amp; trade →</button></footer>
       </section>
-      <section class="panel market-watch"><h2>Find a company</h2><div class="field market-search"><input id="market-search" aria-label="Find a company" type="search" placeholder="Name or symbol" autocomplete="off"></div><p class="market-search-empty" data-market-search-empty hidden>No matching companies.</p><div class="market-watch-list" role="group" aria-label="Choose a fictional company">${state.companies.map(company => `<button class="market-watch-row" data-market-action="company" data-symbol="${company.symbol}" aria-pressed="${company.symbol === selected}"><span><strong>${esc(company.name)}</strong><small>${company.symbol} · ${esc(company.sector)}</small></span><span class="market-watch-quote"><strong data-price="${company.symbol}">${money(company.price)}</strong><small data-change="${company.symbol}">0.00%</small></span></button>`).join('')}</div><button type="button" class="mobile-only more-companies" aria-expanded="false">All companies</button><a class="btn btn-outline mobile-chart-link" href="#market-trading">View chart and trade ↓</a></section>
+      <section class="panel market-watch"><h2>Companies <span data-company-count></span></h2><div class="field market-search"><input id="market-search" aria-label="Find a company" type="search" placeholder="Search" autocomplete="off"></div><div class="market-search-empty" data-market-search-empty hidden><p data-empty-label></p><button type="button" class="btn btn-outline" data-market-action="clear-filter">Show all companies</button></div><div class="market-watch-list" role="group" aria-label="Choose a fictional company">${state.companies.map(company => `<button class="market-watch-row" data-market-action="company" data-symbol="${company.symbol}" aria-pressed="${company.symbol === selected}"><span><strong>${esc(company.name)}</strong><small>${company.symbol} · ${esc(company.sector)}</small></span><span class="market-watch-quote"><strong data-price="${company.symbol}">${money(company.price)}</strong><small data-change="${company.symbol}">0.00%</small></span></button>`).join('')}</div></section>
       <section id="market-trading" class="panel market-trading" aria-label="Selected company and order">
         <header class="market-company-heading"><div><p class="eyebrow" data-market-sector></p><h2 data-market-name></h2></div><div><strong data-market-selected-price></strong><span data-market-selected-change></span></div></header>
         <details class="market-context" ${matchMedia('(max-width:760px)').matches?'':'open'}><summary>Company profile and latest news</summary><p class="market-company-about" data-market-about></p><article class="market-latest-news"><span>Latest company update</span><strong data-market-company-news></strong></article></details>
@@ -71,7 +71,7 @@ export function mountMarket(root, userId, getToken) {
         <form class="market-order" data-market-order>
           <p class="mobile-only order-balance"></p><div class="market-order-tabs" role="group" aria-label="Order type"><button type="button" data-market-action="side" data-side="buy" aria-pressed="true">Buy</button><button type="button" data-market-action="side" data-side="sell" aria-pressed="false">Sell</button></div>
           <div class="market-order-fields"><div class="field"><div class="market-shares-entry"><input aria-label="Number of shares" id="market-quantity" name="quantity" type="number" min="1" step="1" value="1" required inputmode="numeric"><span aria-hidden="true">shares</span></div></div><div class="market-estimate"><span data-market-estimate-label>Estimated cost</span><strong data-market-estimate></strong></div></div><p class="market-order-quote" data-market-order-quote></p>
-          <p class="spread-note">Buy at the ask and sell at the bid. The gap is the spread. No separate fee.</p><p class="market-order-message" data-market-message role="status"></p>
+          <p class="spread-note">Buy at the ask and sell at the bid. The gap is the spread. No separate fee.</p><p hidden data-order-limit role="status"></p><p class="market-order-message" data-market-message role="status"></p>
           <button class="btn btn-primary btn-block" type="submit" data-market-submit>Buy shares</button>
         </form>
       </section>
@@ -100,7 +100,7 @@ export function mountMarket(root, userId, getToken) {
   const summary=find('.market-account');
   summary.insertAdjacentHTML('beforeend','<div><span>Market index</span><strong data-summary-index></strong></div>');
   summary.after(find('[data-reset-notice]'));
-  summary.insertAdjacentHTML('afterend','<p hidden role="alert" class="market-connection"></p><nav class="desk-tabs" aria-label="Market views"><button data-view="market">Market</button><button data-view="portfolio">Portfolio</button><button data-view="orders">Orders</button></nav>');
+  summary.insertAdjacentHTML('afterend','<p hidden role="alert" class="market-connection"><span></span> <button type="button" class="market-text-button" data-market-action="retry">Retry now</button></p><nav class="desk-tabs" aria-label="Market views"><button data-view="market">Market</button><button data-view="portfolio">Portfolio</button><button data-view="orders">Orders</button></nav>');
   const options=find('.market-options');
   options.open=false;
   options.querySelector('summary').textContent='Settings';
@@ -114,7 +114,7 @@ export function mountMarket(root, userId, getToken) {
       options.append(download);
     }
   }).catch(()=>{});
-  find('.market-watch h2').insertAdjacentHTML('afterend','<select class="watch-filter" aria-label="Company filter"><option value="all">All companies</option><option value="saved">Watchlist</option><option value="owned">Holdings</option><option value="moves">Top movers</option></select>');
+  find('.market-watch h2').insertAdjacentHTML('afterend','<select class="watch-filter" aria-label="Company filter"><option value="all">All</option><option value="saved">Watchlist</option><option value="owned">Holdings</option><option value="moves">Movers</option></select>');
   let stars=new Set();
   try{stars=new Set(JSON.parse(localStorage.getItem(key+'-stars')||'[]'));}catch{}
   const trading=find('.market-trading');
@@ -140,6 +140,7 @@ export function mountMarket(root, userId, getToken) {
     if(context.textContent!==text)context.textContent=text;
   }
   find('.chart-guide').ontoggle=()=>{if(find('.chart-guide').open)updatePriceContext();};
+  let returnView='market', returnY=0, returnButton;
   function switchView(view){
     page.dataset.view=view;
     for(const tab of page.querySelectorAll('.desk-tabs button'))tab.setAttribute('aria-pressed',String(tab.dataset.view===view));
@@ -152,11 +153,15 @@ export function mountMarket(root, userId, getToken) {
     let count=0;
     for(const row of root.querySelectorAll('.market-watch-row')){
       const symbol=row.dataset.symbol,index=ranked.findIndex(c=>c.symbol===symbol);
-      const visible=(filter==='all'||(filter==='saved'&&stars.has(symbol))||(filter==='owned'&&state.holdings[symbol]?.quantity>0)||(filter==='moves'&&index<5))&&row.textContent.toLowerCase().includes(query);
+      const visible=(filter==='all'||(filter==='saved'&&stars.has(symbol))||(filter==='owned'&&state.holdings[symbol]?.quantity>0)||(filter==='moves'&&index<5))&&row.firstElementChild.textContent.toLowerCase().includes(query);
       row.hidden=!visible;row.style.order=filter==='moves'?String(index):'0';
       if(visible)count++;
     }
     find('[data-market-search-empty]').hidden=count!==0;
+    const counter=find('[data-company-count]');
+    const label=count===state.companies.length?String(count):count+' of '+state.companies.length;
+    if(counter.textContent!==label)counter.textContent=label;
+    if(!count)find('[data-empty-label]').textContent=query?'No companies match this search.':filter==='saved'?'Open a company and tap + Watch to save it.':'Your holdings will appear here after your first purchase.';
   }
   find('.watch-filter').onchange=filterWatch;
   syncMoreDetails();
@@ -170,7 +175,7 @@ export function mountMarket(root, userId, getToken) {
     find('[data-market-cash]').textContent = money(state.cash);
     find('.order-balance').textContent='Cash '+money(state.cash)+' QAR · '+(state.holdings[selected]?.quantity||0)+(state.holdings[selected]?.quantity===1?' share owned':' shares owned');
     find('[data-market-value]').textContent = money(value);
-    find('[data-ticket-heading]').textContent=selected+' · '+money(company.price)+' QAR';
+    find('[data-ticket-heading]').textContent=company.name+' · '+selected;
     const basis=state.startingCash||MARKET_START_CASH;
     const parts=breakdown(state);
     find('[data-allocation]').textContent=`Return ${((value/basis-1)*100).toFixed(2)}% · Realised ${signedMoney(parts.realized)} QAR · Open ${signedMoney(parts.open)} QAR`;
@@ -232,12 +237,19 @@ export function mountMarket(root, userId, getToken) {
     find('[data-mobile-market-name]').textContent=company.name;
     find('[data-mobile-market-price]').textContent=money(company.price)+' QAR';
     const mobileChange=find('[data-mobile-market-change]');
-    mobileChange.textContent=(change>=0?'+':'')+change.toFixed(2)+'%';
+    mobileChange.textContent=(change>=0?'+':'')+change.toFixed(2)+'% since open';
     mobileChange.dataset.direction=change>=0?'up':'down';
     find('[data-mobile-market-open]').dataset.symbol=company.symbol;
     const mobileHistory=company.history.slice(-30);
     const mobileLow=Math.min(...mobileHistory),mobileHigh=Math.max(...mobileHistory);
     const mobileSpan=Math.max(1,mobileHigh-mobileLow);
+    const minutes=mobileHistory.length-1;
+    find('[data-price-start]').textContent=minutes+'m ago';
+    find('[data-price-range]').textContent='Low '+money(mobileLow)+' · High '+money(mobileHigh);
+    find('.mobile-market-chart svg').setAttribute('aria-label',company.name+' over '+minutes+' simulated minutes, from '+money(mobileHistory[0])+' to '+money(company.price)+' QAR');
+    const end=find('[data-last-point]');
+    end.setAttribute('cx',minutes?316:4);
+    end.setAttribute('cy',8+(mobileHigh-company.price)/mobileSpan*92);
     find('[data-mobile-market-line]').setAttribute('d',mobileHistory.map((price,index)=>{
       const x=4+index/Math.max(1,mobileHistory.length-1)*312;
       const y=8+(mobileHigh-price)/mobileSpan*92;
@@ -286,7 +298,12 @@ export function mountMarket(root, userId, getToken) {
     find('[data-market-estimate]').textContent = Number.isSafeInteger(amount) && amount > 0 ? `${money(amount)} QAR` : 'Not available';
     find('[data-market-order-quote]').textContent=`${side==='sell'?`You own ${owned} ${owned===1?'share':'shares'}. `:''}Current ${side==='buy'?'buy price':'sell price'}: ${money(side==='buy'?company.ask:company.bid)} QAR per share. Confirming holds this displayed price for up to 60 seconds.`;
     find('[data-market-submit]').textContent = `${side === 'buy' ? 'Buy' : 'Sell'} ${company.symbol} shares`;
-    find('[data-market-submit]').disabled = busy||revision<0||(side==='sell'&&!owned);
+    const tooExpensive=side==='buy'&&amount>state.cash;
+    const hint=find('[data-order-limit]');
+    const unavailable=tooExpensive||(side==='sell'&&!owned);
+    hint.hidden=!unavailable||Boolean(message.textContent);
+    if(!hint.hidden)hint.textContent=tooExpensive?'Insufficient cash. You can buy up to '+Math.floor(state.cash/company.ask)+' shares.':'You don’t own any '+selected+' shares to sell.';
+    find('[data-market-submit]').disabled = busy||revision<0||unavailable||!quantity.validity.valid;
     root.querySelectorAll('[data-side]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.side === side)));
     find('[data-market-live-headline]').textContent=state.news[0]?`${state.news[0].company} · ${state.news[0].headline}`:'Waiting for company news.';
     const futureEvents=futureWindowEvents(state,futureHours),futureId=futureHours+':'+futureEvents.map(e=>e.id).join(',')+':'+JSON.stringify(state.holdings);
@@ -344,6 +361,9 @@ export function mountMarket(root, userId, getToken) {
     if (!event.target.matches('[data-market-order]')) return;
     event.preventDefault();
     if (busy || revision<0 || !quantity.reportValidity()) return;
+    if(!find('.market-connection').hidden||message.dataset.pending==='true'){
+      message.textContent='Waiting for current prices. Check Orders before submitting again.';refresh();return;
+    }
     busy = true;
     const order = {symbol:selected, side, quantity:Number(quantity.value)};
     message.textContent = '';
@@ -354,21 +374,21 @@ export function mountMarket(root, userId, getToken) {
       const company=state.companies.find(c=>c.symbol===selected);
       const quoteTick=state.tick;
       const quote=side==='buy'?company.ask:company.bid;
-      find('[data-confirm-copy]').textContent=`${side==='buy'?'Buy':'Sell'} ${order.quantity} × ${selected} at ${money(quote)} QAR per share. Total ${money(quote*order.quantity)} QAR. Estimated cash left ${money(impact.cash)} QAR. You would hold ${impact.count} shares (${impact.pct.toFixed(1)}% of your portfolio). Bid–ask spread ${money(impact.spread)} QAR per share. Price held for up to 60 seconds. An expired quote requires a new confirmation.`;
+      find('[data-confirm-copy]').textContent=`${side==='buy'?'Buy':'Sell'} ${order.quantity} × ${selected} at ${money(quote)} QAR per share. Total ${money(quote*order.quantity)} QAR. Estimated cash left ${money(impact.cash)} QAR. You would hold ${impact.count} ${impact.count===1?'share':'shares'} (${impact.pct.toFixed(1)}% of your portfolio). Bid–ask spread ${money(impact.spread)} QAR per share. Price held for up to 60 seconds. An expired quote requires a new confirmation.`;
       orderDialog.returnValue='';
       orderDialog.showModal();
       await new Promise(resolve=>orderDialog.addEventListener('close',resolve,{once:true}));
       if(disposed||orderDialog.returnValue!=='yes')return;
-      executingOrder=true;
       message.textContent='Submitting order…';
       const {trade}=await transact('trade',{...order,quote,quoteTick});
       if(disposed)return;
       message.textContent = `${order.side === 'buy' ? 'Bought' : 'Sold'} ${order.quantity} ${order.symbol} at ${money(trade.price)} QAR per share. Total ${money(trade.amount)} QAR.`;
       message.dataset.error = 'false';
     } catch (error) {
+      if(error.connectionLost){message.dataset.pending='true';retryAt=0;}
       message.textContent = error.message;
       message.dataset.error = 'true';
-    } finally { executingOrder=false;busy = false;if(orderDialog.open)orderDialog.close();update(); }
+    } finally { busy = false;if(orderDialog.open)orderDialog.close();update(); }
   }
 
   function resetView(){newsTab='latest';futureHours=1;find('[data-news-latest]').hidden=false;find('[data-news-future]').hidden=true;root.querySelectorAll('[data-market-action="news-tab"]').forEach(b=>{const active=b.dataset.tab==='latest';b.setAttribute('aria-pressed',String(active));b.classList.toggle('btn-outline',active);b.classList.toggle('btn-quiet',!active);});root.querySelectorAll('[data-market-action="future-window"]').forEach(b=>{const active=b.dataset.hours==='1';b.setAttribute('aria-pressed',String(active));b.classList.toggle('btn-outline',active);b.classList.toggle('btn-quiet',!active);});selected='MVID';chartMode='candles';chartRange=90;frozenChart=false;side='buy';previousQuotes={};lastNews='';lastTrades=null;lastHoldings='';lastFuture='';quantity.value=1;find('#market-search').value='';root.querySelectorAll('.market-watch-row').forEach(row=>row.hidden=false);find('[data-market-search-empty]').hidden=true;const pause=find('[data-market-action="pause-chart"]');pause.textContent='Pause chart';pause.setAttribute('aria-pressed','false');message.textContent='';}
@@ -398,7 +418,15 @@ export function mountMarket(root, userId, getToken) {
   }
   async function click(event) {
     const nav=event.target.closest('button[data-view]');
-    if(nav){switchView(nav.dataset.view);page.scrollIntoView();return;}
+    if(nav){
+      const back=nav.classList.contains('back-list');
+      switchView(back?returnView:nav.dataset.view);
+      if(back){
+        window.scrollTo({top:returnY,behavior:'instant'});
+        if(returnButton?.isConnected&&!returnButton.hidden)returnButton.focus({preventScroll:true});
+      }else window.scrollTo({top:0,behavior:'instant'});
+      return;
+    }
     const open=event.target.closest('[data-ticket]');
     if(open){
       side=open.dataset.ticket;quantity.value='1';message.textContent='';
@@ -410,6 +438,11 @@ export function mountMarket(root, userId, getToken) {
     const button = event.target.closest('[data-market-action]');
     if (!button) return;
     const action = button.dataset.marketAction;
+    if(action==='retry'){refresh();return;}
+    if(action==='clear-filter'){
+      find('#market-search').value='';find('.watch-filter').value='all';filterWatch();
+      find('#market-search').focus({preventScroll:true});return;
+    }
     if(action==='star'){
       if(stars.has(selected))stars.delete(selected);else stars.add(selected);
       try{localStorage.setItem(key+'-stars',JSON.stringify([...stars]));}catch{}
@@ -444,7 +477,13 @@ export function mountMarket(root, userId, getToken) {
     if(['chart-mode','chart-range','pause-chart'].includes(action))update();
     if (action === 'company' || action === 'news-company' || action==='future-company') {
       selected = button.dataset.symbol;
-      if(phoneLayout.matches)switchView('detail');
+      if(phoneLayout.matches){
+        if(page.dataset.view!=='detail'){
+          returnView=page.dataset.view;returnY=window.scrollY;returnButton=button;
+          find('.back-list').textContent=returnView==='portfolio'?'← Portfolio':'← Companies';
+        }
+        switchView('detail');
+      }
       newsFilter=selected;find('[data-market-news-filter]').value=selected;
       quantity.value='1';side='buy';
       if(action==='news-company'||action==='future-company'){find('#market-search').value='';root.querySelectorAll('.market-watch-row').forEach(row=>row.hidden=false);find('[data-market-search-empty]').hidden=true;}
@@ -454,37 +493,46 @@ export function mountMarket(root, userId, getToken) {
       if (dialog.open) dialog.close();
       update();
       const mobile=matchMedia('(max-width:760px)').matches;
-      if(mobile){window.scrollTo(0,0);return;}
+      if(mobile){window.scrollTo({top:0,behavior:'instant'});find('.back-list').focus({preventScroll:true});return;}
       find('[data-market-name]').scrollIntoView({block:mobile?'start':'nearest',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
     }
-    if (action === 'side') { side = button.dataset.side; message.textContent = ''; update(); }
+    if (action === 'side') { side = button.dataset.side; if(!message.dataset.pending)message.textContent = ''; update(); }
     if(action==='news-tab'){newsTab=button.dataset.tab;find('[data-news-latest]').hidden=newsTab!=='latest';find('[data-news-future]').hidden=newsTab!=='future';root.querySelectorAll('[data-market-action="news-tab"]').forEach(b=>{const active=b.dataset.tab===newsTab;b.setAttribute('aria-pressed',String(active));b.classList.toggle('btn-outline',active);b.classList.toggle('btn-quiet',!active);});dialog.scrollTop=0;}
     if(action==='future-window'){futureHours=Number(button.dataset.hours);root.querySelectorAll('[data-market-action="future-window"]').forEach(b=>{const active=Number(b.dataset.hours)===futureHours;b.setAttribute('aria-pressed',String(active));b.classList.toggle('btn-outline',active);b.classList.toggle('btn-quiet',!active);});update();}
     if (action === 'news') {newsFilter=selected;find('[data-market-news-filter]').value=selected;lastNews='';update();dialog.showModal();}
     if(action==='refresh-news'){dialog.close();lastNews='';update();dialog.showModal();}
     if (action === 'close-news') dialog.close();
   }
-  const more=find('.more-companies');
-  more.addEventListener('click',()=>{
-    const expanded=more.getAttribute('aria-expanded')!=='true';
-    more.setAttribute('aria-expanded',String(expanded));
-    more.textContent=expanded?'Show fewer':'All companies';
-    if(!expanded)find('#market-search').scrollIntoView({block:'center'});
-  });
   function input(event){
-    if(event.target===quantity)update();
+    if(event.target===quantity){if(!message.dataset.pending)message.textContent='';update();}
     if(event.target.id==='market-search')filterWatch();
   }
-  const refresh=()=>transact().then(()=>{
+  let failures=0,retryAt=0;
+  const refresh=()=>{
+    if(disposed||pendingRead||busy)return;
+    const retry=find('[data-market-action=retry]');
+    retry.disabled=true;
+    return transact().then(()=>{
     if(disposed)return;
     root.querySelector('[data-app-loading]')?.remove();root.classList.remove('market-is-loading');root.removeAttribute('aria-busy');
+    failures=0;retryAt=0;
     delete page.dataset.offline;find('.market-connection').hidden=true;
+    if(message.dataset.pending==='true'){
+      message.textContent='Reconnected. Check Orders for the last trade before placing another.';
+      delete message.dataset.pending;
+    }
   }).catch(error=>{
     if(disposed)return;
     root.querySelector('[data-app-loading]')?.remove();root.classList.remove('market-is-loading');root.removeAttribute('aria-busy');
     if(revision<0)page.dataset.offline='true';
-    find('.market-connection').hidden=false;find('.market-connection').textContent=error.message;
-  });
+    retryAt=Date.now()+Math.min(15000,1000*2**failures++);
+    find('.market-connection').hidden=false;
+    const notice=find('.market-connection span');
+    const status=error.connectionLost?(revision<0?'Market unavailable. Check your connection. We’ll keep retrying.':'Reconnecting · Showing last known prices.'):error.message;
+    if(notice.textContent!==status)notice.textContent=status;
+  }).finally(()=>{retry.disabled=false;});
+  };
+  window.addEventListener('online',refresh);
   root.addEventListener('click', click);
   root.addEventListener('keydown',chartKey);
   root.addEventListener('submit', submit);
@@ -494,11 +542,12 @@ export function mountMarket(root, userId, getToken) {
   find('[data-market-references]').innerHTML=state.companies.map(c=>`<p><strong>${esc(c.name)}</strong> · starting reference ${money(c.referencePrice)} QAR</p>`).join('');
   find('[data-reset-notice]').hidden=!hasBackup;
   refresh();
-  const timer=setInterval(()=>{if(!document.hidden&&!busy)refresh();},MARKET_INTERVAL);
+  const timer=setInterval(()=>{if(!document.hidden&&Date.now()>=retryAt)refresh();},MARKET_INTERVAL);
   return () => {
     disposed = true;
     const archive=options.querySelector('a[download]');if(archive)URL.revokeObjectURL(archive.href);
     closeSheet();if(orderDialog.open)orderDialog.close();
+    window.removeEventListener('online',refresh);
     clearInterval(timer);
     if (dialog.open) dialog.close();
     if(resetDialog.open)resetDialog.close();

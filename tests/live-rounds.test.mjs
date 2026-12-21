@@ -42,6 +42,18 @@ test('countdown, concurrent locks, server clock, ties, reveal, extended time and
  run('host','reset-game',26000);
  assert.equal(run('host','list',27000).rooms[0].results[0].rows[2].score,850);
 });
+test('competition fills the quoted price after a tick and rejects an altered quote',()=>{
+ const {run,db}=setup('market');
+ const g=run('host','start-market',1000,{liveVersion:2,conditionMode:'rally',interestRatePercent:4,startingCash:1000000,durationMinutes:3,symbols:['MVID','EXXO']}).room.liveGame;
+ const buy={gameId:g.id,quote:g.companies[0].ask,sequence:0,requestId:'buy',tick:0,side:'buy',symbol:'MVID',quantity:1};
+ assert.throws(()=>run('a','market-trade',2800,{...buy,quote:buy.quote-1}),/expired/);
+ const after=run('a','market-trade',3050,buy).room.liveGame;
+ const sell={...buy,sequence:1,requestId:'sell',tick:after.tick,quote:after.companies[0].bid,side:'sell'};
+ run('a','market-trade',4500,sell);
+ const portfolio=db.rooms[0].game.portfolios.a;
+ assert.equal(portfolio.cash,1000000-buy.quote+sell.quote);
+ assert.deepEqual(portfolio.trades.map(t=>t.price),[sell.quote,buy.quote]);
+});
 test('all scenarios reproduce after disconnect, enforce price freshness and keep results',()=>{
  for(const conditionMode of ['auto','rally','selloff','rates','oil','news']){
   const {run,room,db}=setup('market');

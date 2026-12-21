@@ -1,7 +1,7 @@
 .workspace .market-page{padding:16px 0 36px}
 .workspace .market-page .market-page-heading{display:flex;justify-content:space-between;align-items:center;margin:0 0 12px;gap:12px}
 .workspace .market-page-heading h1{font-size:24px;margin:0}
-.workspace .market-page-heading p,.workspace .market-page .more-companies,.desk-tabs,.back-list,.trade-dock{display:none!important}
+.workspace .market-page-heading p,.desk-tabs,.back-list,.trade-dock{display:none!important}
 .workspace .market-page .market-header-actions{display:flex;align-items:center;gap:12px}
 .workspace .market-page .market-options{position:relative;display:block}
 .workspace .market-page .market-options>summary,.workspace .market-trading .market-more-data>summary{display:list-item;cursor:pointer;padding:10px 0;font-weight:600}
@@ -42,7 +42,50 @@
  .workspace .market-page .market-workspace>.market-watch{grid-row:2;grid-column:1/-1}
 }
 @media(max-width:760px){
- .workspace .market-page .market-page-heading h1{font-size:19px}
+ .workspace .market-page{padding-top:0}
+ .workspace .market-page>.container{padding-block-start:0}
+ .workspace .market-page .market-page-heading{flex-direction:row;align-items:center;gap:6px;margin:0 0 6px}
+ .workspace .market-page .market-page-heading h1{font-size:clamp(16px,4.7vw,21px);line-height:1.15;letter-spacing:-.04em;margin:0}
+ .workspace .market-page .news-prefix{display:none}
+ .workspace .market-page .market-header-actions{width:auto;flex-shrink:0}
+ .workspace .market-page .market-options>summary{display:flex;align-items:center;gap:4px;min-height:44px;padding:0 2px;color:var(--leaf)}
+ .workspace .market-page .market-options>summary::after{content:'⌄'}
+ .workspace .market-page .market-options[open]>summary::after{content:'⌃'}
+ .workspace .market-page .market-options[open]{position:fixed;inset:calc(var(--header-height) + 6px) var(--gutter) auto;width:auto;text-align:left;max-height:calc(100dvh - var(--header-height) - 100px);overscroll-behavior:contain}
+ .workspace .market-page .market-options[open] .market-pulse{background:none;border:0;box-shadow:none;padding:0}
+ .workspace .market-page .market-header-actions .btn{box-shadow:none;min-height:44px}
+ .workspace .market-page .market-account>div>span{margin:0;font-size:12px}
+ .workspace .market-page .market-account>div{gap:1px}
+ .workspace .market-page .market-account strong{font-variant-numeric:tabular-nums}
+ .workspace .market-page .desk-tabs button{font:inherit;font-size:14px;font-weight:600;-webkit-tap-highlight-color:transparent;transform:none!important}
+ .workspace .market-page .market-watch{display:grid;grid-template-columns:minmax(0,1fr) minmax(118px,40%);gap:8px;align-items:center}
+ .workspace .market-page .market-watch h2{display:flex;align-items:baseline;gap:8px;grid-column:1/-1;margin:0}
+ .market-watch [data-company-count]{font-size:13px;color:var(--muted);font-weight:500}
+ .workspace .market-page .market-watch .market-search{grid-area:2/1;margin:0;padding:0;min-width:0}
+ .workspace .market-page .market-watch .watch-filter{grid-area:2/2;margin:0;min-width:0;padding:8px;font-size:14px}
+ .workspace .market-page .market-watch #market-search{margin:0;padding:8px 10px;min-width:0}
+ .workspace .market-page #market-search::placeholder{font-size:14px}
+ .workspace .market-page .market-watch :is(.market-search-empty,.market-watch-list){grid-column:1/-1}
+ .workspace .market-watch .market-watch-list{overflow:visible;scrollbar-gutter:auto;gap:0;padding:0;overscroll-behavior:auto}
+ .workspace .market-page .market-watch .market-watch-list .market-watch-row:not([hidden]){min-height:60px;padding:9px 4px;border-radius:0;box-shadow:none;background:none;border:0;border-bottom:1px solid var(--line);color:var(--ink);align-items:center;scroll-margin-block:85px}
+ .workspace .market-page .market-watch-row::after{content:'›';color:var(--muted);font-size:20px}
+ .workspace .market-page .market-watch-row .market-watch-quote{margin-left:auto;text-align:right;font-variant-numeric:tabular-nums;flex-shrink:0}
+ .workspace .market-page .market-watch-row strong{font-size:15px;font-weight:600}
+ .workspace .market-page .market-watch-row small{font-size:12px;margin:1px 0 0}
+ .workspace .market-page .market-watch-row[aria-pressed=true] strong:first-child{color:var(--leaf)}
+ .workspace .market-page .market-watch-row:active{background:var(--surface-subtle)}
+ .workspace .market-page .market-watch-row:focus-visible{outline:2px solid var(--leaf)}
+ .workspace .market-page .market-watch-list{padding-bottom:env(safe-area-inset-bottom)}
+ .workspace .market-page .market-trading .market-chart-controls>div{width:100%;justify-content:space-between;overflow:visible;gap:2px}
+ .workspace .market-page .market-trading .market-chart-controls button{flex:auto;min-height:44px;padding:4px 6px;font-size:13px}
+ .workspace .market-page .market-trading .market-price-chart{grid-template-columns:52px minmax(0,1fr);column-gap:6px}
+ .workspace .market-page .market-trading .market-chart-inspection{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-small);padding:12px}
+ .workspace .market-page .market-trading .market-company-heading{display:flex;justify-content:space-between;align-items:start}
+ .workspace .market-page .market-trading .market-company-heading>div:last-child{text-align:right}
+ .workspace .market-page .market-trading .market-company-heading span{font-size:12px}
+ .workspace .market-page .market-trading .trade-dock{padding:8px;gap:8px;bottom:calc(66px + env(safe-area-inset-bottom))}
+ .workspace .market-page .market-trading .trade-dock button{position:static;min-height:44px}
+ .workspace .market-page .market-trading .trade-dock button:disabled{opacity:.55}
  .workspace .market-page .market-header-actions{gap:6px;font-size:13px}
  .workspace .market-page .market-header-actions>.btn{display:inline-flex;font-size:12px;padding:0 6px}
  .workspace .market-page .market-account{grid-template-columns:1fr 1fr;gap:10px}
@@ -53,13 +96,21 @@
  .desk-tabs button:focus:not(:focus-visible),.market-watch-row:focus:not(:focus-visible),.mobile-market-chart button:focus:not(:focus-visible){outline:none}
  .desk-tabs button:focus-visible,.mobile-market-chart button:focus-visible{outline:2px solid var(--leaf);outline-offset:2px}
  .workspace .market-page .market-workspace{display:block}
- .workspace .market-page[data-view=market] .mobile-market-chart{display:grid;gap:12px;margin:14px 0 18px;padding:16px;border:1px solid var(--line);border-radius:var(--radius-card);background:var(--surface);box-shadow:var(--shadow-soft)}
+ .workspace .market-page[data-view=market] .mobile-market-chart{display:grid;gap:6px;margin:12px 0 18px;padding:14px 14px 6px;border:1px solid var(--line);border-radius:var(--radius-card);background:var(--surface);box-shadow:var(--shadow-soft)}
  .mobile-market-chart header,.mobile-market-chart footer{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
  .mobile-market-chart header>div:last-child{text-align:right}
  .mobile-market-chart :is(h2,strong,span){display:block;margin:0}
  .mobile-market-chart h2{font-size:18px}
  .mobile-market-chart header span,.mobile-market-chart footer{color:var(--muted);font-size:12px}
- .mobile-market-chart svg{display:block;width:100%;height:112px;overflow:visible}
+ .mobile-market-chart svg{display:block;width:100%;height:clamp(86px,12svh,128px);overflow:visible}
+ .mobile-market-chart .price-scale{display:flex;justify-content:space-between;color:var(--muted);font-size:11px}
+ .mobile-market-chart header{font-variant-numeric:tabular-nums}
+ .mobile-market-chart header>div:last-child{flex-shrink:0}
+ .mobile-market-chart header strong{font-size:16px;line-height:1.5}
+ .mobile-market-chart footer{border-top:1px solid var(--line);gap:6px}
+ .mobile-market-chart footer span{font-size:11px;line-height:1.5;font-variant-numeric:tabular-nums}
+ .workspace .mobile-market-chart footer button{text-align:right;white-space:nowrap;font-size:13px;flex:none}
+ @media(max-width:359px){.workspace .market-page .market-watch{grid-template-columns:minmax(0,1fr) 112px}.workspace .market-page #market-search::placeholder{font-size:12px}}
  .mobile-market-chart [data-mobile-market-line]{fill:none;stroke:var(--ink);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
  .mobile-market-grid{fill:none;stroke:var(--line);stroke-width:1;vector-effect:non-scaling-stroke}
  .mobile-market-chart footer{align-items:center}
@@ -76,7 +127,6 @@
  .workspace .market-page .trade-dock{position:sticky;bottom:calc(58px + env(safe-area-inset-bottom));z-index:4;background:var(--surface);border-radius:var(--radius-small);box-shadow:var(--shadow)}
  .trade-dock button{flex:1}
  .workspace .market-page .trade-sheet{margin:auto 0 0;width:100%;max-width:none;max-height:90dvh;border-radius:28px 28px 0 0;padding:16px 20px calc(24px + env(safe-area-inset-bottom))}
- .workspace .trade-sheet .market-order{position:static;display:flex;margin:0;padding:0}
 }
 .project-invite{display:flex;align-items:center;flex-wrap:wrap;gap:16px;margin-block:16px}
 .join-qr{width:min(164px,100%);border-radius:var(--radius-control)}
@@ -88,10 +138,33 @@
 .live-page .live-case-option[hidden]{display:none!important}
 @media(max-width:760px){
  .workspace .market-page .market-account>div:last-child{grid-column:auto!important;text-align:left!important;justify-items:start!important}
- .workspace .market-page .market-watch .watch-filter{margin-bottom:10px}
  .workspace .market-page .market-account>div>strong{font-size:clamp(13px,3.9vw,17px);white-space:normal}
- .workspace .market-page .trade-sheet .market-order-fields{gap:12px}
- .workspace .market-page .trade-sheet .market-estimate{display:flex;justify-content:space-between;align-items:center;text-align:left}
+ .workspace .market-page .trade-sheet .market-order-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:0;margin:0}
+ .workspace .market-page .trade-sheet .market-order-fields .field{margin:0;width:100%}
+ .workspace .trade-sheet .market-shares-entry{flex-direction:row-reverse;align-items:center;justify-content:space-between}
+ .workspace .trade-sheet .market-shares-entry span::first-letter{text-transform:uppercase}
+ .workspace .trade-sheet .market-shares-entry span{font-size:14px}
+ .workspace .market-page .trade-sheet .market-order-fields #market-quantity{width:52%;height:44px;padding:8px 12px;border:1px solid var(--line);background:var(--surface-subtle);border-radius:var(--radius-control);text-align:right;font-size:16px}
+ .workspace .market-page .trade-sheet .market-order-fields #market-quantity:focus-visible{outline:2px solid var(--leaf)}
+ .workspace .market-page .trade-sheet .market-estimate{width:100%;display:flex;justify-content:space-between;gap:12px;align-items:center;text-align:left}
+ .workspace .trade-sheet .market-estimate strong{margin:0;line-height:1.4;text-align:right;overflow-wrap:anywhere}
+ .workspace .trade-sheet .market-estimate span{font-size:14px}
+ .workspace .trade-sheet [data-dismiss]{min-height:44px;padding:0 6px}
+ .workspace .trade-sheet[open]{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px}
+ .workspace .trade-sheet [data-dismiss]{grid-area:1/2}
+ .workspace .market-page .trade-sheet .market-order{display:contents}
+ .workspace .trade-sheet .market-order>*{grid-column:1/-1}
+ .workspace .trade-sheet .market-order [data-ticket-heading]{grid-area:1/1}
+ .workspace .market-page [data-order-limit]{margin:0;font-size:14px;color:var(--coral)}
+ .workspace .trade-sheet .market-order [data-market-submit]{min-height:46px;background:var(--ink);color:var(--surface)}
+ .workspace .market-page .trade-dock .btn-primary{background:var(--ink);color:var(--surface)}
+ .workspace .market-page .trade-sheet .market-order-quote{font-size:13px;line-height:1.55;margin:0}
+ .workspace .market-page .market-watch .watch-filter{font-size:16px;font-weight:500}
+ .workspace .market-page .market-watch .market-search input{font-size:16px}
+ .workspace .market-page .market-watch .market-watch-row small{white-space:normal}
+ .workspace .market-page .market-watch .market-watch-row .market-watch-quote{white-space:nowrap}
+ .workspace .market-page .market-watch .market-watch-row:first-child{margin-top:4px}
+ .workspace .market-page .market-account{margin-bottom:10px}
 }
 .market-page .explain-market{font-size:14px;line-height:1.6;margin-block:8px}
 .explain-market summary{cursor:pointer;min-height:44px;align-content:center;font-weight:600}
@@ -103,3 +176,10 @@
 @media(max-width:760px){.workspace .market-trading{padding-bottom:calc(84px + env(safe-area-inset-bottom))}}
 .workspace .market-page .trade-confirm{max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain}
 .workspace .market-page [data-confirm-copy]{line-height:1.6;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.workspace .market-page [data-order-limit][hidden],.workspace .market-page .market-connection[hidden]{display:none}
+.workspace .market-page .market-connection{font-size:14px;line-height:1.5;margin:8px 0}
+.workspace .market-connection button{min-height:44px;color:var(--ink);font:inherit;text-decoration:underline}
+.workspace .market-order .market-order-message[data-error=false]{font-weight:600;color:var(--ink)}
+.challenge-loss{margin:16px auto;max-width:48ch;line-height:1.55}
+.challenge-loss h2{font-size:18px;margin:0 0 8px}
+.challenge-loss p{margin:4px 0}

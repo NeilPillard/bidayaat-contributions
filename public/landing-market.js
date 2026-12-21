@@ -46,8 +46,23 @@ export function settleChallenge(id,day){
   return {day,id,entry,exit,values,final:values.at(-1)};
 }
 
+// The legacy stories describe a complete wipeout. These alternatives also
+// work for partial losses and stay the same when a result is revisited.
+const lossStories = {
+  a: [
+    'Investors worried the merger would cost more than it saved. Your 100 riyals bought the confetti.',
+    'Combining two businesses looked expensive. Apparently, even the spreadsheets needed couples counselling.',
+    'Investors lost faith in the merger savings. Your 100 riyals attended a very expensive first date.',
+  ],
+  b: [
+    'Investors had doubts about demand for the new product. Your 100 riyals bought a coming-soon page.',
+    'The launch got plenty of attention. Unfortunately, the checkout button was feeling lonely.',
+    'Buyers looked less excited than investors expected. Your 100 riyals briefly enjoyed being right.',
+    'Investors worried the new product wouldn’t sell. Your 100 riyals became shelf decoration.',
+  ],
+};
 export function challengeResult(id,day){
-  const {values,final}=settleChallenge(id,day);
+  const {entry,exit,values,final}=settleChallenge(id,day);
   const low=Math.min(...values),span=Math.max(1,Math.max(...values)-low);
   const points=values.map((value,i)=>[10+i*48,110-(value-low)/span*96]);
   const label=final>10000?'gain':final<10000?'loss':'no change';
@@ -63,6 +78,9 @@ export function challengeResult(id,day){
       <polyline points="${points.join(' ')}" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="3" pathLength="1"/>
       ${points.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="3" fill="currentColor"/>`).join('')}
     </svg><figcaption><span>Day ${day} · 100 QAR</span><span>Day ${day+10} · ${money(final/100)}</span></figcaption></figure>
+    ${final<10000?`<div class="challenge-loss"><h2>Why did I lose money?</h2>
+      <p>${name} fell from ${money(entry)} to ${money(exit)} per share.</p>
+      <p>${lossStories[id][(day-1)%lossStories[id].length]}</p></div>`:''}
     <div class="challenge-actions"><button class="btn btn-primary" data-action="continue-onboarding">Continue learning</button></div>
   </section>`;
 }

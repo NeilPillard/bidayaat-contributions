@@ -72,7 +72,7 @@ const guidedSteps={
     {targets:['.challenge-result figure'],title:'Follow the ten days',body:'Each point shows the value of your investment at the end of a simulated day.'}
   ],
   landing:[
-    {targets:['.investment-heading','.investment-budget'],title:'Start with 100 QAR',body:'Use this virtual budget to make your first investment decision.'},
+    {targets:['.investment-budget','.investment-heading'],title:'Start with 100 QAR',body:'Use this virtual budget to make your first investment decision.'},
     {targets:['.investment-chart','.investment-plot-wrap','.investment-plot'],title:'Compare the share prices',body:'Drag the timeline to set a starting day. The result uses the price ten days later.'},
     {targets:['.investment-news','.investment-news-item'],title:'Choose a company',body:'Pick one company to see your ten-day result.',task:'invest'},
   ],
@@ -306,6 +306,7 @@ function saveDemo() {
   localStorage.setItem(STORAGE, JSON.stringify({learnerName,surprise:state.surprise,role:state.role,institution:state.institution,learner:state.learner,progress:state.progress,cases:state.cases}));
 }
 function toast(message) {
+  if(/failed to fetch|fetch failed|networkerror|load failed/i.test(message))message='Connection interrupted. Check your connection and try again.';
   let el = $('.toast');
   if (!el) { el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role','status'); document.body.append(el); }
   el.textContent = message; clearTimeout(state.toastTimer); state.toastTimer = setTimeout(()=>el.remove(),3500);
@@ -428,7 +429,7 @@ function investmentView() {
     <h1><span>You just lost</span> <strong>100 QAR.</strong></h1>
     <p class="investment-result-story">${esc(story.trim())}</p>
     <p class="investment-result-punchline">Your 100 riyals${esc(punchline)}</p>
-    <button class="btn btn-primary investment-back" data-action="continue-onboarding">Let’s learn how to invest</button>
+    <button class="btn btn-primary investment-back" data-action="continue-onboarding">Continue learning</button>
   </div></div></section>`);
 }
 function authView() {

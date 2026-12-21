@@ -15,6 +15,7 @@ export async function POST(request){
   let user=verified.get(hash);
   if(!user||user.until<=Date.now()){
    const response=await fetch(SUPABASE_URL+'/auth/v1/user',{headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:token},cache:'no-store',signal:AbortSignal.timeout(8000)});
+   if(response.status>=500||response.status===429)return json({error:'Market sign-in temporarily unavailable.'},503);
    if(!response.ok)return json({error:'Sign in again to trade.'},401);
    const data=await response.json();
    if(!data.id||data.is_anonymous||!data.email_confirmed_at)return json({error:'Verify your email to trade.'},403);

@@ -340,7 +340,7 @@ html[data-theme="dark"] .live-page .live-negative { color:#ff9d92; }
  .workspace :is(.live-page,.lesson-page,.market-page,.learn-shell) {padding-block:14px 28px}
  :is(.workspace,.landing) :is(button,a,input,select,summary,[id]) {scroll-margin-block:calc(var(--phone-top) + 12px) 92px}
  .workspace :is(.live-heading,.market-page-heading,.lesson-page-heading,.learn-head) h1 {font-size:clamp(21px,6vw,25px);line-height:1.2}
- .workspace :is(.lesson-extra,.optional-code,.market-options,.market-context,.quiz-material)>summary,.rank-toggle,.more-companies {
+ .workspace :is(.lesson-extra,.optional-code,.market-options,.market-context,.quiz-material)>summary,.rank-toggle {
    cursor:pointer;font:inherit;line-height:1.4;color:var(--leaf);padding:11px 0;background:none;border:0;font-size:14px;font-weight:600;
  }
  .topbar .topbar-end .btn,.phone-more>summary,.topbar .topbar-end [data-action=start-tour]::after {font-size:13px;min-width:44px}
@@ -415,8 +415,7 @@ html[data-theme="dark"] .live-page .live-negative { color:#ff9d92; }
  .workspace .market-page .market-account strong {font-size:clamp(15px,4.2vw,19px)}
  .workspace .market-how-to {margin:0}
  .workspace .market-watch-list {max-height:none;overflow:visible}
- .market-watch:has(#market-search:placeholder-shown):has(.more-companies[aria-expanded=false]) .market-watch-row:nth-child(n+5):not([aria-pressed=true]),
- .market-watch:has(#market-search:not(:placeholder-shown)) .more-companies {display:none!important}
+ .workspace .market-watch-list { scroll-margin-top:calc(var(--header-height) + 8px); }
  .workspace .market-watch .market-watch-row {padding:9px 6px;font-size:15px}
  .workspace .market-watch .market-watch-row[aria-pressed=true] {box-shadow:inset 3px 0 var(--leaf);padding-left:12px}
  .workspace .market-page .market-chart-controls {display:flex;flex-wrap:wrap;gap:4px}
