@@ -1,0 +1,41 @@
+/* Keep classroom data legible against the same surface tokens as the rest of the app. */
+.topbar .brand { width:126px; height:52px; }
+.topbar .brand img { object-position:center 45%; }
+@media(max-width:760px) { .topbar .brand { width:90px; height:44px; } }
+html[data-theme="dark"] .live-page :is(.live-roster-person,.live-leaderboard li,.live-rank,.live-podium-card,.live-answer-saved,.live-teacher-wait,.live-explanation,.live-action-pending) {
+  background:var(--surface-subtle);
+  color:var(--ink);
+}
+html[data-theme="dark"] .live-page :is(.live-roster-person > span:nth-child(2),.live-leaderboard li > span:nth-child(2),.live-leaderboard li strong,.live-podium-card strong,.live-question-material h3) { color:var(--ink); }
+html[data-theme="dark"] .live-page :is(.live-question-materials,.live-data-row,.live-points-field) { background:var(--surface-subtle); border-color:var(--line); color:var(--ink); }
+html[data-theme="dark"] .live-page :is(.live-question-material,.live-data-exhibit,.live-custom-question,.live-custom-option) { background:var(--surface); border-color:var(--line); color:var(--ink); }
+html[data-theme="dark"] .live-page :is(.live-reference-table thead,.live-market-head,.live-chart-track,.live-progress) { background:var(--surface-subtle); color:var(--muted); }
+html[data-theme="dark"] .live-page .live-chart-track.live-diverging-track { background:linear-gradient(to right,transparent calc(50% - .5px),var(--muted) calc(50% - .5px),var(--muted) calc(50% + .5px),transparent calc(50% + .5px)),var(--surface-subtle); }
+html[data-theme="dark"] .live-page :is(.live-market-row,.live-reference-table th,.live-reference-table td) { border-color:var(--line); }
+html[data-theme="dark"] .live-page :is(.live-market-row strong,.live-reference-table tbody,.live-chart-bar-row,.live-data-exhibit h4,.live-custom-question h3,.live-builder-label,.live-custom-options-head strong) { color:var(--ink); }
+html[data-theme="dark"] .live-page :is(.live-market-row small,.live-data-field,.live-data-row label,.live-custom-options-head span) { color:var(--muted); }
+html[data-theme="dark"] .live-page .live-market-row .live-positive { color:#f5f6f8; }
+html[data-theme="dark"] .live-page .live-market-row .live-negative { color:#ff9d92; }
+html[data-theme="dark"] .live-page .live-podium-card.rank-1 { background:#38372c; }
+html[data-theme="dark"] .live-page .live-avatar { background:#475569; color:#fff; }
+
+/* Each quiz exhibit must shrink within the phone card instead of pushing it off-screen. */
+.live-game,.live-question-materials,.live-question-material,.live-reference-chart,.live-market-table { min-width:0; max-width:100%; }
+@media(max-width:760px) {
+  .live-question-materials { grid-template-columns:minmax(0,1fr); padding:10px; }
+  .live-question-material { width:100%; padding:12px; overflow-wrap:anywhere; }
+  .live-reference-table { width:100%; table-layout:fixed; }
+  .live-reference-table :is(th,td) { padding:9px 6px; overflow-wrap:anywhere; }
+  .live-chart-bar-row { min-width:0; grid-template-columns:minmax(0,1fr) auto; }
+  .live-chart-bar-row > :is(span,strong) { min-width:0; overflow-wrap:anywhere; }
+  .live-market-head { display:none; }
+  .live-market-row { grid-template-columns:minmax(0,1fr) auto; gap:3px 8px; padding:10px 0; }
+  .live-market-row > span:first-child { grid-row:1 / 3; min-width:0; overflow-wrap:anywhere; }
+  .live-market-row > strong,.live-market-row > span:last-child { text-align:right; white-space:nowrap; }
+  .live-market-row > strong { grid-column:2; }
+  .live-market-row > span:last-child { grid-column:2; }
+  .workspace .live-market-company .live-market-sparkline { display:block; grid-column:1 / -1; width:100%; height:34px; }
+}
+@media(max-width:360px) {
+  .topbar-end [data-action="demo-student"] { display:none; }
+}

@@ -1,6 +1,15 @@
-import {openMarketDatabase,encodeMarket,decodeMarket} from './market-storage.js';
+import {openMarketDatabase,readMarketSnapshot,encodeMarket,decodeMarket} from './market-storage.js';
 import {createMarket,upgradeMarketCompanies,migrateMarketToQar,MARKET_START_CASH} from './market-engine.js';
 export const CASE_REWARD=50000; // QAR cents
+export function rewardClaimId(caseSlug,round){return `${caseSlug}:round:${round}`;}
+export function completionClaimId(caseSlug,round,previouslyCompleted=false){
+ return previouslyCompleted&&round===0?null:rewardClaimId(caseSlug,round);
+}
+export async function currentRewardRound(userId){
+ const raw=await readMarketSnapshot(`bidayaat-market-v3-qar-${userId}`);
+ const round=decodeMarket(raw)?.rewardRound;
+ return Number.isSafeInteger(round)&&round>=0?round:0;
+}
 export function grantCaseRewards(current,savedLedger,caseIds,now=Date.now()){
  const ledger={...current.caseRewards,...savedLedger},market=structuredClone(current);
  let amount=0;

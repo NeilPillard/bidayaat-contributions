@@ -1,0 +1,32 @@
+{
+  "LCP": {
+    "count": 2,
+    "last": 108,
+    "p95": 108,
+    "max": 108
+  },
+  "fps": {
+    "count": 11,
+    "last": 60,
+    "p95": 60.87,
+    "max": 60.87
+  },
+  "buttonFrame": {
+    "count": 2,
+    "last": 11.4,
+    "p95": 11.4,
+    "max": 11.4
+  },
+  "route": {
+    "count": 2,
+    "last": 10.9,
+    "p95": 10.9,
+    "max": 10.9
+  },
+  "interaction": {
+    "count": 9,
+    "last": 48,
+    "p95": 56,
+    "max": 56
+  }
+}

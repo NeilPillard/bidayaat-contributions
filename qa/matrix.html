@@ -1,0 +1,131 @@
+<!doctype html><title>Responsive regression</title><pre>Testing</pre><iframe title="Test application"></iframe>
+<script type="module">
+const frame=document.querySelector('iframe'),log=document.querySelector('pre'),key='bidayaat-appearance-v2',saved=localStorage.getItem(key);
+const sizes=[[320,568],[360,800],[375,667],[390,844],[412,915],[430,932],[768,1024],[1024,768],[1366,768],[1440,900],[1920,1080],[2560,1440]];
+const cases=[['landing','.investment-budget'],['login','#email'],['profile&student','.profile-card'],['path&student','.path-feature'],['market&student','.market-page'],['classrooms&student','.live-create-grid']];
+const failures=[],counts={};let total=0;
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+try{
+if(location.pathname==='/activities'){
+ const post=async(cmd,token='local-fixture')=>{
+  const response=await fetch('/api/classrooms/',{method:'POST',headers:{Authorization:'Bearer '+token},body:JSON.stringify(cmd)});
+  const result=await response.json();
+  if(!response.ok)throw Error(result.error);
+  return result.room;
+ };
+ cases.length=0;
+ for(const mode of ['quiz','market']){
+  const {code,id:roomId}=await post({action:'create',name:'Matrix '+mode});
+  if(mode==='market')await post({action:'set-game-mode',roomId,mode});
+  await post({action:'join',code},'local-learner');
+  if(mode==='quiz')await post({action:'start-game',roomId,liveVersion:2,timerSeconds:120,questions:[{prompt:'Which answer is larger?',points:1000,choices:[{title:'Ten',isCorrect:true},{title:'Five'}]}]});
+  else await post({action:'start-market',roomId,liveVersion:2,durationMinutes:5,startingCash:1000000,interestRatePercent:4,symbols:['MVID','PEAR']});
+  cases.push(['classrooms&student&learner&classroom='+code,mode==='quiz'?'.live-choices':'.trading-strip']);
+ }
+}
+for(const theme of ['light','dark']){
+ localStorage.setItem(key,theme);
+ for(const [route,selector] of cases){
+  const loaded=new Promise(r=>frame.onload=r);
+  frame.src='/?view='+route;await loaded;
+  const d=frame.contentDocument,win=frame.contentWindow;
+  for(let i=0;i<220&&!d.querySelector(selector)?.offsetHeight;i++)await wait(30);
+  if(route==='market&student'){
+   const notice=d.querySelector('.market-connection');
+   const original=win.fetch;
+   try{
+    win.fetch=async(url,init)=>{
+     if(url==='/api/market/')throw new TypeError('Failed to fetch');
+     return original.call(win,url,init);
+    };
+    for(let i=0;i<90&&notice.hidden;i++)await wait(30);
+    if(notice.hidden||!notice.textContent.includes('last known prices')||/failed to fetch/i.test(d.body.innerText)){
+     failures.push({route,theme,errors:['offline message']});
+    }
+   }finally{win.fetch=original;}
+   notice.querySelector('button').click();
+   for(let i=0;i<90&&!notice.hidden;i++)await wait(30);
+   if(!notice.hidden)failures.push({route,theme,errors:['retry']});
+  }
+  for(const [width,height] of sizes){
+   frame.width=width;frame.height=height;
+   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+   const errors=[];
+   if(!d.querySelector(selector)?.offsetHeight)errors.push('missing '+selector);
+   if(d.documentElement.dataset.theme!==theme)errors.push('theme');
+   if(d.documentElement.scrollWidth>width+1)errors.push('overflow '+d.documentElement.scrollWidth);
+   const nav=[...d.querySelectorAll('.topnav button')].filter(b=>b.offsetWidth);
+   if(nav.some(b=>b.getBoundingClientRect().right>width+1||b.scrollWidth>b.clientWidth+2))errors.push('clipped tab');
+   if(new Set(nav.map(b=>b.offsetTop)).size>1)errors.push('wrapped');
+   if(win.innerWidth!==width||win.innerHeight!==height)errors.push('viewport');
+   if(selector==='.live-choices'){
+    const [a,b]=[...d.querySelectorAll('.student-quiz .live-choice')].map(el=>el.getBoundingClientRect());
+    if(!a||!b||a.height<44||Math.max(b.top-a.bottom,b.left-a.right)<10)errors.push('answer spacing');
+    if(d.querySelector('.live-speed-hint,.prompt-reminder'))errors.push('duplicate quiz copy');
+   }
+   if(route==='profile&student'){
+    const card=d.querySelector('.profile-card')?.getBoundingClientRect();
+    if(!card||card.left<10||card.right>width-10||card.width>741)errors.push('profile gutters');
+   }
+   if(route==='market&student'&&width<=760){
+    const get=s=>d.querySelector(s);
+    const visible=s=>[...d.querySelectorAll(s)].filter(b=>b.offsetHeight);
+    const rows=visible('.market-watch-row');
+    if(rows.length!==20)errors.push(rows.length+' companies');
+    if(!get('.mobile-market-chart svg')?.getBoundingClientRect().height||!get('[data-mobile-market-line]')?.getAttribute('d'))errors.push('chart');
+    if(rows.length){
+     const last=rows.at(-1),name=last.querySelector('strong').textContent;
+     const picker=get('[data-chart-company]');
+     picker.value=last.dataset.symbol;
+     picker.dispatchEvent(new win.Event('change',{bubbles:true}));
+     if(picker.options.length!==rows.length||get('[data-mobile-market-open]').dataset.symbol!==picker.value||!get('.mobile-market-chart').offsetHeight)errors.push('chart company');
+     const search=get('#market-search');
+     search.value=name;
+     search.dispatchEvent(new win.Event('input',{bubbles:true}));
+     if(visible('.market-watch-row').length!==1||!last.offsetHeight)errors.push('search');
+     last.click();
+     if(get('[data-market-name]')?.textContent!==name||!get('[data-inspect-chart]')?.getBoundingClientRect().width)errors.push('company detail');
+     if(!visible('[data-ticket=buy]').length||!visible('[data-ticket=sell]').length)errors.push('trade actions');
+     if(d.documentElement.scrollWidth>width+1)errors.push('detail overflow');
+     get('.expand-price-chart').click();
+     const viewer=get('.price-viewer');
+     if(!viewer.open||!viewer.querySelector('[data-inspect-chart]')||viewer.scrollWidth>width+1)errors.push('expanded chart');
+     const plot=viewer.querySelector('[data-inspect-chart]').getBoundingClientRect();
+     const bottom=viewer.querySelector('[data-market-y="3"]').getBoundingClientRect();
+     if(Math.abs(bottom.top+bottom.height/2-plot.top-plot.height*185/240)>2)errors.push('price labels');
+     viewer.querySelector('[data-mode=candles]').click();
+     viewer.querySelector('[data-range="30"]').click();
+     viewer.querySelector('[data-close-viewer]').click();
+     await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+     if(viewer.open||!get('[data-inspect-chart]').getBoundingClientRect().width)errors.push('chart restore');
+     const dock=get('.trade-dock');
+     if(win.getComputedStyle(dock).backgroundColor!=='rgba(0, 0, 0, 0)'||
+        visible('[data-ticket]').filter(b=>win.getComputedStyle(b).backgroundColor==='rgb(22, 115, 66)').length!==2)errors.push('trade dock');
+     get('[data-ticket=buy]')?.click();
+     if(!get('.trade-sheet')?.open||!get('[data-market-submit]')?.offsetHeight)errors.push('order sheet');
+     const quantity=get('#market-quantity');
+     quantity.value='9999999';
+     quantity.dispatchEvent(new win.Event('input',{bubbles:true}));
+     if(!get('[data-market-submit]').disabled||!get('[data-order-limit]').offsetHeight)errors.push('cash limit');
+     if(get('.trade-sheet').scrollWidth>get('.trade-sheet').clientWidth+1)errors.push('order overflow');
+     get('[data-dismiss]')?.click();
+     get('.back-list')?.click();
+     if(!last.offsetHeight||search.value!==name)errors.push('back to results');
+     search.value='';search.dispatchEvent(new win.Event('input',{bubbles:true}));
+     for(const tab of ['portfolio','orders','market']){
+      get('.desk-tabs [data-view='+tab+']')?.click();
+      if(!visible('.desk-tabs [data-view='+tab+'][aria-pressed=true]').length)errors.push('tab '+tab);
+     }
+    }
+   }
+   if(errors.length)failures.push({route,theme,width,errors});
+   total++;counts[route]=(counts[route]||0)+1;
+   log.textContent=JSON.stringify({total,counts,failures});
+  }
+ }
+}
+}catch(error){log.textContent=String(error);throw error;}finally{
+ if(saved==null)localStorage.removeItem(key);else localStorage.setItem(key,saved);
+ frame.remove();log.textContent+=' DONE';
+}
+</script>

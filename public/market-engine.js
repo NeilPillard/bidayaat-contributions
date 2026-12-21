@@ -65,7 +65,7 @@ export function createMarket(now=Date.now(),random=Math.random) {
  });
  const narrative={lastTickAt:now,tick:0,companies};ensureStoryState(narrative);narrative.storyState.rng=(Math.floor(random()*4294967295)^(now>>>0)^0x9e3779b9)>>>0||123456789;
  const news=[companies[0],companies[2],companies[6]].map((company,i)=>{const event=makeNews(company,-i-1,now-i*MARKET_INTERVAL,random,narrative);company.pressure=event.pressure;company.pressureSource={headline:event.headline,body:event.body};company.pressureTicks=18;return event;});
- return ensureFutureEvents({storyState:narrative.storyState,version:3,currency:'QAR',conditionMode:'auto',interestRatePercent:4,startingCash:MARKET_START_CASH,revision:0,tick:0,lastTickAt:now,cash:MARKET_START_CASH,holdings:{},realized:0,trades:[],companies,news,regime:0,index:10000,indexOpen:10000,sectorMoves:{},nextNewsTick:1});
+ return ensureFutureEvents({storyState:narrative.storyState,version:3,currency:'QAR',conditionMode:'auto',interestRatePercent:4,startingCash:MARKET_START_CASH,rewardRound:0,revision:0,tick:0,lastTickAt:now,cash:MARKET_START_CASH,holdings:{},realized:0,trades:[],companies,news,regime:0,index:10000,indexOpen:10000,sectorMoves:{},nextNewsTick:1});
 }
 export function validMarket(state) {
  return state?.version===3&&state.currency==='QAR'&&Number.isSafeInteger(state.cash)&&state.cash>=0
@@ -91,7 +91,7 @@ export function setMarketCondition(current,mode){
  else state.regime=condition.regime;
  state.revision++;return state;
 }
-export function resetPracticeMarket(current,now=Date.now(),random=Math.random){const fresh=createMarket(now,random);fresh.revision=(current?.revision||0)+1;fresh.caseRewards={...current?.caseRewards};fresh.learningCredits=0;return fresh;}
+export function resetPracticeMarket(current,now=Date.now(),random=Math.random){const fresh=createMarket(now,random);fresh.revision=(current?.revision||0)+1;fresh.rewardRound=(Number.isSafeInteger(current?.rewardRound)&&current.rewardRound>=0?current.rewardRound:0)+1;fresh.caseRewards={...current?.caseRewards};fresh.learningCredits=0;return fresh;}
 export const marketRegime = state => regimes[state.regime].name;
 export function advanceMarket(current,now=Date.now(),random=Math.random) {
  const elapsed=Math.floor((now-current.lastTickAt)/MARKET_INTERVAL);
@@ -155,11 +155,12 @@ export function portfolioValue(state) {
   return state.companies.reduce((total, company) => total + company.price * (state.holdings[company.symbol]?.quantity || 0), state.cash);
 }
 
-export function executeTrade(current, {symbol, side, quantity}, now = Date.now()) {
+export function executeTrade(current, {symbol, side, quantity}, now = Date.now(), verifiedPrice) {
   const company = current.companies.find(item => item.symbol === symbol);
   if (!company || !['buy','sell'].includes(side)) throw new Error('Choose a company and a valid order type.');
   if (!Number.isSafeInteger(quantity) || quantity < 1) throw new Error('Enter a whole number of shares greater than zero.');
-  const executionPrice = side === 'buy' ? company.ask : company.bid;
+  const executionPrice = verifiedPrice ?? (side === 'buy' ? company.ask : company.bid);
+  if(!Number.isSafeInteger(executionPrice)||executionPrice<=0)throw Error('Invalid price.');
   const amount = executionPrice * quantity;
   if (!Number.isSafeInteger(amount)) throw new Error('That order is too large.');
   const holding = current.holdings[symbol] || {quantity:0, cost:0};

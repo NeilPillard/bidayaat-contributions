@@ -1,0 +1,21 @@
+<script type="module">
+import {curriculumCases} from './curriculum.js';
+import {renderCaseStudy} from './case-study.js';
+const app=document.getElementById('app');
+app.className='workspace';
+const results=[];
+for(const theme of ['light','dark']){
+ document.documentElement.dataset.theme=theme;
+ let failures=[];
+ for(const item of curriculumCases){
+  const cases=curriculumCases.filter(c=>c.learningLevel===item.learningLevel);
+  app.innerHTML=renderCaseStudy({item,cases,completed:()=>false,selected:'',attempt:'',levelLabel:'Practice'});
+  const facts=app.querySelector('.lesson-facts');
+  const decision=app.querySelector('.lesson-submit');
+  const overflow=document.documentElement.scrollWidth-innerWidth;
+  if(!facts.offsetHeight||!decision.offsetHeight||overflow>1)failures.push(item.slug+' '+overflow);
+ }
+ results.push(theme+' '+innerWidth+'px '+(curriculumCases.length-failures.length)+'/'+curriculumCases.length+' '+failures.slice(0,3).join(', '));
+}
+app.innerText=results.join('\n');
+</script>

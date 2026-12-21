@@ -1,0 +1,256 @@
+/* Phone layouts keep the same content and actions with less visual weight. */
+@media (max-width: 760px) {
+  .workspace.page-wrap { padding-block: 10px 24px; }
+  .workspace :is(.panel,.level-box,.lesson-information,.market-trading,.market-portfolio,.profile-card) { border-radius: var(--radius-small); box-shadow: none; }
+  .workspace :is(h1,h2) { line-height: 1.18; }
+
+  .landing-hero { padding-block: 12px 20px; }
+  .landing-hero .market-preview { padding: 15px; border-radius: var(--radius-small); }
+  .landing .investment-heading { gap: 8px; margin-bottom: 12px; }
+  .landing .investment-heading h1 { font-size: 27px; line-height: 1.08; }
+  .landing .investment-budget { padding: 7px 8px; }
+  .landing .investment-budget strong { font-size: 18px; }
+  .landing .investment-news { gap: 8px; }
+  .landing .market-preview .investment-news-item { padding: 12px; border-radius: var(--radius-control); }
+  .landing .market-preview .investment-news-company { font-size: 17px; }
+  .landing .market-preview .investment-news-copy { font-size: 11px; line-height: 1.45; }
+  .investment-plot { height: 170px; }
+
+  /* Practice: a short heading, one next case, then a compact case list. */
+  .workspace .learn-head { padding: 14px 0 12px; gap: 10px; align-items: center; }
+  .workspace .learn-head h1 { font-size: 27px; margin: 3px 0 0; }
+  .learn-head .eyebrow { font-size: 10px; }
+  .workspace .learn-head .btn { min-height: 44px; width: auto; max-width: 126px; padding: 7px 10px; font-size: 11px; line-height: 1.25; }
+  .workspace .learn-grid { gap: 12px; padding-bottom: 24px; }
+  .workspace .path-feature { padding: 15px; gap: 10px; margin-bottom: 10px; border-radius: var(--radius-small); }
+  .workspace .path-feature h2 { font-size: 21px; margin: 3px 0; }
+  .workspace .path-feature p { font-size: 11px; }
+  .workspace .path-feature .btn { min-height: 44px; width: 100%; }
+  .workspace .path-library { padding: 14px 15px; }
+  .workspace .path-library .panel-head { margin-bottom: 0; }
+  .workspace .path-library .panel-head h2,.workspace .path-progress h2 { font-size: 16px; }
+  .path-module > summary { padding: 13px 0; gap: 7px; }
+  .path-module > summary > span { gap: 2px; }
+  .path-module > summary b { font-size: 13px; }
+  .path-module > summary > small { font-size: 10px; }
+  .workspace .path-row { grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 8px; padding: 11px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; }
+  .workspace .path-row .path-row-title b { font-size: 13px; }
+  .workspace .path-row .path-skills { display: none; }
+  .workspace .path-row .btn { width: auto; min-width: 76px; min-height: 44px; padding-inline: 9px; font-size: 11px; }
+  .workspace .path-progress { position: static; padding: 14px 15px; }
+  .workspace .path-progress progress { margin: 8px 0 0; }
+  .lesson-page { padding-block: 14px 30px; }
+  .lesson-page-heading { gap: 9px; margin-bottom: 12px; }
+  .workspace .lesson-page-heading h1 { font-size: 26px; }
+  .lesson-page .lesson-intro,.lesson-page .lesson-decision-area,.workspace .lesson-facts { padding: 15px; border-radius: var(--radius-small); }
+  .lesson-story { font-size: 14px; line-height: 1.65; }
+  .workspace .lesson-question { font-size: 18px; margin: 18px 0 11px; }
+  .workspace .lesson-choices .choice { padding: 12px; }
+  .workspace .lesson-choices .choice b { font-size: 13px; }
+  .workspace .lesson-choices .choice small { font-size: 11px; }
+
+  /* Market: fit the overview in two compact rows and keep the chart controls short. */
+  .market-page { padding-block: 14px 28px; }
+  .market-page-heading { gap: 12px; margin-bottom: 13px; }
+  .market-page-heading h1 { font-size: 28px; margin: 2px 0 4px; }
+  .market-page-heading p:not(.eyebrow) { font-size: 12px; line-height: 1.45; }
+  .market-header-actions { width: 100%; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  .market-header-actions .btn { min-height: 44px; padding-inline: 8px; font-size: 12px; }
+  .market-page .market-pulse { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; margin-bottom: 8px; }
+  .market-snapshot-tile { display: flex; flex-direction: column; justify-content: space-between; min-height: 82px; padding: 10px 11px; gap: 3px; border-radius: var(--radius-control); box-shadow: none; }
+  .market-pulse .snapshot-label { font-size: 10px; margin: 0; }
+  .market-pulse .snapshot-value { min-height: 0; font-size: 17px; line-height: 1.15; }
+  .market-pulse .snapshot-caption { display: none; }
+  .market-breadth-values b { font-size: 15px; }
+  .market-breadth-values small { font-size: 9px; }
+  .market-pulse .market-breadth-values { gap: 3px; }
+  .market-account { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; }
+  .market-account > div,.market-account > div:last-child { grid-column: auto; padding: 11px; border-radius: var(--radius-control); box-shadow: none; }
+  .market-account > div:last-child { grid-column: 1 / -1; }
+  .market-account > div > span { font-size: 10px; margin-bottom: 3px; }
+  .market-account strong { font-size: 18px; }
+  .market-simulation-note { margin: 10px 0; font-size: 10px; }
+  .market-workspace { gap: 10px; }
+  .workspace .market-watch { padding: 14px 9px 9px; }
+  .market-watch h2 { font-size: 16px; margin: 0 5px 8px; }
+  .market-watch-list { max-height: 174px; }
+  .market-watch-row { min-height: 50px; padding: 7px 8px; gap: 8px; }
+  .market-watch-row small { margin-top: 2px; }
+  .mobile-chart-link { min-height: 44px; margin: 8px 5px 0; width: calc(100% - 10px); }
+  .workspace .market-trading,.workspace .market-portfolio { padding: 14px; border-radius: var(--radius-small); }
+  .market-company-heading { gap: 7px; }
+  .market-company-heading h2 { font-size: 20px; }
+  .market-company-heading > div > strong { font-size: 18px; }
+  .market-company-about { margin: 9px 0; font-size: 11px; }
+  .market-chart-controls { gap: 6px; margin: 10px 0; }
+  .market-chart-controls > div,.market-chart-controls > div:last-child { display: flex; flex-wrap: nowrap; gap: 5px; overflow-x: auto; width: 100%; }
+  .market-chart-controls button { flex: 0 0 auto; min-height: 44px; padding: 7px 10px; font-size: 11px; }
+  .market-price-chart svg { height: 160px; }
+  .market-company-facts { gap: 8px; padding: 12px 0; margin-top: 10px; }
+  .market-order { margin-top: 12px; }
+  .market-order-fields { margin-top: 10px; }
+
+  /* Classrooms: short action rows, paired preview controls, and no repeated empty card. */
+  .classroom-page { padding-block: 15px 28px; }
+  .classroom-refined .classroom-heading { gap: 9px; margin-bottom: 8px; }
+  .workspace .classroom-heading h1 { font-size: 27px; margin: 3px 0 5px; }
+  .classroom-heading p { font-size: 12px; line-height: 1.45; margin: 0; }
+  .classroom-preview-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; width: 100%; }
+  .classroom-preview-actions .btn { width: 100%; min-height: 44px; padding: 7px; font-size: 11px; }
+  .classroom-toolbar { align-items: flex-end; margin: 5px 0 10px; }
+  .classroom-toolbar .btn { min-height: 44px; width: auto; padding-inline: 15px; }
+  .classroom-start-actions { gap: 8px; margin: 8px 0 15px; }
+  .classroom-refined:has(.compact-entry) .classroom-start-actions { display: none; }
+  .classroom-action-card { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 58px; width: 100%; padding: 12px 15px; border-radius: var(--radius-small); box-shadow: none; }
+  .classroom-action-card .eyebrow,.classroom-action-card p { display: none; }
+  .classroom-action-card h2 { margin: 0; font-size: 16px; }
+  .classroom-action-card .classroom-card-link { display: inline-flex; margin: 0; font-size: 0; }
+  .classroom-action-card .classroom-card-link span { font-size: 18px; }
+  .classroom-start-actions ~ .empty-state { display: none; }
+  .classroom-refined .compact-entry { margin: 0 0 14px; padding: 15px; }
+  .classroom-entry h2 { font-size: 17px; margin-bottom: 10px; }
+  .classroom-entry form { gap: 7px; }
+  .classroom-entry .classroom-row-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); width: 100%; gap: 7px; }
+  .classroom-entry .classroom-row-actions .btn { min-height: 44px; width: 100%; padding-inline: 6px; }
+  .classroom-room-list { gap: 8px; }
+  .classroom-room-item { padding: 6px 12px 10px; border-radius: var(--radius-small); }
+  .classroom-room-list .classroom-room-card { padding: 10px 4px 5px; }
+  .classroom-room-list .classroom-room-card h2 { font-size: 16px; }
+  .classroom-room-list .classroom-card-link { margin-top: 6px; }
+  .classroom-refined .classroom-room-summary { padding: 14px; margin: 8px 0 12px; }
+  .classroom-tabs { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
+  .classroom-tabs .btn { min-height: 44px; padding-inline: 5px; font-size: 11px; }
+  .classroom-section-heading { gap: 8px; }
+  .classroom-section-heading h2 { font-size: 17px; }
+  .classroom-section-heading .classroom-row-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; }
+  .classroom-section-heading .classroom-row-actions .btn { min-height: 44px; padding-inline: 7px; font-size: 11px; }
+  .live-page { padding-block: 15px 26px; }
+  .live-heading { margin-bottom: 12px; }
+  .live-heading h1 { font-size: 28px; }
+  .live-create-grid { gap: 8px; margin-top: 10px; }
+  .live-create-form,.live-join-form { padding: 15px; gap: 8px; border-radius: var(--radius-small); }
+  .live-create-form h2 { font-size: 17px; margin: 0; }
+  .live-join-form :is(input,button),.live-create-form :is(input,button) { min-height: 44px; }
+  .live-signin { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 7px; text-align: left; font-size: 12px; line-height: 1.35; }
+  .live-join-form .live-signin .btn { width: auto; min-height: 44px; padding: 8px 10px; font-size: 12px; }
+  .live-existing-rooms { margin-top: 16px; }
+  .live-room-row { padding: 10px; }
+  .live-room-card { padding: 10px; }
+  .live-room-card h2 { margin: 5px 0; font-size: 16px; }
+  .live-lobby-grid,.live-game-layout { gap: 10px; }
+  .live-lobby-main,.live-setup,.live-game,.live-leaderboard { padding: 15px; }
+  .live-game-top { margin-bottom: 10px; }
+  .live-choices { grid-template-columns: minmax(0,1fr); gap: 7px; margin: 12px 0; }
+  .live-choice { min-height: 56px; padding: 10px 12px; }
+
+  .guided-tour-inner { padding-top: 12px; }
+  .guided-tour-content { padding-bottom: 10px; }
+  .guided-tour-actions { margin-top: 10px; }
+}
+
+/* Question editor: one compact question, with optional information behind disclosures. */
+.live-question-summary { display:flex; align-items:center; gap:10px; cursor:pointer; list-style:none; }
+.live-question-summary::-webkit-details-marker { display:none; }
+.live-question-summary > span:nth-child(2) { display:grid; gap:3px; min-width:0; flex:1; }
+.live-question-summary strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.live-question-summary small { color:var(--muted); font-size:12px; }
+.live-question-number { width:30px; height:30px; flex:none; display:grid; place-items:center; border-radius:var(--radius-compact); background:#f0f2f5; font-weight:700; }
+.live-question-body { display:grid; gap:12px; padding-top:14px; }
+.live-answer-explanation summary { display:grid; gap:2px; }
+.live-market-advanced { border:1px solid var(--line); border-radius:var(--radius-control); }
+.live-market-advanced summary { display:grid; gap:2px; padding:12px; cursor:pointer; font-weight:650; }
+.live-market-advanced summary span { color:var(--muted); font-size:12px; font-weight:400; }
+.live-market-advanced .live-market-settings-grid { padding:0 12px 12px; }
+.workspace .live-market-trade-details { grid-column:3; grid-row:2; }
+.live-market-trade-details > summary,.live-roster-details > summary { display:none; }
+@media (min-width: 761px) {
+  .live-market-trade-details:not([open]) > summary,.live-roster-details:not([open]) > summary { display:flex; cursor:pointer; }
+}
+
+@media (max-width: 760px) {
+  .live-page:has(>.live-back) > .live-heading { margin-bottom:10px; }
+  .live-page:has(>.live-back) > .live-heading > p:last-child { display:none; }
+  .live-page:has(>.live-back) .live-back { margin-bottom:8px; font-size:12px; }
+  .live-lobby-grid { display:flex; flex-direction:column; }
+  .live-lobby-grid > .live-setup { order:0; width:100%; }
+  .live-lobby-grid > .live-lobby-main { order:1; width:100%; }
+  .live-setup > p:not(.eyebrow),.live-list-hint { display:none; }
+  .live-setup-modes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+  .live-page:has(>.live-back) .live-setup-modes .btn { min-width:0; width:100%; min-height:44px; padding:7px; font-size:11px; line-height:1.25; }
+  .live-setup h2 { font-size:19px; }
+  .live-case-list { max-height:240px!important; }
+  .live-roster-details { margin-top:10px; border-top:1px solid var(--line); }
+  .live-roster-details > summary { display:flex; justify-content:space-between; padding:11px 0; cursor:pointer; font-weight:650; list-style:none; }
+  .live-roster-details > summary::-webkit-details-marker { display:none; }
+  .live-roster-details > summary span { color:var(--muted); }
+  .live-page:has(>.live-back) .live-roster { margin:0 0 8px; }
+  .live-lobby-main .live-section-head .eyebrow { display:none; }
+  .live-share small { display:none; }
+  .live-market-settings-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .live-market-settings-grid label { min-width:0; font-size:12px; }
+  .live-market-settings-grid select { width:100%; min-height:44px; font-size:12px; }
+  .live-market-setup { display:grid; gap:10px; }
+  .live-market-setup .live-setup-note { font-size:12px; margin:0; }
+  .live-custom-question { display:block!important; padding:12px!important; border-radius:var(--radius-small)!important; }
+  .live-custom-question + .live-custom-question { margin-top:8px; }
+  .live-question-summary { min-height:44px; font-size:13px; }
+  .live-question-summary strong { max-width:28ch; }
+  .live-question-body { gap:10px; }
+  .live-question-body .live-custom-question-head { margin:0; }
+  .live-question-body .live-custom-question-head h3 { font-size:15px; }
+  .live-question-body .live-builder-label textarea { min-height:62px; font-size:16px; }
+  .live-custom-options-head { display:grid; gap:2px; }
+  .live-custom-options-head span { margin:0; }
+  .live-custom-option { display:grid!important; grid-template-columns:28px minmax(0,1fr) auto!important; gap:5px!important; padding:6px!important; align-items:center!important; }
+  .live-custom-option .live-correct-toggle { grid-column:1!important; grid-row:1!important; padding:0; border:0; min-height:44px; justify-content:center; }
+  .live-custom-option .live-option-entry { grid-column:2!important; grid-row:1!important; display:flex; align-items:center; gap:6px; }
+  .live-custom-option .live-option-entry span { flex:none; }
+  .live-custom-option .live-option-entry input { min-width:0; min-height:44px; font-size:16px!important; }
+  .live-custom-option .live-remove-option { grid-column:3!important; grid-row:1!important; padding:5px; font-size:11px; }
+  .live-points-field { display:grid; grid-template-columns:1fr 94px; gap:5px; padding:8px 10px; }
+  .live-points-field label { font-size:13px; }
+  .live-points-field input { width:94px!important; min-height:44px; font-size:16px; }
+  .live-points-field small { grid-column:1/-1; }
+  .live-exhibits-builder { display:block!important; padding:0!important; background:var(--surface)!important; }
+  .live-exhibits-builder > summary { padding:11px; font-size:12px; }
+  .live-exhibits-content { padding:0 11px 11px; }
+  .live-exhibit-actions { grid-template-columns:1fr; gap:6px; }
+  .live-material-choice { display:flex; justify-content:space-between; align-items:center; min-height:44px; padding:8px 10px; }
+  .live-material-choice span { text-align:right; }
+  .live-data-exhibit { padding:10px; }
+  .live-data-exhibit-head p { display:none; }
+  .live-exhibit-preview { max-height:230px; overflow:auto; }
+  .live-add-question { width:100%; min-height:44px; }
+  .workspace .live-market-competition { gap:10px; }
+  .workspace .live-market-stats,.workspace .live-market-portfolio { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin:10px 0; }
+  .workspace .live-market-stats > div,.workspace .live-market-portfolio > div { padding:8px; }
+  .workspace .live-market-stats > div:last-child { display:none; }
+  .workspace .live-market-portfolio > div:first-child { grid-column:1/-1; }
+  .workspace .live-market-stats strong,.workspace .live-market-portfolio strong { font-size:13px; }
+  .live-market-intro,.live-market-disclaimer { display:none; }
+  .workspace .live-market-company-list { max-height:none; overflow:visible; }
+  .workspace .live-market-company { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 8px; padding:10px; }
+  .workspace .live-market-company .live-market-sparkline,.workspace .live-market-company .live-market-quotes { display:none; }
+  .workspace .live-market-price strong { font-size:13px; }
+  .workspace .live-market-trade-details { grid-column:1/-1; grid-row:auto; border-top:1px solid var(--line); }
+  .live-market-trade-details > summary { display:flex; justify-content:space-between; padding:8px 0; cursor:pointer; list-style:none; font-size:12px; font-weight:650; }
+  .live-market-trade-details > summary::-webkit-details-marker { display:none; }
+  .live-market-trade-details > summary span { color:var(--muted); font-weight:400; }
+  .workspace .live-market-order { display:grid; grid-template-columns:60px 1fr 1fr; gap:6px; padding:4px 0 6px; }
+  .workspace .live-market-order input,.workspace .live-market-order .btn { width:100%; min-height:44px; }
+  .live-market-competition .live-leaderboard { padding:12px; }
+}
+@media (max-width: 760px) {
+  .live-custom-option .live-correct-toggle span { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+  .live-question-body .live-custom-question-head h3 { display:none; }
+  .live-lobby-grid > .live-lobby-main { order:0; }
+  .live-lobby-grid > .live-setup { order:1; }
+  .live-lobby-main { padding:11px 13px!important; }
+  .live-lobby-main .live-section-head h2 { margin:0; font-size:15px!important; }
+  .live-roster-details { margin-top:4px; }
+  .live-share { padding-top:6px!important; }
+  .live-share label,.live-share input { display:none; }
+  .live-share > div { display:block!important; }
+  .live-share .btn { width:100%; min-height:44px; }
+  .live-data-field input { font-size:16px; }
+}
